@@ -9,7 +9,18 @@ See licenses/m-vave for the application terms and SDK permission.
  /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
   * Physical controls shared by Pro, Elite, host tests and the workbench. */
  #include "smk37_controls.h"
-@@ -13,6 +14,7 @@
+@@ -5,7 +6,9 @@
+ #include "wheel.h"
+ #include <string.h>
+ 
+-struct held_note { uint8_t note, channel; };
++/* Three output bits per track. A single physical key may play multiple
++ * layers, each of which can change ownership independently. */
++struct held_note { uint32_t routes; uint8_t note, channel; };
+ /* One ownership table: 37 keys followed by 16 Pads. A release scans it once. */
+ static struct held_note held_notes[53];
+ static struct fm1_controls panel;
+@@ -13,6 +16,7 @@
  static uint8_t bank, step_pads, pickup, fader_valid, master;
  static uint8_t faders[4], targets[8], target_valid;
  static uint32_t fader_feedback;
@@ -17,7 +28,46 @@ See licenses/m-vave for the application terms and SDK permission.
  static uint16_t pedal_channels, shortcut_pads, controller_dirty, pressure_dirty;
  static uint8_t pad_navigation[16], pedal_down;
  static uint8_t pad_pressure[16], channel_pressure[16];
-@@ -74,6 +76,9 @@
+@@ -36,21 +40,25 @@
+     return -1;
+ }
+ 
++/* Keep local key lifetimes independent of external links. A disconnected
++ * port cannot inherit a key from before its next connection. */
++void live_retire_routes(uint32_t mask)
++{
++    for (unsigned i = 0; i < 53; ++i) held_notes[i].routes &= ~mask;
++}
+ static void release(struct held_note *held)
+ {
+-    if(held->note<128) {
+-        unsigned note=held->note,channel=held->channel;
+-        held->note=255;
+-        for(unsigned i=0;i<53;++i)
+-            if(held_notes[i].note==note && held_notes[i].channel==channel) {
+-                /* The engine counts each physical press. Retire this one
+-                 * while the shared external note keeps its remaining owner. */
+-                const uint8_t off[3]={(uint8_t)(0x80|channel),(uint8_t)note,0};
+-                if(groove_midi_setting(0,3) && fm1_midi_post(off,3))smk37_controls_panic();
+-                return;
+-            }
+-        (void)send(0x80|channel,note,0);
+-    }
++    if (held->note >= 128) return;
++    unsigned note = held->note, channel = held->channel;
++    uint32_t routes = held->routes;
++    held->note = 255;
++    for (unsigned i = 0; i < 53; ++i)
++        if (held_notes[i].note == note && held_notes[i].channel == channel)
++            routes &= ~held_notes[i].routes;
++    /* Always retire one local press. Each live port releases a shared
++     * pitch only when its own final physical key or pad goes up. */
++    const uint8_t off[3] = {(uint8_t)(0x80 | channel), (uint8_t)note, 0};
++    if (live_midi_local(off, 3, &routes)) smk37_controls_panic();
+ }
+ 
+ /* Shared by initialisation, panic and route edits. Keep one cold reset body;
+@@ -74,6 +82,9 @@
  
  void smk37_controls_panic(void)
  {
@@ -27,7 +77,7 @@ See licenses/m-vave for the application terms and SDK permission.
      const uint8_t reset=255;
      (void)groove_midi_local(&reset,1);
      groove_midi_panel_reset();
-@@ -85,8 +90,16 @@
+@@ -85,8 +96,16 @@
      wheel_value[0]=64;wheel_value[1]=0;
  }
  
@@ -44,7 +94,7 @@ See licenses/m-vave for the application terms and SDK permission.
      memset(&panel,0,sizeof panel);
      /* Retain physical positions during a route edit; only a full reset changes
       * them and clears panel navigation. New notes restore controller state. */
-@@ -104,6 +117,7 @@
+@@ -104,6 +123,7 @@
      groove_midi_poll();
      release(held);
      if(note>=128 || !velocity)return;
@@ -52,7 +102,19 @@ See licenses/m-vave for the application terms and SDK permission.
      smk37_screen_note(track,note);
      unsigned channel=groove_midi_input_channel(track);
      if(groove_track_role(track)==GROOVE_TRACK_OFF)return;
-@@ -154,6 +168,7 @@
+@@ -120,7 +140,10 @@
+         if(channel_pressure[channel] && send(0xd0|channel,channel_pressure[channel],0))return;
+         pressure_dirty&=~bit;
+     }
+-    if(!send(0x90|channel,note,velocity)) {
++    const uint8_t on[3] = {(uint8_t)(0x90U | channel), (uint8_t)note, (uint8_t)velocity};
++    held->routes = 0;
++    if (live_midi_local(on, 3, &held->routes)) smk37_controls_panic();
++    else {
+         held->note=note;held->channel=channel;
+         if(keyboard)controller_dirty&=~bit;
+     }
+@@ -154,6 +177,7 @@
  
  static void fader(unsigned id,unsigned value)
  {
@@ -60,7 +122,7 @@ See licenses/m-vave for the application terms and SDK permission.
      unsigned track=4*bank+id;
      struct groove_view view;groove_get_view(track,0,&view);
      unsigned target=view.volume, previous=faders[id];
-@@ -192,6 +207,7 @@
+@@ -192,6 +216,7 @@
       * Track a moved fader without applying it, then require pickup again. */
      if(smk37_cal_step) {
          if(kind==SMK37_FADER && id<4) {
@@ -68,7 +130,7 @@ See licenses/m-vave for the application terms and SDK permission.
              faders[id]=(uint8_t)value;
              fader_valid|=1U<<id;
              pickup|=1U<<id;
-@@ -204,6 +220,11 @@
+@@ -204,6 +229,11 @@
          }
      }
  #endif
@@ -80,7 +142,7 @@ See licenses/m-vave for the application terms and SDK permission.
      if(kind==SMK37_KEY && id<37) {
          if(!value)release(&held_notes[id]);
          else {
-@@ -244,6 +265,13 @@
+@@ -244,6 +274,13 @@
      } else if(kind==SMK37_PRESSURE && id<16) {
          pressure(id,(unsigned)value);
      } else if(kind==SMK37_ENCODER && id<8) {
@@ -94,7 +156,7 @@ See licenses/m-vave for the application terms and SDK permission.
          if(id<7) {
              int sum=panel.encoders[encoder_map[id]]+value;
              panel.encoders[encoder_map[id]]=sum>32767?32767:sum<-32768?-32768:sum;
-@@ -293,10 +321,36 @@
+@@ -293,10 +330,36 @@
          unsigned bit=1U<<id, was=physical_buttons&bit;
          if(!!was==!!value)return;
          if(value)physical_buttons|=bit;else physical_buttons&=~bit;
@@ -133,7 +195,7 @@ See licenses/m-vave for the application terms and SDK permission.
              else if(id==7) {
                  unsigned instrument=!(physical_buttons&1U);
                  step_pads=instrument?0:!step_pads;
-@@ -324,6 +378,9 @@
+@@ -324,6 +387,9 @@
  void smk37_controls_snapshot(struct fm1_controls *out)
  {
      groove_midi_poll();
@@ -143,7 +205,7 @@ See licenses/m-vave for the application terms and SDK permission.
      *out=panel;memset(panel.encoders,0,sizeof panel.encoders);
  }
  unsigned smk37_fader_bank(void) {return bank;}
-@@ -348,6 +405,8 @@
+@@ -348,6 +414,8 @@
  {panel.knob=level;master=(level*127U+511U)/1023U;}
  void smk37_controls_release(void)
  {
@@ -154,7 +216,7 @@ See licenses/m-vave for the application terms and SDK permission.
      for(unsigned i=0;i<18;++i)smk37_control_event(SMK37_BUTTON,i,0);
 --- a/app/screen.c
 +++ b/app/screen.c
-@@ -1,9 +1,11 @@
+@@ -1,11 +1,14 @@
 +/* Modified 2026-12-27 for Live FX Pro page-aware faders. */
  /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
  #include "instrument.h"
@@ -165,17 +227,20 @@ See licenses/m-vave for the application terms and SDK permission.
 +#include "live_faders.h"
  #include "wheel.h"
  #include <string.h>
++#include "live_labels.h"
  enum {
-@@ -39,6 +41,8 @@
+     BACK = 0x0000,
+     PANEL = 0x18e3,
+@@ -39,6 +42,8 @@
  static unsigned paint_rendering, paint_top, paint_next, paint_x, paint_end;
  static uint32_t paint_priority;
  static struct fm1_ble_status frame_ble;
 +static unsigned frame_meter;
-+static const char *const live_gates[] = {"ROUTE OK", "KEY OUT OFF", "BLE ROUTE OFF", "BT WAIT", "BT BUSY", "BT OFF", "BT HOST"};
++static const char *const live_gates[] = {"ROUTE OK", "KEY OUT OFF", "BLE ROUTE OFF", "BT WAIT", "BT BUSY", "BT OFF", "BT HOST", "BT ADV", "BT LINK"};
  static struct fm1_bluetooth_status frame_radio;
  static unsigned frame_radio_flags, frame_radio_role;
  static void paint_mark(unsigned x, unsigned y, unsigned w, unsigned h)
-@@ -138,20 +142,20 @@
+@@ -138,20 +143,20 @@
      /* Preserve the FM edit page and knob order. */
      {"TUNE/LVL", {"DETUNE", "COARSE", "FINE", "OUT LVL"}, {20, 18, 19, 16}, 1},
      {"OP RATES", {"RATE 1", "RATE 2", "RATE 3", "RATE 4"}, {0, 1, 2, 3}, 1},
@@ -203,7 +268,7 @@ See licenses/m-vave for the application terms and SDK permission.
  enum { ACTION_COUNT = sizeof actions / sizeof actions[0] };
  static unsigned source_preview, action, action_confirm, tone_clip_ready;
  static struct groove_preset tone_clip;
-@@ -165,7 +169,7 @@
+@@ -165,7 +170,7 @@
  static uint32_t fader_feedback_seen;
  static unsigned boot_active, boot_phase;
  static uint32_t boot_started;
@@ -212,7 +277,16 @@ See licenses/m-vave for the application terms and SDK permission.
  /* Keep input and output channels together; output switches are global. */
  /* 10 is the input-channel preference; 255 marks an unused control. */
  static const uint8_t seq_midi_parameters[2][4] = {{10,1,0,2},{9,4,255,255}};
-@@ -632,7 +636,7 @@
+@@ -201,7 +206,7 @@
+ static uint32_t encoder_time[7];
+ static int8_t encoder_direction[7];
+ static uint8_t encoder_speed[7];
+-static unsigned glo_down, glo_used, ble_device, ble_was_linked, ble_view, ble_action;
++static unsigned glo_down, glo_used, ble_device, ble_input_seen, ble_view, ble_action;
+ static int ble_result, source_result;
+ static unsigned ble_forget, ble_stage, ble_seconds;
+ static uint32_t ble_stage_since;
+@@ -632,7 +637,7 @@
          unsigned setting = bank * 4 + i;
          if (setting < 7) {
              if (groove_step_setting_edit(track, cursor, setting, encoders[2 + i])) {
@@ -221,7 +295,7 @@ See licenses/m-vave for the application terms and SDK permission.
              }
          } else if (!groove_pad_count(track)) {
              struct groove_view v; groove_get_view(track, cursor, &v);
-@@ -660,10 +664,10 @@
+@@ -660,10 +665,10 @@
          color_text(8, 35, "T", colors[track]);
          small_number(14, 35, track + 1, 1, colors[track]);
          color_text(30, 35, groove_pad_count(track) != 0                ? groove_pad_name(track, drum)
@@ -236,7 +310,7 @@ See licenses/m-vave for the application terms and SDK permission.
          unsigned pending = v->sequence_length != v->next_length;
          color_text(174, 35, pending ? "NEXT" : "LEN ", pending ? AMBER : DIM);
          small_number(204, 35, v->next_length, 2, pending ? AMBER : colors[track]);
-@@ -754,7 +758,7 @@
+@@ -754,7 +759,7 @@
          erase(0, 72, 240, 108);
          if (page == FM_ENV) {
              color_text(8, 80, controls->enabled ? "ADSR ON" : "ADSR OFF", GREEN);
@@ -245,7 +319,7 @@ See licenses/m-vave for the application terms and SDK permission.
              /* Match adsr_config_set's millisecond/level mapping. Sustain has
               * an illustrative 400 ms hold; it lasts until the key is released. */
              unsigned a = 8U * controls->envelope[0], d = 100U + 8U * controls->envelope[1];
-@@ -768,8 +772,8 @@
+@@ -768,8 +773,8 @@
          } else if (page == FM_EDIT &&
                     (fm_group == 1 || fm_group == 2 || fm_group == 6 || fm_group == 7)) {
              unsigned offset = op == 6 ? 126 : (5 - op) * 21;
@@ -256,7 +330,7 @@ See licenses/m-vave for the application terms and SDK permission.
              if (op == 6)
                  paint_fill(20, 134, 201, 1, PANEL);
              int x = 20, last_y = 166 - patch[offset + 7] * 64 / 99;
-@@ -847,11 +851,11 @@
+@@ -847,11 +852,11 @@
      color_text(8, 62, "T", colors[track]);
      small_number(14, 62, track + 1, 1, colors[track]);
      plain_text(32, 62, source_names[frame_views[track].type]);
@@ -273,7 +347,7 @@ See licenses/m-vave for the application terms and SDK permission.
      static const char *const labels[] = {"RATE Hz", "DEPTH", "TARGET", "WAVE"};
      static const char *const waves[] = {"TRI", "SQUARE", "SAW UP", "SAW DOWN"};
      for (unsigned i = 0; i < 4; ++i) {
-@@ -901,20 +905,20 @@
+@@ -901,20 +906,20 @@
          small_number(192, 38, pg + 1, 1, TEXT);
          dim_text(198, 38, "/");
          small_number(204, 38, page == FM_ENV ? 1 : (groove_tone_count(track, part) + 3) / 4, 1, TEXT);
@@ -303,7 +377,7 @@ See licenses/m-vave for the application terms and SDK permission.
          memset(cache->tile_cache, 0xff, sizeof cache->tile_cache);
      }
      if (!groove_pad_count(track)) {
-@@ -957,8 +961,8 @@
+@@ -957,8 +962,8 @@
      if (cache->title_cache != banks) {
          cache->title_cache = banks;
          erase(0, 32, 240, 33);
@@ -314,7 +388,7 @@ See licenses/m-vave for the application terms and SDK permission.
          erase(0, 184, 240, 11);
          accent_text(8, 186, banks & 1U ? "K1-4: T5-8" : "K1-4: T1-4");
          accent_text(116, 186, banks & 2U ? "F1-4: T5-8" : "F1-4: T1-4");
-@@ -988,11 +992,11 @@
+@@ -988,11 +993,11 @@
  }
  static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *status)
  {
@@ -329,7 +403,7 @@ See licenses/m-vave for the application terms and SDK permission.
      unsigned on = (frame_radio_flags & GROOVE_RADIO_ON) != 0;
      unsigned midi = frame_radio_flags & GROOVE_RADIO_MIDI ? 1U + frame_radio_role : 0;
      if (cache->title_cache != ble_view) {
-@@ -1003,9 +1007,9 @@
+@@ -1003,9 +1008,9 @@
          paint_fill(0, 29, 240, 1, PANEL);
          text(8, 8, ble_view ? "MIDI HOST" : "BLUETOOTH", 2, ACCENT, BACK);
      }
@@ -342,7 +416,17 @@ See licenses/m-vave for the application terms and SDK permission.
          : status->state <= FM1_BLE_DISCONNECTING ? states[status->state] : "UNKNOWN";
      char progress[40];
      if (on && frame_radio.ready && (status->pending || status->state == FM1_BLE_SCANNING ||
-@@ -1033,10 +1037,10 @@
+@@ -1018,7 +1023,8 @@
+         progress[n++] = 'S'; progress[n] = 0;
+         state = progress;
+     }
+-    radio_line(0, 39, state, on ? GREEN : DIM);
++    radio_line(0, 39, state, !on ? DIM :
++        frame_radio.ready && midi && !status->pending && status->state == FM1_BLE_READY ? GREEN : AMBER);
+     if (!ble_view) {
+         static const char *const labels[] = {"K1 BLUETOOTH", "K2 BT AUDIO", "K3 BLE ROLE", "K4 CLOCK"};
+         unsigned values[] = {on, (frame_radio_flags & GROOVE_RADIO_AUDIO) != 0, midi, groove_clock_mode()};
+@@ -1033,10 +1039,10 @@
              plain_text(8, y + 4, labels[i]);
              text(146, y, names[i], 2, i && i < 3 && !on ? DIM : ACCENT, BACK);
          }
@@ -356,7 +440,7 @@ See licenses/m-vave for the application terms and SDK permission.
      } else {
          for (unsigned i = 0; i < FM1_BLE_MAX_DEVICES; ++i) {
              const struct fm1_ble_device *device = &frame_devices[i];
-@@ -1050,25 +1054,37 @@
+@@ -1050,25 +1056,37 @@
              paint_fill(8, y, 224, 15, bg);
              if (i < status->count) {
                  number(12, y + 4, i + 1, 1, 1, ACCENT, bg);
@@ -406,7 +490,7 @@ See licenses/m-vave for the application terms and SDK permission.
  }
  static __attribute__((noinline)) void project_draw(void)
  {
-@@ -1097,25 +1113,25 @@
+@@ -1097,25 +1115,25 @@
      if (cache->row_cache[0] != sig) {
          cache->row_cache[0] = sig;
          erase(8, 126, 224, 26);
@@ -442,7 +526,7 @@ See licenses/m-vave for the application terms and SDK permission.
                           : project_operation == 1                   ? "SAVED"
                           : project_operation == 3                   ? "SAVING"
                                                                      : "READY";
-@@ -1130,15 +1146,15 @@
+@@ -1130,15 +1148,15 @@
      if (cache->middle_cache == sig) return;
      cache->middle_cache = sig;
      erase(0, 30, 240, 210);
@@ -464,7 +548,7 @@ See licenses/m-vave for the application terms and SDK permission.
  }
  static __attribute__((noinline)) void name_draw(void)
  {
-@@ -1149,11 +1165,11 @@
+@@ -1149,11 +1167,11 @@
      cache->middle_cache = sig;
      if (cache->title_cache != 1U) {
          cache->title_cache = 1U;
@@ -481,7 +565,7 @@ See licenses/m-vave for the application terms and SDK permission.
      }
      erase(8, 76, 120, 19);
      char name[11];
-@@ -1170,19 +1186,13 @@
+@@ -1170,19 +1188,13 @@
      if (cache->title_cache != title) {
          cache->title_cache = title;
          erase(8, 40, 224, 36);
@@ -503,7 +587,7 @@ See licenses/m-vave for the application terms and SDK permission.
      for (unsigned i = 0; i < 4; ++i) {
          unsigned value = effects_page == 2 && !i ? values[1] : values[i], synced = groove_delay_synced(values[1]);
          const char *label = labels[i];
-@@ -1204,7 +1214,6 @@
+@@ -1204,7 +1216,6 @@
              plain_text(8, 91 + i * 22, label);
              accent_text(164, 91 + i * 22, display);
              if (effects_page && i == 1 && !synced) dim_text(190, 91 + i * 22, "MS");
@@ -511,7 +595,7 @@ See licenses/m-vave for the application terms and SDK permission.
          }
          knob(i, label, display, colors[i]);
      }
-@@ -1283,11 +1292,6 @@
+@@ -1283,11 +1294,6 @@
          sig = sig * 33U + groove_sequence_count_in();
          sig = sig * 33U + frame_views[track].volume;
          if (notice) sig = signature(sig, notice, (unsigned)strlen(notice));
@@ -523,7 +607,7 @@ See licenses/m-vave for the application terms and SDK permission.
          if (visible == ARP_EDIT) {
              sig = sig * 33U + track + (groove_arp_enabled(track) << 8) + (arp_page << 9);
              for (unsigned i = 0; i < 6; ++i) sig = sig * 33U + groove_arp_setting(track, i);
-@@ -1300,7 +1304,7 @@
+@@ -1300,7 +1306,7 @@
      cache->hint_cache = ~0U;
      memset(cache->foot_cache, 0xff, sizeof cache->foot_cache);
      if (visible == SOURCE) {
@@ -532,7 +616,7 @@ See licenses/m-vave for the application terms and SDK permission.
          dim_text(166, 42, "TRACK"); small_number(202, 42, track + 1, 1, colors[track]);
          text(8, 64, source_names[source_preview], 2, ACCENT, BACK);
          for (unsigned i = 0; i < GROOVE_SOURCES; ++i) {
-@@ -1310,15 +1314,15 @@
+@@ -1310,15 +1316,15 @@
              number(x + 4, y + 6, i + 1, 1, 1, i == source_preview ? ACCENT : DIM, bg);
              text(x + 18, y + 6, source_names[i], 1, i == source_preview ? TEXT : DIM, bg);
          }
@@ -554,7 +638,7 @@ See licenses/m-vave for the application terms and SDK permission.
          else {
              dim_text(8, 38, "T"); small_number(16, 38, track + 1, 1, TEXT);
              dim_text(36, 38, "STEP"); small_number(68, 38, cursor + 1, 2, ACCENT);
-@@ -1333,18 +1337,18 @@
+@@ -1333,18 +1339,18 @@
              paint_fill(6, y, 228, 17, bg);
              text(10, y + 5, actions[at], 1, at == action ? ACCENT : DIM, bg);
          }
@@ -582,7 +666,7 @@ See licenses/m-vave for the application terms and SDK permission.
          static const char *const rates[] = {"1/4", "1/8", "1/16", "1/32"};
          static const char *const modes[] = {"UP", "DOWN", "UP-DN", "RANDOM"};
          char range[12], gate[12];
-@@ -1363,20 +1367,6 @@
+@@ -1363,20 +1369,6 @@
              char channel[12]; decimal(channel, groove_midi_setting(track, 1) + 1, 1);
              knob(3, "OUT CH", channel, colors[3]);
          }
@@ -603,7 +687,7 @@ See licenses/m-vave for the application terms and SDK permission.
      }
  }
  static __attribute__((noinline, cold, minsize)) void boot_draw(void)
-@@ -1384,7 +1374,7 @@
+@@ -1384,7 +1376,7 @@
      if (cache->title_cache != 0) {
          cache->title_cache = 0;
          text(60, 48, "SMK37", 4, TEXT, BACK);
@@ -612,7 +696,7 @@ See licenses/m-vave for the application terms and SDK permission.
          text((240 - 12 * (sizeof FM1_RELEASE_VERSION - 1)) / 2, 120,
               FM1_RELEASE_VERSION, 2, TEXT, BACK);
          dim_text(102, 208, "M-VAVE");
-@@ -1403,14 +1393,15 @@
+@@ -1403,14 +1395,15 @@
  {
      const struct groove_view *v = &views[track];
      unsigned role = groove_track_role(track);
@@ -635,7 +719,7 @@ See licenses/m-vave for the application terms and SDK permission.
  #ifdef SMK37_WHEEL_DEVICE
      if(visible==OVERVIEW && !writing && !v->playing && smk37_wheel_ready && !smk37_wheel.pitch)
  #ifdef SMK37_MODEL_ELITE
-@@ -1421,7 +1412,7 @@
+@@ -1421,7 +1414,7 @@
  #endif
      if (groove_midi_input_channel(smk37_performance_track(0))==
          groove_midi_input_channel(smk37_performance_track(1)))
@@ -644,16 +728,47 @@ See licenses/m-vave for the application terms and SDK permission.
      return NULL;
  }
  static void hint_draw(const char *hint)
-@@ -1436,12 +1427,75 @@
+@@ -1436,12 +1429,108 @@
  #endif
      dim_text(6, 231, hint);
  }
 +static struct {
-+    uint8_t mode, daw, bank, modified, slot, fields[8];
++    uint8_t mode, daw, bank, modified, slot, fields[8], usb, channel, links, focus;
 +    int8_t values[8];
 +    char name[11], keys[36];
 +} live_frame;
 +
++/* A ready SDK output is a local indication only. It cannot certify
++ * delivery to a host. Do not query moving state in the band renderer. */
++static void live_link(unsigned x, const char *name, unsigned port, unsigned gate)
++{
++    static const char *const labels[] = {"READY", "MUTE", "MUTE", "WAIT", "BUSY", "OFF", "HOST", "ADV", "LINK"};
++    color_text(x, 132, name, live_frame.links & (1U << port) ? ACCENT : DIM);
++    color_text(x + 24, 132, labels[gate], !gate ? GREEN : (gate <= 2 || gate == 4) ? AMBER : DIM);
++}
++static void live_help(void)
++{
++    if (paint_rendering || cache->shortcut_cache != track) {
++        cache->shortcut_cache = track;
++        static const char *const tips[] = {
++            "PATCH       LATCH / EXIT",
++            "K1-4        PATCH BANK A-D",
++            "K5-8        PATCH PARAMETERS",
++            "FADER BANK  FX / USB DAW CC20-23",
++            "HOLD SHIFT",
++            "TURN K      BIND FADER",
++            "BANK + K    BIND KNOB",
++            "PATCH       SOURCE",
++            "SEQ         MIDI SETTINGS",
++            "PADS 1-8    TRACK   9-16 MUTE"
++        };
++        text(8, 39, "LIVE FX SHORTCUTS", 2, ACCENT, BACK);
++        for (unsigned i = 0; i < sizeof tips / sizeof *tips; ++i)
++            color_text(8, 64 + i * 15, tips[i], i == 4 ? ACCENT : TEXT);
++        accent_text(8, 215, live_frame.mode == 3 ? "USE K5-8 TO BIND ON PATCH" : "USE K1-4 TO BIND ON QUICK OR FX");
++    }
++    hint_draw(notice ? notice : "RELEASE SHIFT TO RETURN");
++}
 +static void live_display(void)
 +{
 +    const unsigned mode = live_frame.mode;
@@ -697,13 +812,15 @@ See licenses/m-vave for the application terms and SDK permission.
 +            }
 +        } else knob(i - 4, live_target_label(field), number, colors[i - 4]);
 +    }
-+    dim_text(8, 132, live_frame.daw ? "USB DAW   BANK TO FX" : "LIVE FX   BANK TO DAW");
-+    if (frame_meter >> 24)
-+        dim_text(148, 132, live_gates[frame_meter >> 24]);
-+    else {
-+        accent_text(166, 132, "BT Q");
-+        number(198, 132, (frame_meter >> 8) & 255U, 3, 1, ACCENT, BACK);
-+    }
++    live_link(8, "USB", FM1_MIDI_USB, live_frame.usb);
++    live_link(76, "BLE", FM1_MIDI_BLE, frame_meter >> 24);
++    accent_text(200, 132, live_frame.daw ? "DAW" : "FX");
++    dim_text(140, 132, "Q");
++    small_number(152, 132, (frame_meter >> 8) & 255U, 3, ACCENT);
++    dim_text(200, 39, "CH");
++    small_number(212, 39, live_frame.channel, 2, TEXT);
++    dim_text(200, 59, "T");
++    small_number(212, 59, live_frame.focus, 1, TEXT);
 +    if (strlen(live_frame.keys) <= 18)
 +        text(8, 150, live_frame.keys, 2, TEXT, BACK);
 +    else plain_text(8, 153, live_frame.keys);
@@ -722,14 +839,16 @@ See licenses/m-vave for the application terms and SDK permission.
          erase(0, 0, 240, 240);
          if (visible != STARTUP) paint_fill(0, 29, 240, 1, PANEL);
          if (visible == PROJECT || visible == PRESET_BROWSER)
-@@ -1464,11 +1518,20 @@
+@@ -1464,11 +1553,22 @@
      }
      header(v);
      const char *state_hint = notice ? notice : performance_hint(visible, views);
 +    if (live_frame.mode) {
-+        live_display();
-+        hint_draw(state_hint ? state_hint : live_frame.mode == 3
-+            ? "PATCH TO EXIT   SHIFT K5-8 BIND" : "SHIFT K: BIND F   +BANK: BIND K");
++        if (shift_visible) live_help();
++        else {
++            live_display();
++            hint_draw(state_hint ? state_hint : "PATCH LATCH  BANK FX/DAW  SHIFT HELP");
++        }
 +        return;
 +    }
 +    if (visible == OVERVIEW && live_frame.keys[0]) state_hint = live_frame.keys;
@@ -744,7 +863,7 @@ See licenses/m-vave for the application terms and SDK permission.
          return;
      }
      if (visible == NAME) {
-@@ -1477,12 +1540,12 @@
+@@ -1477,12 +1577,12 @@
      }
      if (visible == EFFECTS) {
          effects_draw();
@@ -759,7 +878,7 @@ See licenses/m-vave for the application terms and SDK permission.
          return;
      }
      const uint8_t *patch = frame_patch;
-@@ -1647,21 +1710,21 @@
+@@ -1647,27 +1747,27 @@
      }
      const char *hint = state_hint ? state_hint
                         : v->clock_mode && v->clock_state != GROOVE_CLOCK_LOCKED
@@ -793,7 +912,14 @@ See licenses/m-vave for the application terms and SDK permission.
      hint_draw(hint);
  }
  static void draw_page(const struct fm1_ble_status *ble)
-@@ -1679,9 +1742,9 @@
+ {
+     draw_page_body(ble);
+-    if (shift_visible && !boot_active && (paint_rendering || cache->shortcut_cache != track)) {
++    if (shift_visible && !live_frame.mode && !boot_active && (paint_rendering || cache->shortcut_cache != track)) {
+         cache->shortcut_cache = track;
+         paint_fill(0, 195, 240, 45, PANEL);
+ #ifdef SMK37_WHEEL_DEVICE
+@@ -1679,9 +1779,9 @@
  #else
          text(8, 198, "SHIFT SHORTCUTS", 1, ACCENT, PANEL);
  #endif
@@ -806,7 +932,7 @@ See licenses/m-vave for the application terms and SDK permission.
      }
      if (boot_active || (paint_rendering && paint_top >= 30)) return;
      uint32_t since = 0;
-@@ -1733,15 +1796,7 @@
+@@ -1733,15 +1833,7 @@
          groove_sequence_read(track, first, cells, 16);
          for (unsigned i = 0; i < 16; ++i) frame_step_notes[i] = cells[i].note;
      }
@@ -823,7 +949,7 @@ See licenses/m-vave for the application terms and SDK permission.
      memset(frame_patch, 0, sizeof frame_patch);
      memset(&frame_controls, 0, sizeof frame_controls);
      if (visible == TONE_EDIT || (visible == FM_ENV && groove_source_type(track) != GROOVE_DX7))
-@@ -1750,6 +1805,34 @@
+@@ -1750,6 +1842,41 @@
          groove_lfo_copy(track, frame_patch);
      else if ((visible >= FM_EDIT && visible <= FM_LFO) || visible == NAME || visible == FM_QUICK)
          groove_fm_copy(track, frame_patch, &frame_controls);
@@ -832,8 +958,11 @@ See licenses/m-vave for the application terms and SDK permission.
 +        live_latched ? 3 : surface == LIVE_PLAY ? 0 : surface;
 +    frame_meter = live_ble_meter();
 +    if ((frame_meter >> 24) == 3) {
-+        unsigned gate = !(groove_settings_radio_flags() & GROOVE_RADIO_ON) ? 5 :
-+            groove_settings_role_value() == FM1_BLE_CENTRAL ? 6 : 3;
++        unsigned mask = GROOVE_RADIO_ON | GROOVE_RADIO_MIDI;
++        unsigned gate = (groove_settings_radio_flags() & mask) != mask ? 5 :
++            groove_settings_role_value() == FM1_BLE_CENTRAL ? 6 :
++            ble->state == FM1_BLE_ADVERTISING ? 7 :
++            ble->state == FM1_BLE_CONNECTED ? 8 : 3;
 +        frame_meter = (frame_meter & 0x00ffffff) | (gate << 24);
 +    }
 +    live_frame.daw = (uint8_t)!!live_daw;
@@ -845,6 +974,10 @@ See licenses/m-vave for the application terms and SDK permission.
 +    if (live_frame.mode) {
 +        const struct groove_view *v = frame_views + track;
 +        if (v->type == GROOVE_DX7 && visible != FM_QUICK) groove_fm_copy(track, frame_patch, NULL);
++        live_frame.links = (uint8_t)live_ready_mask();
++        live_frame.focus = (uint8_t)(track + 1U);
++        live_frame.usb = (uint8_t)live_port_gate(FM1_MIDI_USB);
++        live_frame.channel = (uint8_t)(1U + groove_midi_setting(track, 1));
 +        live_frame.bank = v->program >> 5;
 +        live_frame.slot = (v->program & 31U) + 1U;
 +        live_frame.modified = v->modified;
@@ -858,7 +991,7 @@ See licenses/m-vave for the application terms and SDK permission.
      /* Merge new damage with unfinished bands. Input can replace a pending
       * frame; no stale queue of old encoder positions needs to be displayed. */
      paint_priority = 0;
-@@ -1846,7 +1929,7 @@
+@@ -1846,7 +1973,7 @@
      memset(drum_parts, 0, sizeof drum_parts);
      selected_note = groove_pad_count(track) ? groove_pad_note(track, 0) : 60;
      page = music_page = OVERVIEW;
@@ -867,7 +1000,24 @@ See licenses/m-vave for the application terms and SDK permission.
      if (start) {
          struct groove_view view; groove_get_view(track, cursor, &view);
          /* A live Play session keeps its transport during project replacement.
-@@ -1926,7 +2009,8 @@
+@@ -1869,6 +1996,7 @@
+ }
+ void groove_screen_init(void)
+ {
++    live_labels_init();
+     smk37_controls_reset();
+     track = cursor = drum = writing = page = fm_group = op = 0;
+     music_page = subpage_return = project_return = rec_before_press = OVERVIEW;
+@@ -1887,7 +2015,7 @@
+     memset(midi_seen, 0, sizeof midi_seen);
+     memset(midi_until, 0, sizeof midi_until);
+     previous_buttons = previous_keys = blocked_keys = retry_reset = 0;
+-    glo_down = glo_used = ble_device = ble_was_linked = ble_view = ble_action = 0;
++    glo_down = glo_used = ble_device = ble_input_seen = ble_view = ble_action = 0;
+     ble_result = source_result = 0;
+     ble_forget = ble_stage = ble_seconds = 0;
+     ble_stage_since = fm1_millis();
+@@ -1926,7 +2054,8 @@
      for (unsigned key = 0; key < 41; ++key) fm1_led_set(key, 0);
      fm1_screen_init();
      boot_started = fm1_millis();
@@ -877,7 +1027,7 @@ See licenses/m-vave for the application terms and SDK permission.
      struct fm1_ble_status ble = {0};
      fm1_ble_get_status(&ble);
      draw(&ble);
-@@ -1962,7 +2046,7 @@
+@@ -1962,7 +2091,7 @@
  void groove_screen_tap(uint32_t now)
  {
      int bpm = groove_tempo_tap(now);
@@ -886,7 +1036,7 @@ See licenses/m-vave for the application terms and SDK permission.
  }
  /* Keep modal editors out of the common key/transport control frame. */
  static __attribute__((noinline)) void ble_control(const struct fm1_controls *controls, uint32_t pressed, const struct fm1_ble_status *ble)
-@@ -2186,7 +2270,7 @@
+@@ -2186,7 +2315,7 @@
      if ((controls->buttons & (BUTTON(HOME) | BUTTON(SAVE))) == (BUTTON(HOME) | BUTTON(SAVE)) &&
          (pressed & (BUTTON(HOME) | BUTTON(SAVE)))) {
          int r = groove_edit_undo();
@@ -895,7 +1045,7 @@ See licenses/m-vave for the application terms and SDK permission.
          page = music_page;
          goto controls_done;
      }
-@@ -2288,7 +2372,7 @@
+@@ -2288,7 +2417,7 @@
          if (!release_keys()) return 0;
          blocked_keys |= controls->keys;
          groove_arp_set(track, !groove_arp_enabled(track));
@@ -904,7 +1054,7 @@ See licenses/m-vave for the application terms and SDK permission.
      }
      if (pressed & BUTTON(REC)) {
          writing ^= 1U;
-@@ -2381,7 +2465,7 @@
+@@ -2381,7 +2510,7 @@
                  drum_parts[track] = drum = 0;
                  selected_note = groove_pad_count(track) ? groove_pad_note(track, 0) : 60;
                  page = music_page;
@@ -913,7 +1063,7 @@ See licenses/m-vave for the application terms and SDK permission.
              }
          }
          goto controls_done;
-@@ -2431,13 +2515,13 @@
+@@ -2431,13 +2560,13 @@
                  if (!post(0xff, 0, 0, 1)) return 0;
                  memset(key_note, 0xff, sizeof key_note); project_keys = 0; writing = 0; page = OVERVIEW;
              }
@@ -934,7 +1084,7 @@ See licenses/m-vave for the application terms and SDK permission.
              cache->middle_cache = ~0U;
          }
          goto controls_done;
-@@ -2474,7 +2558,7 @@
+@@ -2474,7 +2603,7 @@
          if (!project_result && !project_reload && project_operation == 1) {
              page = project_return;
              if (page == PRESET_BROWSER) preset_refresh();
@@ -943,7 +1093,7 @@ See licenses/m-vave for the application terms and SDK permission.
              project_operation = 0;
          }
      } else if (page == NAME) {
-@@ -2531,7 +2615,7 @@
+@@ -2531,7 +2660,7 @@
                          sequence_length_adjust(controls->encoders[4]);
                          groove_settings_midi(track,6,controls->encoders[5]);
                          if (controls->encoders[3] && groove_clock_mode()) {
@@ -952,7 +1102,7 @@ See licenses/m-vave for the application terms and SDK permission.
                          }
                      } else if (seq_page >= 5) {
                          for (unsigned i = 0; i < 4; ++i) if (controls->encoders[2+i]) {
-@@ -2547,7 +2631,7 @@
+@@ -2547,7 +2676,7 @@
                                  r=groove_settings_track(track,1,delta);
                              }
                              else groove_settings_midi(track,parameter,delta);
@@ -961,7 +1111,7 @@ See licenses/m-vave for the application terms and SDK permission.
                          }
                      }
                  }
-@@ -2556,10 +2640,10 @@
+@@ -2556,10 +2685,10 @@
                      for (unsigned i = 0; i < 4; ++i) if (controls->encoders[2 + i]) {
                          if (arp_page && i == 3) {
                              groove_settings_midi(track, 1, controls->encoders[2 + i]);
@@ -974,7 +1124,7 @@ See licenses/m-vave for the application terms and SDK permission.
                          } else groove_arp_edit(track, i, controls->encoders[2 + i]);
                      }
                  } else if (page == FM_QUICK) {
-@@ -2628,7 +2712,7 @@
+@@ -2628,7 +2757,7 @@
                      if (controls->encoders[5]) {
                          groove_tempo_edit(controls->encoders[5]);
                          if (groove_clock_mode() == GROOVE_CLOCK_MIDI) {
@@ -983,7 +1133,7 @@ See licenses/m-vave for the application terms and SDK permission.
                          }
                      }
                  }
-@@ -2747,19 +2831,36 @@
+@@ -2747,19 +2876,36 @@
      unsigned modes = smk37_fader_bank() | (smk37_pad_steps() << 1);
      if (modes != panel_modes_seen) {
          announce((modes ^ panel_modes_seen) & 2U
@@ -1030,7 +1180,7 @@ See licenses/m-vave for the application terms and SDK permission.
          announce(control_notice, now + 1600U);
      }
      fader_feedback_seen = feedback;
-@@ -2783,13 +2884,13 @@
+@@ -2783,13 +2929,13 @@
          fm1_audio_stats_read(&dma);
          unsigned adapted = audio.adapted;
          if (health.underruns != health_underruns || dma.overruns != health_dma) {
@@ -1048,7 +1198,21 @@ See licenses/m-vave for the application terms and SDK permission.
          }
          health_output = groove_midi_dropped();
          health_adapted = adapted;
-@@ -2819,7 +2920,7 @@
+@@ -2813,13 +2959,18 @@
+     if (ble_seconds > 999) ble_seconds = 999;
+     unsigned linked = ble.state == FM1_BLE_CONNECTED || ble.state == FM1_BLE_READY ||
+                       ble.state == FM1_BLE_DISCOVERING;
+-    if (ble_was_linked && !linked)
+-        retry_reset = 1;
+-    ble_was_linked = linked;
++    /* Losing a listen-only peer must not stop physical notes on USB
++     * and DIN. Keep OPEN's reset when BLE actually supplied input.
++     * Poll while down too, to catch a late routing callback. */
++    if (!linked) {
++        unsigned serial = live_ble_input_serial();
++        if (serial != ble_input_seen) retry_reset = 1;
++        ble_input_seen = serial;
++    }
      writing = groove_edit_recording();
      if (writing) cursor = groove_edit_cursor();
      unsigned error = groove_edit_error();
@@ -1057,7 +1221,7 @@ See licenses/m-vave for the application terms and SDK permission.
      struct groove_view transport;
      groove_get_view(track, cursor, &transport);
      cursor %= transport.sequence_length;
-@@ -2875,6 +2976,17 @@
+@@ -2875,6 +3026,17 @@
      groove_edit_record(writing, track, cursor);
      if (transport) (void)post((uint8_t)transport, 0, 0, 1);
  }
@@ -1075,7 +1239,7 @@ See licenses/m-vave for the application terms and SDK permission.
  unsigned smk37_screen_track(void) { return track; }
  int smk37_screen_octave(void) { return octave; }
  unsigned smk37_performance_track(unsigned pad)
-@@ -2903,7 +3015,9 @@
+@@ -2903,7 +3065,9 @@
  void smk37_panel_preferences_apply(const uint8_t data[4])
  {
      for(unsigned i=0;i<2;++i) {
@@ -1086,7 +1250,7 @@ See licenses/m-vave for the application terms and SDK permission.
      }
      track=instrument_track[pad_focus];octave=instrument_octave[pad_focus];
      cache->shown_page=~0U;
-@@ -2923,8 +3037,8 @@
+@@ -2923,8 +3087,8 @@
      action_confirm=ble_forget=project_reload=0;
      page=music_page=steps?STEPS:OVERVIEW;
      if(steps) {seq_page=0;writing=0;groove_edit_record(0,track,cursor);}
@@ -1097,7 +1261,7 @@ See licenses/m-vave for the application terms and SDK permission.
      notice_until=fm1_millis()+2000U;
      boot_active=0;cache->shown_page=~0U;
  }
-@@ -2970,12 +3084,12 @@
+@@ -2970,12 +3134,12 @@
          if(page==PROJECT || page==NAME || page==BLE || page==SOURCE || page==PRESET_BROWSER)
              page=music_page=OVERVIEW;
          select_track((int)pad-(int)track);
@@ -1141,35 +1305,96 @@ See licenses/m-vave for the application terms and SDK permission.
  #include "fm1_engine_control.h"
  #include <string.h>
  #ifdef FM1_HOST_TEST
-@@ -28,6 +30,19 @@
+@@ -28,6 +30,29 @@
  static uint32_t resume_phase;
  static unsigned clock_first, resume_first, master_running;
  static uint32_t dropped;
 +static uint8_t ble_queued, ble_failed;
++/* One writer, the MIDI routing task. The control task snapshots this
++ * generation without clearing it or racing a new inbound message. */
++static WORD ble_input_serial;
++unsigned live_ble_input_serial(void) { return ble_input_serial; }
 +
 +/* Sample the same flags and ready mask used by the dispatcher. A zero
 + * gate means eligible, never proof of a subscription or phone receipt. */
++unsigned live_ready_mask(void) { return ready_seen; }
++unsigned live_port_gate(unsigned p)
++{
++    if (p >= 3) return 3;
++    unsigned port = 1U << p;
++    return !(config.flags & LIVE_OUT) ? 1 :
++        !(config.flags & port) ? 2 : !(ready_seen & port) ? 3 :
++        (output[p].recover || output[p].stop) ? 4 : 0;
++}
 +unsigned live_ble_meter(void)
 +{
-+    const unsigned port = 1U << FM1_MIDI_BLE;
-+    unsigned gate = !(config.flags & LIVE_OUT) ? 1 :
-+        !(config.flags & port) ? 2 : !(ready_seen & port) ? 3 :
-+        (output[FM1_MIDI_BLE].recover || output[FM1_MIDI_BLE].stop) ? 4 : 0;
++    unsigned gate = live_port_gate(FM1_MIDI_BLE);
 +    return live_play_hits | ((unsigned)ble_queued << 8) |
 +        ((unsigned)ble_failed << 16) | (gate << 24);
 +}
  static void release_owner(unsigned owner, unsigned ports);
  /* Boards with independent held-key state discard its old MIDI ownership when
   * routing changes. FM1's common panel already retries released keys itself. */
-@@ -121,6 +136,7 @@
+@@ -65,6 +90,8 @@
+ static void recover(unsigned port)
+ {
+     struct output *o = &output[port];
++    /* The low bit in each three-bit track field denotes DIN. */
++    live_retire_routes(0x249249U << port);
+     if (!o->recover) o->reset = 0;
+     o->recover |= o->channels;
+     o->sent_sustain = 0;
+@@ -121,6 +148,7 @@
  {
      memset(events, 0, sizeof events); memset(output, 0, sizeof output);
      groove_midi_defaults(&config);
-+    ble_queued = ble_failed = 0;
++    ble_input_serial = ble_queued = ble_failed = 0;
      ready_seen = dropped = clock_seen = 0; groove_midi_clock_reset();
  }
  unsigned groove_midi_setting(unsigned track, unsigned parameter)
-@@ -222,7 +238,20 @@
+@@ -162,8 +190,21 @@
+     enqueue(track & 1U, ARP_OWNER + track, config.flags & 7U,
+             (velocity ? 0x90U : 0x80U) | channel(track), note, velocity);
+ }
++/* K1-4 replace the internal FM voice. Tag only the matching synchronous
++ * full reset, so that a later poll still knows why it was queued. The
++ * keyboard owns its external Note Off until physical release. Normal
++ * track, ARP, route and panic resets retain their original semantics. */
++static WORD panel_program;
++void live_program_edit(unsigned track, int steps)
++{
++    panel_program = track + 1U;
++    groove_control_edit(track, steps, 0, 0);
++    panel_program = 0;
++}
+ FM1_AUDIO_CODE void groove_midi_track_reset(unsigned track)
+-{ enqueue(track & 1U, track, config.flags & 7U, 0xf6, 0, 0); }
++{
++    enqueue(track & 1U, track, config.flags & 7U, 0xf6, panel_program == track + 1U, 0);
++}
+ FM1_AUDIO_CODE void groove_midi_transport(unsigned owner, uint8_t status)
+ {
+     if (owner || !(config.flags & CLOCK_OUT) || groove_clock_mode()) return;
+@@ -214,15 +255,38 @@
+         unsigned on = type == 0x90 && m[2];
+         unsigned drum = owner < THRU_OWNER && groove_pad_count(owner & 7U);
+         if (!!(*held & bit) == !!on && !(on && drum)) return;
++        /* A key and pad may retrigger the same 808 pitch. One shared
++         * final Off cannot balance two attacks for counting receivers.
++         * Close our own prior gate first, never somebody else's layer. */
++        int shared = held_elsewhere(o, owner, ch, note);
++        if (on && drum && owner >= LIVE_OWNER && (*held & bit) && !shared) {
++            const uint8_t off[3] = {(uint8_t)(0x80U | ch), (uint8_t)note, 0};
++            if (fm1_midi_send_port(port, off, 3)) { recover(port); ++dropped; return; }
++        }
+         if (on) *held |= bit; else *held &= ~bit;
+-        if (held_elsewhere(o, owner, ch, note) && !(on && drum)) return;
++        /* Record both physical owners, but never stack external attacks
++         * when a melodic key and a pad share a destination channel. */
++        if (shared && !(on && drum && owner < LIVE_OWNER)) return;
+         if (on && (o->sustain & (1U << ch)) && !(o->sent_sustain & (1U << ch))) {
+             uint8_t pedal[3] = {(uint8_t)(0xb0 | ch), 64, 127};
+             if (fm1_midi_send_port(port, pedal, 3)) { recover(port); ++dropped; return; }
              o->sent_sustain |= (uint16_t)(1U << ch);
          }
      }
@@ -1191,10 +1416,54 @@ See licenses/m-vave for the application terms and SDK permission.
      else if (type == 0xb0 && m[1] == 64) {
          if (m[2] >= 64) o->sent_sustain |= (uint16_t)(1U << ch);
          else o->sent_sustain &= (uint16_t)~(1U << ch);
-@@ -348,6 +377,22 @@
+@@ -308,7 +372,10 @@
+                 if (owner < ARP_OWNER) release_owner(owner, ports);
+                 owner &= 7U;
+                 release_owner(owner + ARP_OWNER, ports);
+-                release_owner(owner + LIVE_OWNER, ports);
++                if (!m[1]) {
++                    live_retire_routes(ports << (3U * owner));
++                    release_owner(owner + LIVE_OWNER, ports);
++                }
+                 if (groove_midi_panel_track_reset) groove_midi_panel_track_reset(owner);
+             }
+             else send_event(owner, ports, m);
+@@ -317,7 +384,20 @@
+         if (!found) break;
+     }
+ }
++/* The control task snapshots eligible ports before each physical attack.
++ * A failed send retires its port immediately through recover(). */
++static unsigned live_note_ports(void)
++{
++    unsigned active = ready_seen & config.flags & 7U;
++    for (unsigned p = 0; p < 3; ++p)
++        if (output[p].recover || output[p].stop) active &= ~(1U << p);
++    return active;
++}
+ int groove_midi_local(const uint8_t *m, size_t n)
++{
++    return live_midi_local(m, n, NULL);
++}
++int live_midi_local(const uint8_t *m, size_t n, uint32_t *routes)
+ {
+     if (!m || !n || n > 3 || m[0] < 0x80 || (n > 1 && m[1] >= 128) || (n > 2 && m[2] >= 128)) return -1;
+     if (m[0] >= 0xf0) {
+@@ -344,9 +424,31 @@
+         if (!note && (sent_channels & bit)) continue;
+         sent_channels |= bit;
+         uint8_t data[3] = {(uint8_t)((m[0] & 0xf0U) | out), m[1], n > 2 ? m[2] : 0};
+-        send_event(LIVE_OWNER + track, config.flags & 7U, data);
++        unsigned ports = config.flags & 7U;
++        if (routes) {
++            unsigned shift = 3U * track;
++            if (m[0] & 0x10U) *routes |= live_note_ports() << shift;
++            else ports &= *routes >> shift;
++        }
++        send_event(LIVE_OWNER + track, ports, data);
      }
      return 0;
- }
++}
 +/* DAW assignments are intentionally independent of local mixer levels.
 + * The regular router owns congestion, readiness and channel assignment. */
 +int live_daw_ready(void)
@@ -1210,10 +1479,19 @@ See licenses/m-vave for the application terms and SDK permission.
 +        !(config.flags & LIVE_OUT)) return;
 +    uint8_t m[3] = {(uint8_t)(0xb0U | channel(track)), (uint8_t)cc, (uint8_t)value};
 +    send_event(LIVE_OWNER + track, config.flags & (1U << FM1_MIDI_USB), m);
-+}
+ }
  void groove_midi_fader(unsigned track, unsigned value)
  {
-     if (!(config.flags & LIVE_OUT)) return;
+@@ -373,6 +475,9 @@
+     unsigned clock = m[0] == 0xf8 || m[0] == 0xfa || m[0] == 0xfb || m[0] == 0xfc || m[0] == 0xf2;
+     if (clock && !groove_midi_clock_accept(source, m[0])) return;
+     (void)fm1_midi_post(m, n);
++    /* Active sensing alone owns no notes, controllers or transport.
++     * Mark accepted input only after posting, including accepted clock. */
++    if (source == FM1_MIDI_BLE && m[0] != 0xfe) ++ble_input_serial;
+     if (m[0] == 0xff) enqueue(2, 0, (config.flags | config.thru) & 7U, 0xff, 0, 0);
+     if (((config.thru >> 3) & 3U) == source && m[0] != 0xff && (m[0] < 0xf0 || clock)) {
+         unsigned ports = config.thru & 7U & ~(1U << source) & fm1_midi_output_ports();
 --- a/app/transfer.c
 +++ b/app/transfer.c
 @@ -1,5 +1,7 @@
@@ -1313,7 +1591,52 @@ See licenses/m-vave for the application terms and SDK permission.
  #include <string.h>
  #include <stdlib.h>
  
-@@ -268,6 +271,14 @@
+@@ -115,6 +118,7 @@
+     if (!value) return;
+     memset(value, 0, sizeof *value);
+     value->features = radio_features;
++    value->ready = radio_features != 0;
+ }
+ int fm1_ble_set_role(enum fm1_ble_role role)
+ {
+@@ -131,6 +135,10 @@
+     if (!value) return;
+     memset(value, 0, sizeof *value);
+     value->role = radio_role;
++    /* Only the virtual MIDI cable is modeled, never a real peer or GATT. */
++    if (radio_features & FM1_BT_MIDI)
++        value->state = (fm1_midi_ready_ports() & (1U << FM1_MIDI_BLE)) ? FM1_BLE_READY :
++            radio_role == FM1_BLE_CENTRAL ? FM1_BLE_IDLE : FM1_BLE_ADVERTISING;
+ }
+ int fm1_ble_get_device(unsigned index, struct fm1_ble_device *value)
+ { (void)index; if (value) memset(value, 0, sizeof *value); return -1; }
+@@ -163,11 +171,14 @@
+ static unsigned midi_source = FM1_MIDI_USB;
+ unsigned fm1_midi_output_ports(void) { return 7; }
+ unsigned fm1_midi_input_ports(void) { return 6; }
+-unsigned fm1_midi_ready_ports(void) { return midi_ready; }
++unsigned fm1_midi_ready_ports(void)
++{
++    return radio_features & FM1_BT_MIDI ? midi_ready : midi_ready & ~(1U << FM1_MIDI_BLE);
++}
+ unsigned fm1_midi_input_source(void) { return midi_source; }
+ int fm1_midi_send_port(unsigned port, const uint8_t *data, size_t bytes)
+ {
+-    if (port >= 3 || !(midi_ready & (1U << port)) || !data || !bytes || bytes > 128) return -1;
++    if (port >= 3 || !(fm1_midi_ready_ports() & (1U << port)) || !data || !bytes || bytes > 128) return -1;
+     if ((midi_busy & (1U << port)) || (capture_on && capture_write - capture_read == 64)) return -2;
+     if (capture_on) {
+         unsigned at = capture_write++ & 63U;
+@@ -178,7 +189,7 @@
+ }
+ int fm1_midi_send(const uint8_t *data, size_t bytes)
+ {
+-    for (unsigned p = 0; p < 3; ++p) if (midi_ready & (1U << p)) {
++    for (unsigned p = 0; p < 3; ++p) if (fm1_midi_ready_ports() & (1U << p)) {
+         int r = fm1_midi_send_port(p, data, bytes); if (r) return r;
+     }
+     return 0;
+@@ -268,6 +279,14 @@
      if(kind!=SMK37_ENCODER && value<0)return -1;
      smk37_mode=1;smk37_control_event(kind,id,value);fm1_web_control();return 0;
  }

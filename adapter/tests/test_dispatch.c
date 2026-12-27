@@ -137,6 +137,20 @@ void smk37_screen_pad_mode(unsigned s, unsigned i) { (void)s; (void)i; }
 int smk37_screen_pad(unsigned p, unsigned v, unsigned s) { (void)p; (void)v; (void)s; return 0; }
 
 static unsigned daw_count, daw_cc, daw_value;
+void live_program_edit(unsigned t, int steps)
+{
+    assert(t == focus && steps);
+    groove_control_edit(t, steps, 0, 0);
+}
+int live_midi_local(const uint8_t *m, size_t n, uint32_t *routes)
+{
+    assert(n == 3 && (m[0] & 0xe0) == 0x80 && routes);
+    if (m[0] & 0x10) {
+        assert(!*routes);
+        *routes = 7U;
+    } else assert(*routes < 8);
+    return groove_midi_local(m, n);
+}
 static int usb_live = 1;
 int live_daw_ready(void) { return usb_live; }
 void live_daw_send(unsigned t, unsigned cc, unsigned value)

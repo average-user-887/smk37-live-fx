@@ -23,6 +23,89 @@ const hasPatch = moduleBytes && WebAssembly.Module.exports(new WebAssembly.Modul
   .some(entry => entry.name === "sim_live_effects");
 const withBuild = (name, fn) => test(name, { skip: file ? false : "Set LIVE_FX_WASM" }, fn);
 
+test("virtual links and momentary help stay inside the simulator", async () => {
+  const calls = [];
+  const memory = { buffer: new ArrayBuffer(8192) };
+  const file = new Uint8Array(memory.buffer, 128);
+  const target = {
+    memory, _initialize() {}, sim_boot() {}, sim_render() {}, sim_pixels() {}, sim_frame_revision() {},
+    sim_state: () => 0, sim_live_effects: () => 1 << 16, sim_smk37_state: () => 0,
+    sim_file: () => 128, sim_panic() {}, sim_midi_capture() {},
+    sim_export() { file[3852] = 4; return 0; },
+    sim_midi_output: () => 256 + 6,
+    sim_midi_from() { file[0] = 0xf0; file[5] = 0x7e; return 0; },
+    sim_midi_ports(mask, second) { calls.push(["ports", mask, second]); },
+    sim_smk37(type, index, value) { calls.push([type, index, value]); return 0; }
+  };
+  const scope = {
+    setTimeout, clearTimeout,
+    LiveBindings: globalThis.LiveBindings,
+    LiveProfileCodec: { ...globalThis.LiveProfileCodec, decode: () => presets[0] },
+    WebAssembly: {
+      compile: async () => target,
+      Module: { exports: () => Object.keys(target).map(name => ({ name })), imports: () => [] },
+      Instance: class { constructor() { this.exports = target; } }
+    }
+  };
+  require("node:vm").runInNewContext(fs.readFileSync(require.resolve("../simulator.js"), "utf8"), scope);
+  const sim = scope.LiveSimulator.create();
+  const start = await sim.load(new Uint8Array(), null, "patch");
+  assert.ok(start.usb && start.ble && start.portsAvailable);
+  assert.deepEqual(calls, [["ports", 7, 0]]);
+  for (const [usb, ble] of [[false, true], [true, false], [false, false]]) sim.ports(usb, ble);
+  assert.deepEqual(calls.slice(1), [["ports", 5, 0], ["ports", 3, 0], ["ports", 1, 0]]);
+  assert.throws(() => sim.ports(1, false), /USB/);
+  assert.throws(() => sim.shift("yes"), /boolean/);
+  sim.shift(true);
+  sim.shift(true);
+  const released = sim.knob(4, 1);
+  assert.equal(released.shiftHeld, false);
+  assert.deepEqual(calls.slice(-3), [[0, 0, 1], [0, 0, 0], [4, 4, 1]]);
+  sim.shift(true);
+  sim.setProfile(presets[0]);
+  assert.deepEqual(calls.slice(-7), [
+    [0, 0, 0], ["ports", 3, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0], ["ports", 1, 0]
+  ]);
+  assert.equal(sim.snapshot().usb, false);
+  assert.equal(sim.snapshot().ble, false);
+  sim.shift(true);
+  sim.destroy();
+  assert.deepEqual(calls.at(-1), [0, 0, 0]);
+});
+
+test("PATCH releases help before controls, page changes, remapping and clear", {
+  skip: hasPatch ? false : "Needs a Live FX build with PATCH telemetry"
+}, async () => {
+  const sim = create();
+  const start = await sim.load(moduleBytes, presets[0], "patch");
+  assert.ok(start.usb && start.ble);
+  assert.ok(sim.shift(true).shiftHeld);
+  assert.equal(sim.shift(false).shiftHeld, false);
+  for (const [usb, ble] of [[false, true], [false, false], [true, false], [true, true]]) {
+    sim.shift(true);
+    const ports = sim.ports(usb, ble);
+    assert.deepEqual([ports.usb, ports.ble, ports.shiftHeld], [usb, ble, false]);
+    sim.shift(true);
+    const mapped = sim.setProfile(alternate);
+    assert.deepEqual(mapped.profile, alternate);
+    assert.deepEqual([mapped.usb, mapped.ble, mapped.shiftHeld], [usb, ble, false]);
+    sim.shift(true);
+    assert.equal(sim.knob(4, 1).shiftHeld, false);
+    sim.shift(true);
+    assert.equal(sim.fader(1, 64).shiftHeld, false);
+    sim.shift(true);
+    assert.equal(sim.key(60, 90).shiftHeld, false);
+    sim.key(60, 0);
+    sim.shift(true);
+    const cleared = sim.clear();
+    assert.deepEqual([cleared.usb, cleared.ble, cleared.shiftHeld], [usb, ble, false]);
+  }
+  sim.shift(true);
+  assert.equal(sim.setPage("quick").shiftHeld, false);
+  assert.throws(() => sim.shift(true), /PATCH/);
+  sim.destroy();
+});
+
 test("unloaded or incompatible modules cannot accept panel commands", async () => {
   const calls = [];
   const sim = create({ onError: error => calls.push(error) });

@@ -16,6 +16,8 @@ Preparation checks the uncompressed names and bytes of the entire release, inclu
 
 For a custom map use `python tools/prepare.py ../open-v01.zip ../pro-custom --profile pc/profiles/operator-mix.json`. To preserve factory fallback voices outside the board, run `python tools/factory.py ../open-v01.zip ../original-voices`. The latter exports four 32-voice banks with notices. It cannot read a user's keyboard or back up user data.
 
+The [caption packer](../tools/pack_labels.py) runs after the screen source passes its digest check. It compacts constant text into a prefix table, verifies every reference, and leaves writable and fixed-width text arrays alone. The prepared application expands the table once at screen initialization. The C caption test compares every expanded byte with its source across two starts.
+
 The normal build keeps 128 unique ROM voices. The original OPEN factory resource is repacked losslessly and validated before the build. The replacement decoder receives only the pinned data. Sixteen empty performance templates replace the original demo projects. The advanced `--voices` size experiment can deliberately repeat a smaller number of fallback voices if you need more space for development. It never shrinks the 128 saved slots. Use the default 128 for the acceptance tests.
 
 ## 2. Build the target
@@ -29,6 +31,15 @@ Get-Content ../pro-live/build/pro/package-report.json
 ```
 
 Check the output for the fixed Pro entry point, SRAM and transport tests, exact image length and the offline flash layout. A successful link alone is insufficient. Leave the SDK, loader, model, section checks and reserved flash boundaries unchanged. The generated package remains an unqualified local development artifact. Never use an Elite image for the Pro.
+
+For the reviewed default OPEN Live configuration only, compare the native build against the reference before considering any bench work.
+
+```sh
+python tools/check_candidate.py ../pro-live
+python tests/test_candidate.py ../pro-live
+```
+
+The [read-only checker](../tools/check_candidate.py) accepts a local prepared tree or a single package file. A file-only match covers the package length and SHA-256. A tree check also covers the map, generated screen, caption and voice tables, SDK manifest, factory restore reference, build identity, ELF report, linker tests and the reserved regions. A different preset or modified build needs its own review. The checker has no device interface and cannot qualify a board.
 
 ## 3. Run offline tests
 
@@ -49,9 +60,14 @@ The browser target uses [WASI SDK 27](https://github.com/WebAssembly/wasi-sdk/re
 $env:LIVE_FX_WASM = (Resolve-Path ../pro-live/build/web/simulator.wasm).Path
 node tools/test-simulator.cjs $env:LIVE_FX_WASM
 python tools/bundle.py ../Live-FX.html --simulator $env:LIVE_FX_WASM
+node tools/test-display.cjs $env:LIVE_FX_WASM
+node tools/test-performance.cjs ../Live-FX.html
+node tools/test-boot-profile.cjs $env:LIVE_FX_WASM pc/profiles/open-live.json
 $tests = Get-ChildItem pc/tests -Filter '*.test.cjs' | ForEach-Object { $_.FullName }
 node --test --test-concurrency=2 @tests
 ```
+
+Use the default mapping for the performance test. It verifies the embedded module checksum, runs the actual synth entirely in memory and checks note ownership at the moment of each edit. To verify a custom startup map, give the boot-profile test the JSON used for that build. It reads all sixteen assignments over a virtual port after a fresh start and a soft restart. It sends no profile replacement.
 
 To include the browser interaction test, make Playwright and its Chromium executable available and set `LIVE_FX_HTML` to the new HTML file. `LIVE_FX_CHROME` can select an existing Chromium executable. Tests needing an unavailable optional build are reported as skipped. For the editor alone, run `python tools/bundle.py ../Editor.html` without a simulator. Bundle generation refuses to overwrite an existing file.
 

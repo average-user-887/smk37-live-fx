@@ -87,6 +87,8 @@
     const draw = makeLCD(canvas);
     let vm, bindings, codec, timer, epoch = 0, serial = 0;
     let page = "quick", profile = null, heldPedal = false, failure = "";
+    let portMask = 7; // Virtual DIN, USB and BLE, independent of Web MIDI.
+    let shiftHeld = false;
     const keys = new Set();
     const monitor = globalThis.LiveAudio?.create({
       render() {
@@ -98,8 +100,15 @@
       changed: () => { if (vm && profile) publish(); }
     });
 
-    function checkReady() {
+    function releaseShift() {
+      if (!shiftHeld) return;
+      send(0, 0, 0);
+      shiftHeld = false;
+    }
+    function checkReady(keepShift = false) {
       if (!vm) throw new Error("Load the Live FX simulator first");
+      // A held help preview must never turn a normal edit into a binding.
+      if (!keepShift) releaseShift();
     }
     function step(blocks) {
       // In an audible session only the audio scheduler advances DSP time.
@@ -166,12 +175,25 @@
           throw new Error("Simulator profile readback mismatch");
         }
       };
-      send(0, 0, 1); // Virtual SHIFT + BANK.
-      send(0, 1, 1);
-      try { verify(exchange(checked)); }
-      finally { send(0, 1, 0); send(0, 0, 0); }
-      verify(exchange());
-      profile = checked;
+      // Profile readback uses the simulator's internal USB queue. If the
+      // user turned its link off, restore that choice before publishing.
+      const bridge = !(portMask & 2);
+      if (bridge) vm.sim_midi_ports(portMask | 2, 0);
+      try {
+        send(0, 0, 1); // Virtual SHIFT + BANK.
+        try {
+          send(0, 1, 1);
+          try { verify(exchange(checked)); }
+          finally { send(0, 1, 0); }
+        } finally { send(0, 0, 0); }
+        verify(exchange());
+        profile = checked;
+      } finally {
+        if (bridge) {
+          vm.sim_midi_ports(portMask, 0);
+          step(14);
+        }
+      }
     }
     function snapshot() {
       const state = {
@@ -180,7 +202,9 @@
         ready: !!vm, page, profile: profile && bindings.validate(profile),
         notes: Array.from(keys).sort((a, b) => a - b), pedal: heldPedal, error: failure,
         pickup: Array(4).fill(false), targets: Array(4).fill(null), values: Array(8).fill(null),
-        screen: "", program: null, daw: false, latched: false, patchAvailable: false
+        screen: "", program: null, daw: false, latched: false, patchAvailable: false,
+        portsAvailable: typeof vm?.sim_midi_ports === "function", shiftHeld,
+        usb: !!vm && !!(portMask & 2), ble: !!vm && !!(portMask & 4)
       };
       state.audioAvailable = state.audioAvailable && !!vm && vm.sim_block_frames?.() === 128;
       if (!vm) return state;
@@ -197,7 +221,7 @@
         ? new Uint8Array(vm.memory.buffer, vm.sim_state() + 9 + 20 * track, 1)[0]
         : (flags >> 17) & 127;
       const mask = vm.sim_smk37_state() >> 8;
-      state.screen = patch ? "PATCH" : page === "quick" ? "DX7 QUICK EDIT" : "TRACK FX";
+      state.screen = shiftHeld ? "SHORTCUTS" : patch ? "PATCH" : page === "quick" ? "DX7 QUICK EDIT" : "TRACK FX";
       state.pickup = state.pickup.map((_, i) => !!(mask & (1 << i)));
       const slots = patch ? [...profile.fx.slice(0, 4), ...profile.quick.slice(4)] : profile[page];
       state.values = readValues(vm, track, slots, flags);
@@ -233,6 +257,9 @@
     function stop() {
       monitor?.stop();
       clearTimeout(timer);
+      try { releaseShift(); } catch { /* Dropping a failed instance also releases its controls. */ }
+      shiftHeld = false;
+      portMask = 7;
       vm = profile = null;
       heldPedal = false;
       keys.clear();
@@ -257,6 +284,7 @@
         vm = new WebAssembly.Instance(module, {}).exports;
         vm._initialize();
         vm.sim_boot(1);
+        vm.sim_midi_ports?.(portMask, 0);
         step(14);
         changePage(nextPage);
         profile = exchange();
@@ -275,7 +303,27 @@
 
     return Object.freeze({
       load, snapshot,
+      ports(usb, ble) {
+        checkReady();
+        if (typeof usb !== "boolean" || typeof ble !== "boolean") throw new TypeError("Expected USB and BLE switches");
+        if (!vm.sim_midi_ports) throw new Error("Virtual links are unavailable in this build");
+        portMask = 1 | (usb ? 2 : 0) | (ble ? 4 : 0);
+        vm.sim_midi_ports(portMask, 0);
+        step(14);
+        return publish();
+      },
+      shift(down) {
+        checkReady(true);
+        if (typeof down !== "boolean") throw new TypeError("SHIFT state must be boolean");
+        if (down && page !== "patch") throw new Error("Onboard help requires PATCH");
+        if (down !== shiftHeld) {
+          send(0, 0, down ? 1 : 0);
+          shiftHeld = down;
+        }
+        return publish();
+      },
       async audio(enabled) {
+        releaseShift();
         if (typeof enabled !== "boolean") throw new TypeError("Audio state must be boolean");
         if (!enabled) {
           monitor?.stop();
@@ -327,7 +375,9 @@
       clear() {
         monitor?.stop();
         if (vm) {
+          releaseShift();
           vm.sim_panic();
+          vm.sim_midi_ports?.(portMask, 0);
           step(14);
           // OPEN panic also unlatches PATCH. Restore the editor surface,
           // keeping every virtual key and the pedal released.

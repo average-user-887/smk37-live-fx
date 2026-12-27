@@ -2,6 +2,7 @@
 #ifndef SMK37_LIVE_FADERS_H
 #define SMK37_LIVE_FADERS_H
 #include <stdint.h>
+#include <stddef.h>
 
 enum live_page { LIVE_MIXER, LIVE_QUICK, LIVE_SENDS, LIVE_PLAY, LIVE_AUX, LIVE_MENU };
 typedef struct {
@@ -18,7 +19,15 @@ void live_begin_scan(void);
  * SDK-rejected attacks and the current output gate, low byte first. */
 extern uint8_t live_play_hits;
 unsigned live_ble_meter(void);
+unsigned live_port_gate(unsigned port);
+unsigned live_ready_mask(void);
+unsigned live_ble_input_serial(void);
 int live_daw_ready(void);
+void live_program_edit(unsigned track, int steps);
+void live_retire_routes(uint32_t mask);
+/* The panel passes a zeroed route set on attack and the remaining set on
+ * release. Other local messages leave the optional pointer null. */
+int live_midi_local(const uint8_t *m, size_t n, uint32_t *routes);
 const char *live_target_label(unsigned index);
 const char *live_keys(void);
 extern unsigned live_latched, live_daw;

@@ -26,6 +26,8 @@ Use the [Pro workbench](https://open.m-vave.com/releases/smk37/V01-fa2b726-07f22
 
 ## Before any device write
 
+Use the [hardware readiness checklist](preflight.md) to record the bench evidence separately from the software tests.
+
 - [ ] Read **SMK-37 Pro** on the enclosure. Record the current firmware family and version where available. USB enumeration or a generic loader name alone cannot establish the exact model and installed version. Keep Elite and other models' packages separate.
 - [ ] **On factory firmware**, record the controller presets, channels, internal sounds, edited parameters and sequencer patterns you need. Preserve original voice files. Export data where the current software supports it and photograph settings that lack an export option. The manual describes patch import and does not document a complete device backup. Stop if irreplaceable material cannot be saved.
 - [ ] **On OPEN**, save pending edits, then back up each used project slot individually. Export LIVE track voices separately. Read and export each independent DX7 library group A–D as a separate `.syx` file. Back up the sample bank separately as `.fm1s`. Projects omit sample audio. Record routing, clock and other preferences separately.
@@ -34,6 +36,8 @@ Use the [Pro workbench](https://open.m-vave.com/releases/smk37/V01-fa2b726-07f22
 - [ ] Use a reliable USB data cable and stable power. Stop playback, close competing MIDI applications and update pages, and isolate the intended keyboard. Allow uninterrupted power through the last verification step.
 
 ## Recovery boundaries
+
+The Pro V016 SDK bytes have also been compared with the manufacturer download and the factory block embedded in the official offline Pro workbench. This was an offline file comparison only.
 
 The [vendor recovery guide](https://github.com/m-vave/smk37_open#updates-and-recovery) describes the production-to-OPEN transition as a **force-mode migration**. It can erase data and still requires a compatible USB-MIDI handshake. Stop on a model mismatch or failed identification. A missing port, a busy port and a device that cannot enter the expected protocol need separate diagnosis.
 

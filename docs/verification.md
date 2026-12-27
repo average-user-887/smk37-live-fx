@@ -1,6 +1,6 @@
 # Live FX Pro verification
 
-**Development candidate Â· 27 December 2026.** The application has passed the offline Pro build. No candidate firmware has been installed on a physical board. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
+**Development candidate · 27 December 2026.** The application has passed the offline Pro build. No candidate firmware has been installed on a physical board. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
 
 ## Build record
 
@@ -8,26 +8,53 @@
 | --- | --- |
 | M-VAVE source | [SMK37 OPEN V01, 931d8c0](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db). The preparation tool verifies the source tree digest and the SDK manifest before applying the adapter. |
 | Native toolchain | Official JieLi PI32 2.5.3 distribution, Pro profile, original linker and packager |
-| Application | 453,444 bytes, startup entry and application callbacks verified |
+| Application | 453,028 bytes, startup entry and application callbacks verified |
 | Offline package | Fits 1 MiB. The image area is 471,040 bytes. VM has 32,768 bytes, BTIF has 4,096 bytes and the user area has 536,576 bytes. The SDK reports no board access. |
 | Transports | BLE peripheral and central support, USB MIDI, USB audio playback and capture linked. These checks cover the image layout and symbols. |
-| Native build ID | `099149f4951ac0172876c39693a0fb7f69cfe99fb294ce5a8e7718e4e4b858ba` |
+| Native build ID | `fbec6b6b7532c01b0740e31984c55d2537b826fd18c2204737e208f02dd3cba8` |
+| Default Pro package | 492,084 bytes. SHA-256 `2230b229840b6da362035f10f89de831faa72a9176fed750d5cce4e7deccd27b` |
 | Virtual instrument | WASI SDK 27. The test module has no imports. No physical MIDI or radio interface is attached. |
 
 ## Acceptance results
 
 | Scope | Passed offline | Still requires the instrument |
 | --- | --- | --- |
-| P1, P9 Â· Startup | A01, the first key produces audio, stopped transport, 16 empty performance starters, all 128 distinct factory voices. Packed voices match every original field on two shuffled passes. | Cold boot, factory-to-OPEN migration, saved A01 recall and restore on the actual unit |
-| P2, P3 Â· Panel and LCD | PATCH toggle, K1â€“4 banks, K5â€“8 parameters, octave and transport retention, non-FM focus, held keys, chord labels, inversions and display bounds | Encoder direction, detents, simultaneous gestures, display contrast and redraw cost |
-| P4 Â· Sound | Bit-exact bypass, smoothing, stereo independence, saturation and bounded simulator audio. An isolated synthetic note had RMS 0.0758 dry, 0.00705 at minimum cutoff and 0.3896 with drive at 100. | Audible response, headroom at full polyphony, CPU budget, clipping and external audio isolation on the board |
-| P5, P6 Â· Faders | Soft pickup, changed owners, calibration and navigation guards, held mixer, USB-only CC20â€“23 and a fresh baseline on reconnect | ADC noise, travel, physical bank indicator and actual DAW reception |
-| P7, P8 Â· Mapping | All 22 targets, USB-only volatile profile exchange, physical arming, rejection of invalid input, readback, power-cycle reset and no flash mutation in the exercised flows | A known running Live FX application and explicit authorization for a device-side profile transfer |
-| P9a Â· MIDI | Simulated key and pad attacks and releases on channels 1, 3 and 10. Disabled destinations, no stale replay after reconnect, queue saturation, meter rollover and note release after BLE clock congestion. | Radio notification delivery, real transport buffers, host compatibility and latency |
-| P10 Â· Build | 8 C suites, 9 Python cases, 49 JavaScript tests including a muted Chromium interaction test, a separate editor-only browser run and the firmware simulator checks | Target timing, bootloader and power-cycle behavior |
-| P11 Â· Board qualification | The stock unit enumerated over USB as `4353:CF4D` with three MIDI inputs and three MIDI outputs. Hardware observations on factory firmware do not validate Live FX. | Verified backups, known recovery on the correct model, authorized installation and every physical check above |
+| P1, P9 · Startup | A01, the first key produces audio, stopped transport, 16 empty performance starters, all 128 distinct factory voices. Packed voices match every original field on two shuffled passes. | Cold boot, factory-to-OPEN migration, saved A01 recall and restore on the actual unit |
+| P2, P3 · Panel and LCD | PATCH toggle, K1–4 banks, K5–8 parameters, octave and transport retention, non-FM focus, held keys, chord labels, inversions and display bounds | Encoder direction, detents, simultaneous gestures, display contrast and redraw cost |
+| P4 · Sound | Bit-exact bypass, smoothing, stereo independence, saturation and bounded simulator audio. An isolated synthetic note had RMS 0.0758 dry, 0.00705 at minimum cutoff and 0.3896 with drive at 100. | Audible response, headroom at full polyphony, CPU budget, clipping and external audio isolation on the board |
+| P5, P6 · Faders | Soft pickup, changed owners, calibration and navigation guards, held mixer, USB-only CC20–23 and a fresh baseline on reconnect | ADC noise, travel, physical bank indicator and actual DAW reception |
+| P7, P8 · Mapping | All 22 targets, USB-only volatile profile exchange, physical arming, rejection of invalid input, readback, power-cycle reset and no flash mutation in the exercised flows | A known running Live FX application and explicit authorization for a device-side profile transfer |
+| P9a · MIDI | Simulated key and pad attacks and releases on channels 1, 3 and 10. Disabled destinations, no stale replay after reconnect, queue saturation, meter rollover and note release after BLE clock congestion. | Radio notification delivery, real transport buffers, host compatibility and latency |
+| P10 · Build | 9 C suites, 16 Python cases, 51 JavaScript tests including a muted Chromium interaction test, a separate editor-only browser run and the firmware simulator checks | Target timing, bootloader and power-cycle behavior |
+| P11 · Board qualification | The stock unit enumerated over USB as `4353:CF4D` with three MIDI inputs and three MIDI outputs. Hardware observations on factory firmware do not validate Live FX. | Verified backups, known recovery on the correct model, authorized installation and every physical check above |
+
+## Reference comparison
+
+The [package checks](../tests/test_candidate.py) use the default hardware build. The positive case verifies the full build and the standalone file. Negative cases cover a stock reference, a short file, a changed byte, another model, a smaller VM partition and a partial report. Changes exist only in the reader during the test. A match identifies the reviewed files. It confers no installation approval.
+
+## Display and shortcuts
+
+The [display test](../tools/test-display.cjs) reads the actual 240 × 240 RGB565 framebuffer. It checks a link changing without another keypress, separate availability and mute indications, simulated congestion and recovery, output channel changes and the Bluetooth settings page. The SHIFT help view restores a held chord and the current controls when released. Changing a link while reading help is reflected on return. The PC editor's separate help and virtual link controls have browser tests with simulated MIDI.
+
+The compressed screen table preserves 408 distinct captions in 3,304 bytes with 5,546 bytes of fixed working space at startup. The compiled C decoder reproduces every byte twice. The repacked 128-voice table uses 8,172 bytes. Both transforms operate on verified build inputs and add no decoding to the audio callback.
+
+## Physical notes and external MIDI
+
+Counting matching attacks and releases alone missed a timing problem. Switching a local FM program used to send releases for every held key. The simulator now checks that a held chord survives all four bank selectors on each virtual output. The low-level router marks a reset queued synchronously by the panel program change and leaves the physical owner's MIDI gate in place. The local synth can still stop a voice when loading another patch. The test also checks an octave overlap, ARP takeover and a BLE disconnect. Real SDK callback timing needs a board check.
+
+With keys and pads on the same 808 track, a second physical hit on the same pitch used to leave a counting receiver with one unmatched attack. The router closes its own earlier gate before the retrigger when no separate owner shares the pitch. All four combinations of press order and release order finish with an empty PC note display. When T1 and T8 share a destination channel and pitch the second physical owner joins the same outgoing gate, so both release orders end correctly. Pattern retriggers remain separate.
+
+Each physical key or pad tracks which outputs heard it for each layer. A port recovering from a disconnect and a track taken over by the arpeggiator both discard only their previous ownership. The original key can stay held through an octave change while a second physical key plays the same pitch. Each port gets one release when its own final owner lets go. All three ports and both release orders were tested.
+
+## Packaged simulator stress test
+
+The [performance test](../tools/test-performance.cjs) verifies the embedded WebAssembly digest, rejects runtime imports and exercises the application without a MIDI or audio device. The default profile passed 4,474 input events. It swept all 128 voices with a chord held through four FX edits, all 592 key and channel combinations, 96 fader mode switches and three sets of 37 simultaneous physical keys with shuffled releases. Each virtual port saw 1,087 matching attacks and releases. Only USB saw the 192 DAW controller messages. All 8,995,328 rendered channel samples were finite and in range. Analog headroom and real-time scheduling still need a board test.
+
+The [profile test](../tools/test-boot-profile.cjs) reads the compiled initial map before any assignment change, then checks it again after a soft restart. OPEN Live, Motion Lab, Operator Mix and Stage Mix all passed. Each produced a 453,028-byte Pro application with 249,548 bytes of free runtime heap according to the linker report.
 
 ## BLE regression
+
+Modeling the Bluetooth state and the MIDI output together exposed a separate reset. The original screen issued a global reset on every lost BLE connection. The routing task now records accepted inbound BLE messages except Active Sensing. A disconnected listener can no longer trigger a global reset on its own. Tests keep USB and DIN playing after an idle or listen-only link is dropped, including a session with unrelated USB input. After the BLE peer supplied notes or sustain the original reset still runs. This conservative fallback can silence other tracks. The router cannot reliably separate remote sustain or transport state after the fact.
 
 A simulated BLE queue that filled between a note attack and its release exposed a router bug. A failed clock tick triggered a stop, controller reset and loss of the original release. The regression test now holds a key through clock-only congestion, permits the queue to recover and verifies a single matching release. Only an SDK queue-full response to a BLE timing tick takes this path. Note and controller failures retain full per-port recovery.
 

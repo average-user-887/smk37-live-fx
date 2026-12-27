@@ -75,25 +75,69 @@ def flatten(tree):
     return table, codes
 
 
+def choices(row, codes):
+    """Use only the existing decoder's literals, repeats and row tails."""
+    costs = [0] * (len(row) + 1)
+    paths = [[] for _ in costs]
+    for i in reversed(range(len(row))):
+        x = row[i]
+        bits = len(codes[x]) if x in codes else 7 + len(codes[RAW]) if RAW in codes else 1000
+        costs[i] = bits + costs[i+1]
+        paths[i] = [x] + paths[i+1]
+        if x == (row[i-1] if i else 0):
+            if REPEAT in codes and len(codes[REPEAT]) <= bits:
+                costs[i] = len(codes[REPEAT]) + costs[i+1]
+                paths[i] = [REPEAT] + paths[i+1]
+            if TAIL in codes and len(codes[TAIL]) <= costs[i] and all(c == x for c in row[i:]):
+                costs[i] = len(codes[TAIL])
+                paths[i] = [TAIL]
+    return paths[0]
+
+
+def fit(samples):
+    """Refine the prefix table with its cheapest equivalent rows.
+
+    The decoder initializes the previous field to zero. A leading repeat
+    or a tail of zeroes is therefore legal. Keep the cheapest tested tree,
+    including edge storage. This never changes the playback decoder.
+    """
+    best = None
+    tested = set()
+    for mode in ((0, 1, 2, 3, 7, 8, 9, 10, 11) if len(samples[0]) > 1 else (0,)):
+        training = [tokens(row, mode & 7) for row in samples]
+        if mode & 8:
+            for i, row in enumerate(samples):
+                if not any(row):
+                    training[i] = [TAIL]
+                elif not row[0]:
+                    training[i][0] = REPEAT
+        for _ in range(8):
+            seq = tuple(s for row in training for s in row)
+            if seq in tested:
+                break
+            tested.add(seq)
+            _, tree = codebook(seq)
+            edges, codes = flatten(tree)
+            training = [choices(row, codes) for row in samples]
+            price = 8 * len(edges) + sum(len(codes[x]) if x in codes else 7 + len(codes[RAW])
+                                           for row in training for x in row)
+            if best is None or price < best[0]:
+                best = (price, edges, codes)
+    return best[1:]
+
+
 def encode(voices):
     sets = list(zip(*(rows(v) for v in voices)))
     roots, edges, offsets, bits, books = [], [], [], [], []
-    for group, samples in enumerate(sets):
-        modes = (0, 1, 2, 3, 7) if group < 17 else (0,)
-        options = []
-        for mode in modes:
-            symbols = [s for row in samples for s in tokens(row, mode)]
-            cost, tree = codebook(symbols)
-            options.append((cost, mode, tree))
-        _, mode, tree = min(options)
-        branch, codes = flatten(tree)
+    for samples in sets:
+        branch, codes = fit(samples)
         roots.append(len(edges)//2)
         edges.extend(branch)
-        books.append((mode, codes))
+        books.append(codes)
     for patch in voices:
         offsets.append(len(bits))
-        for row, (mode, codes) in zip(rows(patch), books):
-            for value in tokens(row, mode):
+        for row, codes in zip(rows(patch), books):
+            for value in choices(row, codes):
                 if value in codes:
                     bits.extend(codes[value])
                 else:
@@ -135,10 +179,10 @@ def verify(voices, roots, edges, offsets, packed, nbits):
                     token = (word >> (bit % 8)) & 127
                     bit += 7
                 if token in (REPEAT, TAIL):
-                    if i == 0 or group >= 17:
+                    if 17 <= group < 33:
                         raise ValueError("Bad repeat")
                     copies = 1 if token == REPEAT else len(fields)-i
-                    token = out[fields[i-1]]
+                    token = out[fields[i-1]] if i else 0
                 else:
                     copies = 1
                 for _ in range(copies):

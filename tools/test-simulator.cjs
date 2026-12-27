@@ -348,3 +348,198 @@ ports(5); ports(7);
 slide(0,91);
 assert.deepEqual(drain(),[], "Reconnect re-arms a stationary fader too");
 console.log("PASS PATCH during performance, FM focus, held MIX and USB reconnect pickup");
+
+// Check when a release happens as well as how many there are. Loading
+// another local FM patch can reset internal voices. It must not cut off
+// an external instrument still controlled by a physical key.
+boot();
+const noRelease = label => {
+  const events = drain();
+  for (const p of [0,1,2])
+    assert.deepEqual(notesOnly(events,p),[],label + " on port " + p);
+};
+function expectKeys(expected) {
+  const events = drain();
+  for (const p of [0,1,2])
+    assert.deepEqual(notesOnly(events,p).map(row=>row.slice(1)),expected);
+}
+for (const n of [12,16,19]) key(n,99);
+expectKeys([[144,60,99],[144,64,99],[144,67,99]]);
+for (const b of [0,1,2,3]) {
+  turn(b,1);
+  assert.equal(voice(),32*b+b+1);
+  noRelease("K" + (b+1) + " cut a held chord short");
+}
+tap(5);
+key(0,89); key(0,0);
+noRelease("Octave overlap must keep the original owner");
+for (const n of [19,12,16]) key(n,0);
+expectKeys([[128,67,0],[128,60,0],[128,64,0]]);
+boot();
+key(12,101);
+expectKeys([[144,60,101]]);
+turn(1,1);
+noRelease("A program change is local");
+tap(6);
+expectKeys([[128,60,0]]);
+key(12,0);
+noRelease("ARP reset must not release twice");
+boot();
+key(12,90);
+expectKeys([[144,60,90]]);
+turn(2,1);
+noRelease("Hold before BLE loss");
+ports(3);
+ports(7);
+key(12,0);
+const reconnected=drain();
+for (const p of [0,1])
+  assert.deepEqual(notesOnly(reconnected,p),[[p,128,60,0]]);
+assert.deepEqual(notesOnly(reconnected,2),[]);
+console.log("PASS held chord across local FM changes, overlap, ARP reset and BLE loss");
+
+// The 808 can put a key and a pad on one channel and pitch. The second
+// physical hit must retrigger without leaving count-based receivers held.
+require("../pc/notes.js");
+for (const padFirst of [true,false]) {
+  for (const keyUpFirst of [true,false]) {
+    boot();
+    send(0,0,1); send(3,7,90); send(3,7,0); send(0,0,0);
+    assert.equal(read()[0],7);
+    drain();
+    const drumKey = v => key(0,v);
+    const drumPad = v => send(3,4,v);
+    const first = padFirst ? drumPad : drumKey;
+    const second = padFirst ? drumKey : drumPad;
+    first(90);
+    expectKeys([[153,48,90]]);
+    const pressed=LiveNotes.create();
+    pressed.feed([153,48,90]);
+    second(108);
+    const again=drain();
+    for (const p of [0,1,2])
+      assert.deepEqual(notesOnly(again,p).map(row=>row.slice(1)),[[137,48,0],[153,48,108]]);
+    for (const row of notesOnly(again,1)) pressed.feed(row.slice(1));
+    (keyUpFirst ? drumKey : drumPad)(0);
+    noRelease("Other drum trigger still held");
+    (keyUpFirst ? drumPad : drumKey)(0);
+    const last=drain();
+    for (const p of [0,1,2])
+      assert.deepEqual(notesOnly(last,p),[[p,137,48,0]]);
+    for (const row of notesOnly(last,1)) pressed.feed(row.slice(1));
+    assert.deepEqual(pressed.snapshot().notes,[]);
+  }
+}
+console.log("PASS balanced 808 key/pad retriggers in both attack and release orders");
+
+// A key held on a previous link cannot own a new note on that port.
+// Continuously connected ports must still wait for their own last key.
+for (const missing of [0,1,2]) {
+  for (const oldFirst of [true,false]) {
+    boot();
+    key(12,101);
+    expectKeys([[144,60,101]]);
+    ports(7 ^ (1 << missing));
+    tap(5);
+    ports(7);
+    key(0,98);
+    const secondDown = drain();
+    for (const p of [0,1,2])
+      assert.deepEqual(notesOnly(secondDown,p), p === missing ? [[p,144,60,98]] : []);
+    key(oldFirst ? 12 : 0,0);
+    const firstUp = drain();
+    key(oldFirst ? 0 : 12,0);
+    const lastUp = drain();
+    for (const p of [0,1,2]) {
+      const expected = [[p,128,60,0]];
+      const early = p === missing && !oldFirst;
+      assert.deepEqual(notesOnly(firstUp,p), early ? expected : []);
+      assert.deepEqual(notesOnly(lastUp,p), early ? [] : expected);
+    }
+  }
+}
+console.log("PASS independent release ownership across all three reconnects and both key orders");
+
+
+// Preserve healthy ports when a passive subscriber leaves. Actual inbound
+// state still requires OPEN's safety reset on disconnect.
+{
+  function inbound(port, data) {
+    mem(e.sim_file(),data.length).set(data);
+    assert.equal(e.sim_midi_from(port,data.length),0);
+    render(14);
+    drain();
+  }
+  function passiveLoss() {
+    key(12,101);
+    expectKeys([[144,60,101]]);
+    const changed=[...ports(3),...ports(7)];
+    assert.deepEqual(changed.filter(([p])=>p!==2),[],
+      "Passive BLE loss must leave all unrelated destinations alone");
+    assert.deepEqual(notesOnly(changed,2),[]);
+    key(12,0);
+    assert.deepEqual(drain(),[[0,128,60,0],[1,128,60,0]]);
+  }
+  boot();
+  passiveLoss();
+  inbound(2,[0xfe]); // Active sensing has no voice or pedal state.
+  passiveLoss();
+  inbound(1,[0x90,69,92]);
+  passiveLoss();
+  inbound(1,[0x80,69,0]);
+  for (const data of [[0x90,69,92],[0xb0,64,127]]) {
+    boot();
+    key(12,101);
+    expectKeys([[144,60,101]]);
+    inbound(2,data);
+    const cleanup=ports(3);
+    for (const p of [0,1])
+      assert.ok(cleanup.some(([port,s,cc,v])=>port===p && s===176 && cc===120 && v===0),
+        "Keep safety cleanup for state sent by the departed peer");
+    key(12,0);
+    noRelease("No duplicate after inbound disconnect reset");
+    ports(7);
+    passiveLoss();
+  }
+}
+console.log("PASS listen-only BLE loss, unrelated USB input and safety reset after BLE notes or sustain");
+
+// A melodic voice and the 808 can use separate input channels but share
+// one destination channel. They must agree on one external note lifetime.
+for (const padFirst of [true,false]) {
+  for (const keyUpFirst of [true,false]) {
+    boot();
+    edit(1,9,9);
+    const melodic=v=>key(0,v);
+    const drum=v=>send(3,4,v);
+    (padFirst ? drum : melodic)(97);
+    expectKeys([[153,48,97]]);
+    (padFirst ? melodic : drum)(88);
+    noRelease("A second track may not retrigger a note it does not own");
+    (keyUpFirst ? melodic : drum)(0);
+    noRelease("A shared note needs the last release");
+    (keyUpFirst ? drum : melodic)(0);
+    expectKeys([[137,48,0]]);
+  }
+}
+console.log("PASS T1 and T8 on one external channel, independent attack and release ordering");
+
+// A key whose external gate was retired by the arpeggiator must not
+// block a different physical key playing the same pitch after ARP exits.
+for (const oldFirst of [true,false]) {
+  boot();
+  key(12,101);
+  expectKeys([[144,60,101]]);
+  tap(6);
+  expectKeys([[128,60,0]]);
+  tap(6);
+  drain();
+  tap(5);
+  key(0,89);
+  expectKeys([[144,60,89]]);
+  key(oldFirst ? 12 : 0,0);
+  expectKeys(oldFirst ? [] : [[128,60,0]]);
+  key(oldFirst ? 0 : 12,0);
+  expectKeys(oldFirst ? [[128,60,0]] : []);
+}
+console.log("PASS ARP resets retire exactly their own gate before same-pitch octave overlap");

@@ -28,7 +28,9 @@ test("Live FX single-file editor", {
     });
     // The test never requests a real MIDI port.
     await page.addInitScript(() => {
+      window.midiRequests = 0;
       Object.defineProperty(navigator, "requestMIDIAccess", { value: async () => {
+        ++window.midiRequests;
         const input = {
           id: "fake", name: "Synthetic input", state: "connected",
           open() { this.connection = "open"; }, close() { this.connection = "closed"; }
@@ -45,6 +47,29 @@ test("Live FX single-file editor", {
     assert.equal(await page.locator(".key.accidental").count(), 15);
     assert.equal(await state(), null);
     assert.equal(await page.locator("#sound").isVisible(), false);
+    assert.equal(await page.locator("#sim-switches").isVisible(), false);
+    const guide = page.locator("#guide-dialog");
+    const helpKey = () => page.keyboard.press("Shift+Slash");
+    await click("#help");
+    assert.equal(await guide.isVisible(), true);
+    assert.equal(await page.textContent("#guide-input"), "No input selected");
+    await page.keyboard.press("Tab");
+    assert.equal(await guide.evaluate(el => el.contains(document.activeElement)), true);
+    await page.keyboard.press("Escape");
+    assert.equal(await guide.isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "help");
+    await page.keyboard.down("a");
+    await helpKey();
+    assert.equal(await guide.isVisible(), true);
+    await page.keyboard.up("a");
+    await page.keyboard.press("d");
+    assert.equal(await page.locator(".key.active").count(), 0);
+    await page.keyboard.press("Escape");
+    await click("#store");
+    await helpKey();
+    assert.equal(await guide.isVisible(), false);
+    assert.equal(await page.locator("#preset-name").inputValue(), "?");
+    await page.keyboard.press("Escape");
     await click("#focus-keys");
     assert.equal(await page.locator(".key").count(), 13);
     assert.equal(await page.textContent("#range"), "C4–C5");
@@ -66,6 +91,7 @@ test("Live FX single-file editor", {
     await click("[data-page=quick]");
     await click("#connect");
     await page.waitForFunction(() => document.getElementById("port").value === "fake");
+    assert.equal(await page.textContent("#guide-input"), "Waiting for MIDI");
     await click("[data-slot=F1] .learn");
     await page.evaluate(() => {
       for (const data of [[176, 21, 100], [144, 60, 99], [144, 64, 99], [144, 67, 99]]) {
@@ -73,11 +99,13 @@ test("Live FX single-file editor", {
       }
     });
     assert.equal(await page.textContent("#symbol"), "C");
+    assert.equal(await page.textContent("#guide-input"), "MIDI received");
     assert.equal(await page.locator(".learn.bound").count(), 1);
     const expected = await page.evaluate(() =>
       window.LiveBindings.value(window.LiveEditor.getProfile().quick[0], 100));
     assert.equal(await page.inputValue("[data-slot=F1] input"), String(expected));
     await click("#connect");
+    assert.equal(await page.textContent("#guide-input"), "No input selected");
     assert.equal(await page.locator(".key.active").count(), 0);
 
     if (await page.locator("#simulate").isVisible()) {
@@ -151,6 +179,46 @@ test("Live FX single-file editor", {
       if (before.patchAvailable) {
         await click("[data-page=patch]");
         assert.equal((await state()).latched, true);
+        const requests = await page.evaluate(() => window.midiRequests);
+        const shift = page.locator("#sim-shift");
+        const checkShift = async down => {
+          assert.equal((await state()).shiftHeld, down);
+          assert.equal(await shift.getAttribute("aria-pressed"), String(down));
+        };
+        await shift.hover();
+        await page.mouse.down();
+        await checkShift(true);
+        await page.mouse.move(1, 1);
+        await page.mouse.up();
+        await checkShift(false);
+        await click("#zoom-screen");
+        await shift.focus();
+        await page.keyboard.down("Space");
+        await checkShift(true);
+        await page.keyboard.up("Space");
+        await checkShift(false);
+        if ((await state()).portsAvailable) {
+          assert.equal((await state()).usb, true);
+          assert.equal((await state()).ble, true);
+          await click("#sim-usb");
+          await click("#sim-ble");
+          assert.equal((await state()).usb, false);
+          assert.equal((await state()).ble, false);
+          await shift.focus();
+          await page.keyboard.down("Enter");
+          await checkShift(true);
+          await page.evaluate(() => window.LiveEditor.setProfile(window.LiveBindings.presets[1]));
+          await checkShift(false);
+          await page.keyboard.up("Enter");
+          assert.equal((await state()).usb, false);
+          assert.equal((await state()).ble, false);
+          await click("#sim-usb");
+          await click("#sim-ble");
+        }
+        await page.keyboard.press("Escape");
+        await page.waitForSelector(".sim-telemetry #sim-switches");
+        assert.equal(await page.evaluate(() => window.midiRequests), requests);
+        assert.equal(await page.textContent("#guide-input"), "No input selected");
         await page.locator("[data-bank=B] select").selectOption("6");
         assert.equal((await state()).program, 37);
         await page.locator("[data-bank=C] select").selectOption("6");

@@ -1,6 +1,6 @@
 # Live FX Pro firmware specification
 
-Revision 1 · SMK-37 Pro · 27 December 2026
+Revision 2 · SMK-37 Pro · 27 December 2026
 
 The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
 
@@ -20,11 +20,11 @@ The instrument should be playable as soon as the engine is ready. A player shoul
 | F1, F2, F3, F4 | Cutoff, drive, reverb send, delay send | Same effects |
 | FADER BANK | Switch FX / DAW | Same switch |
 
-Use the bank's current slot number as a starting point and apply the signed encoder steps, clamped to 1–32. Each bank owns 32 slots. Hold a note across a parameter edit and its release must still produce exactly one corresponding MIDI release. Program changes and mono/poly switches may reset the internal voice.
+Use the bank's current slot number as a starting point and apply the signed encoder steps, clamped to 1–32. Each bank owns 32 slots. Hold a note across a parameter edit and its release must still produce exactly one corresponding MIDI release. Program changes and mono/poly switches may reset the internal voice. A K1–4 program change must leave a physical key’s existing external note active through key-up, even if the program switch resets the local voice. A key and pad retriggering the same 808 pitch on one track must close the first external gate before sending the second attack when no other track or source shares that gate.
 
 Octave changes and normal transport use keep the latch and track-level assignment active. Selecting a non-FM track leaves PATCH. Holding the mixer overlay gives the faders to the mixer once the switch has settled.
 
-**P3 · Readable status.** Show the active bank, slot, voice name, edits, slider mode, assignments and values. Display physical key names and recognize common chord shapes, including inversions. Use held keys for this view. The sustain pedal still belongs to the sound engine. Unknown chords keep their note list. Show the eligible BLE queue count or the active routing gate. Keep physical play, SDK queue acceptance and failed attempts visible as separate counters on the Bluetooth screen. [Reading the BLE display](bluetooth.md) explains the limits.
+**P3 · Readable status.** Show the active bank, slot, voice name, edits, slider mode, assignments and values. Display physical key names and recognize common chord shapes, including inversions. Use held keys for this view. The sustain pedal still belongs to the sound engine. Unknown chords keep their note list. On PATCH, Quick and track FX, show the track number, output channel, USB and BLE MIDI availability, route and recovery states, cumulative BLE attack count Q and FX or DAW mode. Refresh both links with no panel activity. A ready output never certifies receipt by an app. Hold SHIFT to read the shortcut overlay. Releasing it restores the current view, including all held keys, without an extra button press. Preserve calibration and binding feedback. Keep physical play, SDK queue acceptance and failed attempts visible as separate counters on the Bluetooth screen. [Reading the BLE display](bluetooth.md) explains the limits.
 
 ## Effects and DAW
 
@@ -44,7 +44,7 @@ Octave changes and normal transport use keep the latch and track-level assignmen
 
 ## MIDI reliability
 
-**P9a · Preserve note ownership.** Keep USB, DIN and BLE delivery independent. Never replay a held note when its port becomes ready. A full BLE queue can lose a timing tick without forcing sustained notes off. Preserve per-port recovery for note, controller, transport, offline and other errors. Test the positive-attack count, release count, blocked routes and queue pressure in the simulator. The board test must check actual BLE notifications separately.
+**P9a · Preserve note ownership.** Keep USB, DIN and BLE delivery independent. Never replay a held note when its port becomes ready. A port that lost its connection must receive no orphan key release after reconnecting. Disconnecting a listen-only BLE peer leaves live notes on USB and DIN alone. After accepted input from BLE other than Active Sensing, keep the safety reset when that peer leaves. A full BLE queue can lose a timing tick without forcing sustained notes off. Preserve per-port recovery for note, controller, transport, offline and other errors. Test the positive-attack count, release count, blocked routes and queue pressure in the simulator. The board test must check actual BLE notifications separately.
 
 ## Release criteria
 

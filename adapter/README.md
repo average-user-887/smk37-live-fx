@@ -11,9 +11,9 @@ The [vendor panel](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYB
 | PATCH | Button 12, matrix 0x95 | HOME / SRC | Toggle the panel on a performance surface. Retain SHIFT + PATCH for source selection. |
 | Left arrow | Button 2 | HOME | Keep HOME even while PATCH is active. |
 | FADER BANK | Button 1 | Mixer bank | Choose FX / USB DAW on the playing surface. Keep the two banks on MIX. |
-| K1â€“4 | Encoder 0â€“3 | Edit parameters | Select Aâ€“D on PATCH. Use mapped parameters in Quick and track FX. |
-| K5â€“8 | Encoder 4â€“7 | SELECT, PAGE, PRESET, MASTER | Edit the selected patch while latched. K8 must never also increase master gain. |
-| F1â€“4 | Fader 0â€“3 | Mixer volume | Assigned synth controls or opt-in USB controllers. |
+| K1–4 | Encoder 0–3 | Edit parameters | Select A–D on PATCH. Use mapped parameters in Quick and track FX. |
+| K5–8 | Encoder 4–7 | SELECT, PAGE, PRESET, MASTER | Edit the selected patch while latched. K8 must never also increase master gain. |
+| F1–4 | Fader 0–3 | Mixer volume | Assigned synth controls or opt-in USB controllers. |
 | Pitch and modulation | Fader 4 and 5 | Keyboard wheels | Preserve the vendor wheel path. |
 
 PATCH and left arrow translate to the *same* HOME bit in [upstream](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/smk37_controls.c#L23-L28). The adapter handles the printed button before that translation. Calibration and SHIFT chords retain precedence. Physical panel order and detents on any particular unit still require a test.
@@ -25,7 +25,9 @@ PATCH and left arrow translate to the *same* HOME bit in [upstream](https://gith
 * The scanner's control-task wrapper batches slider and editing-encoder events until the complete queue has been read. Key releases and wheel handling remain immediate. A conflicting navigation gesture cancels pending edits in either event order.
 * Dropped control ownership, unavailable sources, external edits and binding changes reset pickup. A program selection supersedes other edits in that scan. The DAW branch targets the configured USB output via OPEN's own router.
 * The audio callback filters and saturates the interleaved internal stereo mix. Smoothing state belongs to the audio callback. The panel publishes only two independent, single-byte targets. The full-cutoff, zero-drive bypass preserves the input exactly. Effects cause no dynamic allocation or storage operation.
-* The LCD reads a stable control-task snapshot. PATCH latches the panel only. Note onset, sustain, release, pedal, pad pressure and panic retain their existing MIDI ownership.
+* The LCD reads a stable control-task snapshot. PATCH latches the panel only. A 24-bit set per key and pad records three MIDI destinations for each of eight potential layers. Losing one port retires its owners, and an arpeggiator takeover retires only that layer. The panel marks local program changes to keep existing external gates until release.
+* The routing task is the sole writer of the inbound BLE counter. The control task observes it when the link is down, including delayed callbacks. Only a listening peer with no accepted input beyond Active Sensing skips the global disconnect reset.
+* The [caption decoder](app/live_labels.h) unpacks the verified constant labels once into fixed storage. The renderer does no allocation. Host tests compare the C output to the full generated text and the simulator checks link colors, counter changes and SHIFT return.
 * The same application changes run behind the simulator. The small web-only readback in the patch exposes control values for the test harness. The firmware exposes no additional BLE commands.
 
 ## Retained experiment

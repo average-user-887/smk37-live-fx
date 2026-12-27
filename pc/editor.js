@@ -39,6 +39,9 @@
     const toggle = byId("simulate");
     const sound = byId("sound");
     const screenDialog = byId("screen-dialog");
+    const linkRow = byId("sim-switches");
+    const shiftButton = byId("sim-shift");
+    let shiftOwner = null;
     const virtualNotes = new Set();
     const positions = [0, 0, 0, 0];
     const targetCells = positions.map(() => document.createElement("span"));
@@ -94,12 +97,88 @@
       return Number.isFinite(raw) ? clamp(Math.round(raw), 0, 127) : null;
     }
 
+    function forgetShift() {
+      const owner = shiftOwner;
+      shiftOwner = null;
+      if (owner?.pointer !== undefined && shiftButton.hasPointerCapture(owner.pointer)) {
+        shiftButton.releasePointerCapture(owner.pointer);
+      }
+    }
+
+    function endShift() {
+      forgetShift();
+      if (telemetry?.shiftHeld) sendVirtual(sim => sim.shift(false));
+    }
+
+    function showSwitches() {
+      for (const link of ["usb", "ble"]) {
+        const button = byId("sim-" + link);
+        button.disabled = !telemetry.portsAvailable;
+        button.setAttribute("aria-pressed", String(telemetry[link]));
+        button.title = "Simulated " + link.toUpperCase() + (telemetry[link] ? " on" : " off") +
+          ". Click to switch. PC MIDI is independent.";
+      }
+      shiftButton.disabled = !telemetry.latched;
+      shiftButton.setAttribute("aria-pressed", String(telemetry.shiftHeld));
+      shiftButton.title = telemetry.latched ? "Hold for onboard shortcuts (Space or Enter)" :
+        "Select PATCH for onboard shortcuts";
+      if (!telemetry.shiftHeld) forgetShift();
+    }
+
+    function enableSwitches() {
+      for (const link of ["usb", "ble"]) {
+        byId("sim-" + link).addEventListener("click", () => {
+          if (!virtual || !telemetry.portsAvailable) return;
+          const usb = link === "usb" ? !telemetry.usb : telemetry.usb;
+          const ble = link === "ble" ? !telemetry.ble : telemetry.ble;
+          sendVirtual(sim => sim.ports(usb, ble));
+          if (virtual) setStatus("Simulated USB " + (usb ? "on" : "off") +
+            " · BLE " + (ble ? "on" : "off") + ". PC MIDI input is unchanged.");
+        });
+      }
+      shiftButton.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || shiftOwner || !virtual || !telemetry.latched) return;
+        event.preventDefault();
+        shiftButton.focus({ preventScroll: true });
+        shiftButton.setPointerCapture(event.pointerId);
+        shiftOwner = { pointer: event.pointerId };
+        sendVirtual(sim => sim.shift(true));
+      });
+      for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        shiftButton.addEventListener(name, event => {
+          if (shiftOwner?.pointer === event.pointerId) endShift();
+        });
+      }
+      shiftButton.addEventListener("keydown", event => {
+        if (!["Enter", "Space"].includes(event.code)) return;
+        event.preventDefault();
+        if (event.repeat || shiftOwner || !virtual || !telemetry.latched) return;
+        shiftOwner = { key: event.code };
+        sendVirtual(sim => sim.shift(true));
+      });
+      // SHIFT here is a momentary preview. Never bind the computer Shift
+      // modifier, which is already used for typing and fine adjustments.
+      document.addEventListener("keyup", event => {
+        if (shiftOwner?.key === event.code) endShift();
+      }, true);
+      document.addEventListener("keydown", event => {
+        if (shiftOwner && shiftOwner.key !== event.code) endShift();
+      }, true);
+      document.addEventListener("pointerdown", event => {
+        if (shiftOwner && !shiftButton.contains(event.target)) endShift();
+      }, true);
+      shiftButton.addEventListener("blur", endShift);
+      window.addEventListener("blur", endShift);
+      document.addEventListener("visibilitychange", () => { if (document.hidden) endShift(); });
+    }
+
     function drawTelemetry() {
       if (!virtual || !telemetry) return;
       const title = telemetry.screen || (page === "quick" ? "DX7 Quick" : "Track FX");
       const screen = byId("sim-screen");
       screen.textContent = title;
       screen.title = title;
+      showSwitches();
       drawBanks();
       for (const slot of strips) {
         updateControl(slot);
@@ -130,6 +209,7 @@
     }
 
     function stopVirtual(error) {
+      forgetShift();
       if (screenDialog.open) screenDialog.close();
       const old = engine;
       engine = null;
@@ -216,15 +296,21 @@
 
     if (embedded) {
       byId("sim-targets").append(...targetCells);
+      enableSwitches();
       // Move the existing canvas into the enlarged display. The firmware
       // continues to draw directly to it, without a second render loop.
       const lcd = byId("sim-lcd");
       const openScreen = byId("zoom-screen");
       openScreen.addEventListener("click", () => {
         byId("large-screen").append(lcd);
+        screenDialog.append(linkRow);
         screenDialog.showModal();
       });
-      screenDialog.addEventListener("close", () => openScreen.append(lcd));
+      screenDialog.addEventListener("close", () => {
+        endShift();
+        openScreen.append(lcd);
+        byId("sim-caption").before(linkRow);
+      });
       if (embedded.dataset.format === "classic") {
         // Match the first 19 bindings on builds predating PATCH, cutoff,
         // drive and mono. New builds use the OPEN Live starting point.
@@ -233,6 +319,7 @@
         if (first) profile = bindings.validate(first);
       }
       byId("sim-guide").hidden = false;
+      byId("link-guide").hidden = false;
       toggle.hidden = false;
       toggle.title = "Start the bundled OPEN simulator";
       toggle.addEventListener("click", () => engine ? stopVirtual() : startVirtual());
@@ -493,7 +580,36 @@
       else setStatus("Saved in memory only. Export a file before closing this page.", true);
     });
 
-    byId("help").addEventListener("click", () => byId("guide-dialog").showModal());
+    const guide = byId("guide-dialog");
+    let receivedInput = false;
+
+    function showGuideInput() {
+      const field = byId("guide-input");
+      const listening = Boolean(midiStatus.selected);
+      field.dataset.state = !listening ? "idle" : receivedInput ? "received" : "waiting";
+      field.textContent = !listening ? "No input selected" :
+        receivedInput ? "MIDI received" : "Waiting for MIDI";
+    }
+
+    function openGuide() {
+      if (document.querySelector("dialog[open]")) return;
+      // A modal can take focus before a local key or touch is released.
+      // Keep externally held MIDI notes under their original input's control.
+      if (physicalKeys.size || hold) {
+        const keepHold = hold;
+        clearNotes(false);
+        if (keepHold) setHold(true);
+      }
+      showGuideInput();
+      guide.showModal();
+      byId("guide-scroll").scrollTop = 0;
+    }
+
+    byId("help").addEventListener("click", openGuide);
+    guide.querySelector(".sheet-more").addEventListener("toggle", event => {
+      const details = event.currentTarget;
+      if (details.open && guide.open) details.scrollIntoView({ block: "start" });
+    });
     all("dialog .close").forEach(button => button.addEventListener("click", () => button.closest("dialog").close()));
 
     byId("import").addEventListener("click", () => byId("file").click());
@@ -775,6 +891,10 @@
     }
 
     function onMidi(data, source) {
+      if (midiStatus.selected && !receivedInput) {
+        receivedInput = true;
+        showGuideInput();
+      }
       const type = data[0] & 0xf0;
       if (type === 0xb0) handleCC((data[0] & 15) + 1, data[1], data[2]);
       if (type === 0x80 || type === 0x90 || data[0] === 0xff ||
@@ -789,6 +909,8 @@
       midiStatus = state;
       const { connected, selected, inputs, error, supported } = state;
       if (!selected || selected !== old.selected) {
+        receivedInput = false;
+        showGuideInput();
         tracker.reset("midi");
         ccLinks.clear();
         learning = null;
@@ -959,6 +1081,7 @@
     }
 
     function pianoContact(event) {
+      if (guide.open) return;
       const key = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-note]");
       manualNote("pointer:" + event.pointerId, key && keyboard.contains(key) ? Number(key.dataset.note) : undefined);
     }
@@ -979,8 +1102,13 @@
       return !!element.closest("dialog:not(#screen-dialog), select, textarea, [contenteditable=true], input:not([type=range])");
     }
     document.addEventListener("keydown", event => {
-      if (event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
-          event.isComposing || textInput(event.target)) return;
+      if (guide.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+          event.isComposing || event.target.isContentEditable || textInput(event.target)) return;
+      if (event.key === "?" && !screenDialog.open) {
+        event.preventDefault();
+        openGuide();
+        return;
+      }
       if (event.code === "Escape") {
         if (screenDialog.open) return;
         if (learning !== null) {

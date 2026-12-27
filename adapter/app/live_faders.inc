@@ -258,7 +258,7 @@ static void live_voice(unsigned id, int value)
     if (!v.ready || v.type != GROOVE_DX7) return;
     int target = (int)live_program(v.program, id, value);
     if (target != v.program) {
-        groove_control_edit(t, target - v.program, 0, 0);
+        live_program_edit(t, target - v.program);
         live_clear();
     }
 }

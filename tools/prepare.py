@@ -7,6 +7,7 @@ import shutil
 from factory import compact, COUNTS
 from pack_voices import make as pack_voices
 from profiles import compile_profile, header
+from pack_labels import pack as pack_labels
 import subprocess
 from zipfile import ZipFile
 
@@ -14,14 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "931d8c0b8c07b0f8ab7a3b4904553a34575e18db"
 TREE = "a14b65ee81ef9064d8d047f5c6caf4ea6360fa0acbab8822d56117924fc544c2"
 PATCHED = {
-    "app/smk37_controls.c": "505d2b652fdf9fe9825d684ba995e23a6ccf809c18678c955c67afa5243e43c3",
-    "app/screen.c": "e85f91d2b0cd1c4cc1195ccdd0ac6f97171c64978eafab76a971eea6a9418dce",
+    "app/smk37_controls.c": "a4105c9e62fcb3c546dbde675e197f7d3cc1a53b00ce867d71a6dad4b998f93e",
+    "app/screen.c": "25f10890e6c7d90e943a41dbbb3f5d3da51ff593ee32ccf5b11f6de5ede1c2ea",
     "app/project.c": "db9cb328a947a7bdf9b5bcf7c6300b4af801051e3b1181e76b81350ebd9c86a8",
-    "app/midi_router.c": "736aa2371471cd29fbb081dd01b2bf62ceffdc2c4cc1716ce02b5758dc886325",
+    "app/midi_router.c": "f29eace8a991ed0b7c2a158f344e0519ba00059d11474e77bb95c78d801fe942",
     "app/transfer.c": "989d1cc54141110857496777bc851951a69420665777e1a1649aeed5772aea4f",
     "app/audio_output.c": "9fc919138db3ca3b80810c4b6178197bf2469767b6eb0a2de00965c224bda266",
     "app/board/panel.c": "3614f2c7cb42b4598ab167a95443104168d6b91f6853f6fbc928674f3c3a7567",
-    "web/engine/Simulator.c": "2e131cc72d67cac8f0723f7e6cd9163e4ff813f6ef396f847644b3d0b0b79a81"
+    "web/engine/Simulator.c": "2967ec78ef7da7536a95ba2e906cbfa23261fa574679f4f28957d2e1b040cbea"
 }
 
 
@@ -55,7 +56,7 @@ def prepare(archive, output, profile=None, voices=128):
         dest = output / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-    for name in ("src/live_panel.h", "src/live_tone.h", "src/live_notes.c", "src/live_notes.h", "src/live_faders.c", "src/live_faders.h", "adapter/app/live_faders.inc"):
+    for name in ("src/live_panel.h", "src/live_tone.h", "src/live_notes.c", "src/live_notes.h", "src/live_faders.c", "src/live_faders.h", "adapter/app/live_faders.inc", "adapter/app/live_labels.h"):
         shutil.copyfile(ROOT / name, output / "app" / Path(name).name)
     (output / "app/live_mapping.h").write_bytes(header(layout))
     patch = ROOT / "adapter" / "page-faders.patch"
@@ -65,6 +66,7 @@ def prepare(archive, output, profile=None, voices=128):
     for name, expected in PATCHED.items():
         if hashlib.sha256((output / name).read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected patched bytes in {name}")
+    pack_labels(output / "app/screen.c")
     shutil.copyfile(ROOT / "adapter/app/performance_presets.c", output / "app/presets.c")
     if voices == 128:
         packed = pack_voices(output / "app/factory_dx7.inc")

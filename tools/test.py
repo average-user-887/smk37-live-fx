@@ -34,13 +34,14 @@ def main():
                 raise SystemExit("Prepared tree is stale. Use prepare.py with a new output directory.")
         cases.append(("dispatch", [str(app / "live_faders.c"), str(app / "live_notes.c"),
                                    "adapter/tests/test_dispatch.c"]))
+        cases.append(("captions", ["adapter/tests/test_labels.c"]))
         if (app / "live_voices.inc").exists():
             cases.append(("voices", [str(app / "fm_factory.c"), "adapter/tests/test_voices.c"]))
     with TemporaryDirectory(prefix="live-fx-") as tmp:
         for name, sources in cases:
             flags = ["-std=c99", "-Wall", "-Wextra", "-Werror"]
             includes = ["-Isrc", "-Iadapter/app"]
-            if name in ("dispatch", "voices"):
+            if name in ("dispatch", "voices", "captions"):
                 includes = [f"-I{app}", f"-I{app / 'synth'}", f"-I{app.parent / 'sdk/include'}"]
                 flags.extend(["-DSMK37_MODEL_PRO=1", "-Wno-unknown-attributes"])
                 if name == "voices":

@@ -12,7 +12,28 @@ A steady LED or an open MIDI port confirms only part of the path. On Android 11 
 
 Select **DEVICE** for a phone that connects to the keyboard. Leave Bluetooth on. In the MIDI pages check that KEY OUT is on and OUT PORT includes BLE. For a simple test use the first keyboard track with its arpeggiator off. A saved choice to disable a route survives startup. The connection settings and advertised name differ from stock. See [OPEN MIDI and Bluetooth](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#L43-L53).
 
-The performance screen shows the BLE queue count or the reason the route cannot currently send. The Bluetooth settings page includes three counters. An active radio warning takes priority over that row.
+## On the performance screen
+
+On PATCH, Quick and track FX, look below the fader bars. The keyboard samples the same port availability as the MIDI router. It keeps both port names visible as other controls change.
+
+| Indicator | What it means |
+| --- | --- |
+| Cyan USB or BLE | The SDK reports an available MIDI output. A gray port name means the output is unavailable. The name color remains independent of the route setting. |
+| READY | The output is available and the live route is enabled. A client still has to receive a note to verify the whole connection. |
+| MUTE | KEY OUT or the destination mask prevents live output. The port name still tells you about the link. |
+| BUSY | This port has a pending stop or reset. Other destinations have their own recovery state. |
+| WAIT | The MIDI output is unavailable. For USB check the host, cable and enumeration. |
+| ADV / LINK | BLE is advertising or has a radio link that is not yet a ready MIDI port. |
+| OFF / HOST | Bluetooth MIDI is off or the keyboard is waiting in the central role. For a phone connecting to the keyboard, check DEVICE. |
+| Q 003 | The SDK has accepted three live attacks for BLE since the last reset or wrap. Q is a cumulative counter, not a queue depth. |
+| CH01 / T 1 | The focused track sends on channel 1, and track 1 is selected. Other tracks can use different channels. |
+| FX / DAW | Faders control internal assignments or USB CC20–23. The latter requires an available and enabled USB output. |
+
+Hold **SHIFT** to see the shortcuts, then release to return. In **Virtual Pro**, USB and BLE below the LCD are simulated switches. They exercise the application's independent output and display states. A selected MIDI input in the editor is separate. Its message count cannot identify the physical transport.
+
+## Bluetooth settings
+
+Press **BT** to check the role, radio state and counters. An active radio warning takes priority over the counter row.
 
 | Display | What it measures |
 | --- | --- |
@@ -21,10 +42,13 @@ The performance screen shows the BLE queue count or the reason the route cannot 
 | ERR | Positive live Note On messages rejected by the BLE send call. An offline, unrouted or already recovering port can skip an attempt without increasing ERR. |
 | KEY OUT OFF / BLE ROUTE OFF | A live-output preference or destination mask blocks the route. |
 | BT OFF / BT HOST / BT WAIT | The port is unavailable. Check radio power, role and then the connection state on the Bluetooth screen. |
+| BT ADV / BT LINK | The device is advertising or linked while MIDI readiness is pending. |
 | BT BUSY | The router is finishing recovery on this port. Other ports are independent. |
-| ROUTE OK / BT Q | Live output is eligible. A positive change in Q confirms local queue acceptance. |
+| ROUTE OK | Live output is eligible. A positive change in Q confirms local queue acceptance. |
 
 All three counters are in RAM and wrap from 255 to 0. No pitches, velocities, addresses or timestamps are recorded by the meter. Sequencer, arpeggiator and forwarded traffic do not contribute to Q or ERR. Layered tracks, shared note ownership and disabled tracks can make IN and Q differ.
+
+A listener dropping its BLE link should leave physical notes on USB and DIN playing until release. OPEN still requests a safety reset if the departing peer supplied accepted MIDI input other than Active Sensing. A sending peer can therefore interrupt other parts. A panic or explicit route change can also reset note state.
 
 ## Interpreting a failure
 
