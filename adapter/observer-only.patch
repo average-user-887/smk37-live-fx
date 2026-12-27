@@ -1,0 +1,57 @@
+--- a/app/smk37_controls.c
++++ b/app/smk37_controls.c
+@@ -4,6 +4,12 @@
+ #include "instrument.h"
+ #include "wheel.h"
+ #include <string.h>
++#ifdef SMK37_LIVE_FX_OBSERVER
++#include "live_fx_probe.h"
++/* Observation only: no stock ownership or routing change. No physical
++ * PATCH binding is established by the pinned public APP source. */
++static fx_probe live_fx_probe;
++#endif
+ 
+ struct held_note { uint8_t note, channel; };
+ /* One ownership table: 37 keys followed by 16 Pads. A release scans it once. */
+@@ -74,6 +80,9 @@
+ 
+ void smk37_controls_panic(void)
+ {
++#ifdef SMK37_LIVE_FX_OBSERVER
++    fx_probe_cancel(&live_fx_probe);
++#endif
+     const uint8_t reset=255;
+     (void)groove_midi_local(&reset,1);
+     groove_midi_panel_reset();
+@@ -87,6 +96,9 @@
+ 
+ void smk37_controls_reset(void)
+ {
++#ifdef SMK37_LIVE_FX_OBSERVER
++    fx_probe_init(&live_fx_probe,255U); /* no verified PATCH raw ID */
++#endif
+     memset(&panel,0,sizeof panel);
+     /* Retain physical positions during a route edit; only a full reset changes
+      * them and clears panel navigation. New notes restore controller state. */
+@@ -204,6 +216,11 @@
+         }
+     }
+ #endif
++#ifdef SMK37_LIVE_FX_OBSERVER
++    /* Raw physical ID and signed delta are observed before stock remapping;
++     * eligibility remains false until the screen/button ownership is proven. */
++    fx_probe_observe(&live_fx_probe,kind,id,value,fm1_millis(),false);
++#endif
+     if(kind==SMK37_KEY && id<37) {
+         if(!value)release(&held_notes[id]);
+         else {
+@@ -348,6 +365,9 @@
+ {panel.knob=level;master=(level*127U+511U)/1023U;}
+ void smk37_controls_release(void)
+ {
++#ifdef SMK37_LIVE_FX_OBSERVER
++    fx_probe_cancel(&live_fx_probe);
++#endif
+     for(unsigned i=0;i<37;++i)smk37_control_event(SMK37_KEY,i,0);
+     for(unsigned i=0;i<16;++i)smk37_control_event(SMK37_PAD,i,0);
+     for(unsigned i=0;i<18;++i)smk37_control_event(SMK37_BUTTON,i,0);
