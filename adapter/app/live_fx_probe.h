@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 #ifndef SMK37_LIVE_FX_PROBE_H
 #define SMK37_LIVE_FX_PROBE_H
 #include "live_fx_intent.h"

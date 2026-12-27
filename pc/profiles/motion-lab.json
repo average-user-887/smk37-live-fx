@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Motion Lab",
+  "quick": [
+    "lfo_speed",
+    "lfo_delay",
+    "pitch_depth",
+    "amp_depth",
+    "algorithm",
+    "feedback",
+    "transpose",
+    "level"
+  ],
+  "fx": [
+    "reverb_send",
+    "delay_send",
+    "reverb_time",
+    "delay_feedback",
+    "level",
+    "return",
+    "reverb_send",
+    "delay_send"
+  ]
+}

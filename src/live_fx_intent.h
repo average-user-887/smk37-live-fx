@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Original detached user-interface state contract; no M-VAVE code, audio DSP or device I/O.
  */
 #ifndef SMK37_LIVE_FX_INTENT_H

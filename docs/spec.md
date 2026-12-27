@@ -1,0 +1,53 @@
+# Live FX Pro firmware specification
+
+Revision 1 · SMK-37 Pro · 27 December 2026
+
+The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
+
+## The first screen
+
+**P1 · Play on power-up.** Select the keyboard track, DX7 bank A slot 01, using the saved A01 timbre if present. Start on the PATCH screen with local keys available, no demo playback, no forced wireless connection and no project chooser. No startup animation delays input. Do not silently restore the last project over the starting voice. Preserve saved projects, voice banks, routing preferences, calibration and sample data. An intentional local mute or unavailable source must have a visible explanation.
+
+**P2 · One tap changes the panel.** PATCH toggles a control layer. Releasing the button does not exit it. A second press restores the underlying controls. A different page exits the layer. The left arrow remains HOME. SHIFT + PATCH opens OPEN's source selector. A key release always belongs to its original key and channel. The layer never sustains a note.
+
+| Printed control | PATCH on | PATCH off on HOME |
+| --- | --- | --- |
+| K1, K2, K3, K4 | Choose a voice within A, B, C, D respectively | OPEN track controls |
+| K5 | FM algorithm 1–32 | Track selection |
+| K6 | FM feedback 0–7 | Page |
+| K7 | Poly / mono | Preset |
+| K8 | Selected track level 0–127 | Master |
+| F1, F2, F3, F4 | Cutoff, drive, reverb send, delay send | Same effects |
+| FADER BANK | Switch FX / DAW | Same switch |
+
+Use the bank's current slot number as a starting point and apply the signed encoder steps, clamped to 1–32. Each bank owns 32 slots. Hold a note across a parameter edit and its release must still produce exactly one corresponding MIDI release. Program changes and mono/poly switches may reset the internal voice.
+
+Octave changes and normal transport use keep the latch and track-level assignment active. Selecting a non-FM track leaves PATCH. Holding the mixer overlay gives the faders to the mixer once the switch has settled.
+
+**P3 · Readable status.** Show the active bank, slot, voice name, edits, slider mode, assignments and values. Display physical key names and recognize common chord shapes, including inversions. Use held keys for this view. The sustain pedal still belongs to the sound engine. Unknown chords keep their note list. Show the eligible BLE queue count or the active routing gate. Keep physical play, SDK queue acceptance and failed attempts visible as separate counters on the Bluetooth screen. [Reading the BLE display](bluetooth.md) explains the limits.
+
+## Effects and DAW
+
+**P4 · Four physical faders.** F1 is a stereo low-pass filter and F2 is a parallel saturator on the internal synth mix, including its returns. Full cutoff and zero drive are bit-exact bypass. Smooth both controls. Process the synth before summing incoming USB and Bluetooth audio. F3 and F4 use the focused track's native reverb and delay sends (0–15). Preserve the shared FX settings. Never reinterpret a synth edit as an outgoing mixer CC.
+
+**P5 · DAW switch.** On a performance page, tap FADER BANK to switch the four sliders to USB MIDI CC20–23 on the focused track's output channel. Use the existing USB and live-output gates. The switch itself sends nothing. A USB reconnect also requires a fresh fader baseline. A move in DAW mode changes no local sound and sends no BLE or DIN control. Returning to FX restores pickup. Each cold start defaults to FX. On the separate mixer surface OPEN's own banks remain available.
+
+**P6 · Safe pickup.** Do not jump on first observation, when changing targets, or when returning from another mode. Acquire the saved value by matching or crossing it. Show the direction to the target. Re-arm on program, binding, bank, route, readiness or track changes. No sound edit may overwrite a temporary 808 level lock. Ignore invalid inputs. Calibration, panic, page switches and simultaneous navigation take priority.
+
+## Advanced controls
+
+**P7 · Manual assignments.** On Quick Edit or track FX, hold SHIFT and turn K1–4 to assign F1–4. Hold SHIFT + FADER BANK and turn K1–4 to assign those encoders. On PATCH, K5–8 are the corresponding editing knobs. PATCH uses the four FX fader slots and four Quick Edit knob slots. Rebinding alters assignments in RAM only. Keep the four bank selectors fixed.
+
+**P8 · PC presets.** Accept a versioned profile with two pages of eight assignments. Validate all 16 before applying any. A chosen profile can be compiled as a startup default. The optional volatile map protocol runs only on the custom USB application. Writes require SHIFT + FADER BANK on an eligible surface. Do not contact a factory keyboard or loader with custom frames. There is no background polling or automatic storage write.
+
+**P9 · Projects.** Preserve advanced OPEN pages behind their existing controls. Prefer all 128 independent factory voice fallbacks to demo arrangements. If code space is tight, replace demo projects with silent, playable starting points. Label the tradeoff. Never grow the image by borrowing space from VM, user data or recovery.
+
+## MIDI reliability
+
+**P9a · Preserve note ownership.** Keep USB, DIN and BLE delivery independent. Never replay a held note when its port becomes ready. A full BLE queue can lose a timing tick without forcing sustained notes off. Preserve per-port recovery for note, controller, transport, offline and other errors. Test the positive-attack count, release count, blocked routes and queue pressure in the simulator. The board test must check actual BLE notifications separately.
+
+## Release criteria
+
+**P10 · Reproducible Pro build.** Verify every upstream source and SDK byte. Use the pinned Pro SDK, original linker, startup, package limits, SRAM placement and transport checks. Compile for the board and exercise the same logic in the browser simulator and host tests. Publish reviewed original code under MIT and identify the OPEN adapter and SDK terms separately. Exclude binaries, user data and machine identifiers from the public tree.
+
+**P11 · Bench qualification.** Distinguish stock USB input evidence, simulator behavior, native link checks and running the candidate on the keyboard. Hardware qualification requires verified backups and recovery, an authorized Pro-only installation, a cold boot, one check per control, audio load and clipping checks, MIDI capture on the selected routes and a recovery rehearsal. Until then this is a development build. No updater is invoked by preparing or testing the source.

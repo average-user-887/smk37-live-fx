@@ -1,0 +1,290 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Live FX · SMK-37 Pro binding editor</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="notes.js"></script>
+  <script defer src="bindings.js"></script>
+  <script defer src="midi.js"></script>
+  <script defer src="editor.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="input" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M10 21v-3h4v3M6.5 12h.2M8 8.5h.2M12 7h.2M16 8.5h.2M17.5 12h.2" stroke-width="2.4"/>
+    </symbol>
+    <symbol id="guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12.2 12.35 12 13 12 14m0 3h.1"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3Zm4 0v7h8V3M7 21v-7h10v7"/></symbol>
+    <symbol id="upfile" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 15V3m-5 5 5-5 5 5"/></symbol>
+    <symbol id="downfile" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5"/></symbol>
+    <symbol id="ico-undo" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11c2-5 8-7 12-4a7 7 0 0 1 2 10c-2 3-7 4-10 2"/></symbol>
+    <symbol id="ico-reset" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18M9 4v6M15 14v6" stroke-width="2.3"/></symbol>
+    <symbol id="caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="ico-hold" viewBox="0 0 24 24"><path d="M6 4v16M11 4v16M16 8h5v8h-5"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="learn" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="3"/></symbol>
+  </svg>
+
+  <main>
+    <header class="mast">
+      <div class="brand">
+        <svg class="logo" aria-hidden="true" viewBox="0 0 58 38" fill="none">
+          <path d="M2 19h8l6-14h7L12 33h7l12-28h7L27 33h7l12-28h7l-6 14h9" stroke="currentColor" stroke-width="3.9" stroke-linecap="square" stroke-linejoin="round"/>
+        </svg>
+        <h1>LIVE<span>FX</span></h1>
+        <div class="edition"><b>SMK-37 PRO</b><span>Binding editor</span></div>
+      </div>
+      <div class="midi-access">
+        <div class="source" id="source">
+          <span class="led"></span>
+          <span id="source-label">Local preview</span>
+          <select id="port" aria-label="MIDI input" hidden></select>
+        </div>
+        <button id="connect" class="button dark" type="button" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#input"/></svg>
+          <span>Connect MIDI</span>
+        </button>
+        <button id="help" class="button plain icon-only" type="button" aria-label="Editor guide" title="Editor guide">
+          <svg class="icon" aria-hidden="true"><use href="#guide"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <noscript>Enable JavaScript to use this local editor.</noscript>
+    <div id="startup" role="alert" hidden></div>
+
+    <section class="preset-bar" aria-label="PC presets">
+      <div class="preset-chooser">
+        <label for="preset" class="small-caps">Preset <span id="changed" hidden>Edited</span></label>
+        <div class="choose">
+          <select id="preset" aria-label="Load preset"></select>
+          <svg class="icon" aria-hidden="true"><use href="#caret"/></svg>
+        </div>
+      </div>
+      <div class="file-actions">
+        <button type="button" class="button" id="store">
+          <svg class="icon" aria-hidden="true"><use href="#save"/></svg>Save as
+        </button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <button type="button" class="button" id="import">
+          <svg class="icon" aria-hidden="true"><use href="#upfile"/></svg>Import
+        </button>
+        <button type="button" class="button primary" id="export" title="Export both pages of bindings as JSON">
+          <svg class="icon" aria-hidden="true"><use href="#downfile"/></svg>Export<span class="suffix"> JSON</span>
+        </button>
+        <button id="simulate" class="button virtual-button" type="button" aria-controls="live-device" aria-pressed="false" hidden>
+          <span class="light"></span><span>Virtual Pro</span>
+        </button>
+        <button id="sound" class="button" type="button" aria-label="Virtual Pro sound" aria-pressed="false" disabled hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 9h4l5-5v16l-5-5H3z"/>
+            <path class="sound-off" d="m16 9 6 6m-6 0 6-6"/>
+            <path class="sound-on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+          </svg>
+          <span>Sound off</span>
+        </button>
+        <div id="device-actions"></div>
+      </div>
+    </section>
+
+    <section class="instrument" aria-label="SMK-37 Pro control surface">
+      <div class="bank-bar">
+        <div class="segmented" role="group" aria-label="Binding page">
+          <button type="button" data-page="patch" aria-pressed="true" title="Toggle the performance layout (P)"><span class="light"></span>PATCH</button>
+          <button type="button" data-page="quick" aria-pressed="false"><span class="light"></span>DX7 Quick</button>
+          <button type="button" data-page="fx" aria-pressed="false"><span class="light"></span>Track FX</button>
+        </div>
+        <div class="surface-note" id="surface-note">Choose a target below each control.</div>
+        <div class="tools">
+          <button type="button" id="undo" title="Undo the last assignment or preset change" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#ico-undo"/></svg>Undo
+          </button>
+          <button type="button" id="reset" title="Restore the initial preview values. Keep all bindings.">
+            <svg class="icon" aria-hidden="true"><use href="#ico-reset"/></svg>Reset values
+          </button>
+        </div>
+      </div>
+      <div id="patch-banks" role="group" aria-label="Select a patch from four banks" hidden></div>
+      <div class="channels" id="channels">
+        <div class="strip-group faders">
+          <h2>Faders</h2>
+          <div class="strips" id="faders"></div>
+        </div>
+        <section id="live-device" aria-label="Virtual SMK-37 Pro" hidden>
+          <button type="button" class="lcd-card" id="zoom-screen" aria-label="Enlarge instrument display" aria-haspopup="dialog" title="Enlarge the live display">
+            <canvas id="sim-lcd" width="240" height="240" aria-label="Virtual OPEN instrument display"></canvas>
+          </button>
+          <dialog id="screen-dialog" aria-labelledby="screen-title">
+            <div class="dialog-top">
+              <h2 id="screen-title">Virtual Pro</h2>
+              <button type="button" class="button plain icon-only close" aria-label="Close display">
+                <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>
+              </button>
+            </div>
+            <button type="button" id="large-screen" class="close" aria-label="Return to controls"></button>
+          </dialog>
+          <div class="sim-telemetry">
+            <div class="sim-title"><span class="light"></span><h2>Virtual Pro</h2></div>
+            <div id="sim-screen"></div>
+            <div class="sim-caption">Pickup targets</div>
+            <div id="sim-targets" aria-label="Fader pickup targets"></div>
+            <p>Match the gold marks before editing. The LCD follows C3–C6.</p>
+          </div>
+        </section>
+        <div class="strip-group rotaries">
+          <h2>Encoders</h2>
+          <div class="strips" id="encoders"></div>
+        </div>
+      </div>
+      <section class="performance" aria-label="Note and chord monitor">
+        <div class="readout">
+          <div class="chord">
+            <h2 id="readout-kind">Chord</h2>
+            <output id="symbol" aria-live="polite">—</output>
+          </div>
+          <div class="notes">
+            <h2>Notes <span id="note-count"></span></h2>
+            <div id="played" class="empty">Play a key below or press A–K.</div>
+          </div>
+        </div>
+        <div class="key-tools">
+          <div class="octave">
+            <button type="button" id="lower" title="Move down one octave (Z)" aria-label="Move down one octave">
+              <svg class="icon" aria-hidden="true"><use href="#left"/></svg>
+            </button>
+            <button type="button" id="focus-keys" aria-controls="keyboard" aria-pressed="false">
+              <span id="range">C3–C6</span>
+              <svg class="zoom-icon" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="6.5" cy="6.5" r="5"/><path d="M10.5 10.5 15 15M4 6.5h5"/><path class="plus" d="M6.5 4v5"/>
+              </svg>
+            </button>
+            <button type="button" id="higher" title="Move up one octave (X)" aria-label="Move up one octave">
+              <svg class="icon" aria-hidden="true"><use href="#right"/></svg>
+            </button>
+          </div>
+          <button type="button" aria-pressed="false" id="hold" title="Sustain the on-screen and computer keys">
+            <svg class="icon" aria-hidden="true"><use href="#ico-hold"/></svg>Hold
+          </button>
+          <button type="button" id="clear" title="Clear the local note display (Esc)">
+            <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>Clear
+          </button>
+        </div>
+      </section>
+      <div class="keybed">
+        <div id="keyboard" role="group" aria-label="37-key silent piano. Left and right arrows select notes. Hold Enter or Space to play."></div>
+      </div>
+    </section>
+    <footer>
+      <div class="status" id="status" role="status">Assignments save to the preset. Control values and CC links stay in this session.</div>
+      <div class="tag">MIDI input only</div>
+    </footer>
+  </main>
+
+  <template id="bank-template">
+    <div class="bank">
+      <div class="mini-dial">
+        <div class="dial"><i></i></div>
+        <input type="range" min="1" max="32" step="1">
+      </div>
+      <div class="bank-id">
+        <div class="bank-name"></div>
+        <button type="button" class="learn" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#learn"/></svg><span>Learn</span>
+        </button>
+      </div>
+      <div class="bank-choice">
+        <button type="button" class="down">−</button>
+        <div class="choose">
+          <select></select>
+          <svg class="icon" aria-hidden="true"><use href="#caret"/></svg>
+        </div>
+        <button type="button" class="up">+</button>
+      </div>
+    </div>
+  </template>
+
+  <template id="strip">
+    <section class="channel">
+      <div class="strip-top"><h3></h3><span class="display"></span></div>
+      <div class="gesture">
+        <div class="linear" aria-hidden="true">
+          <div class="notches"></div>
+          <div class="rail"><span></span></div>
+          <div class="pickup-mark" hidden></div>
+          <div class="handle"></div>
+        </div>
+        <div class="rotary" aria-hidden="true">
+          <div class="ticks"></div>
+          <div class="arc"></div>
+          <div class="dial"><i></i></div>
+        </div>
+        <input type="range" min="0" max="127" step="1">
+      </div>
+      <div class="choose binding">
+        <select></select>
+        <svg class="icon" aria-hidden="true"><use href="#caret"/></svg>
+      </div>
+      <div class="strip-foot">
+        <span class="scope"></span>
+        <button type="button" class="learn" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#learn"/></svg><span>Learn</span>
+        </button>
+      </div>
+    </section>
+  </template>
+
+  <dialog id="save-dialog" aria-labelledby="save-title">
+    <form id="save-form">
+      <div class="dialog-top">
+        <h2 id="save-title">Save PC preset</h2>
+        <button type="button" class="button plain icon-only close" aria-label="Close">
+          <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>
+        </button>
+      </div>
+      <label for="preset-name">Name</label>
+      <input id="preset-name" type="text" required maxlength="32" autocomplete="off" spellcheck="false">
+      <p>Use letters A–Z, numbers, spaces, +, _ or -. Both pages of bindings are saved in this browser.</p>
+      <p id="save-error" class="warning" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="button close">Cancel</button>
+        <button type="submit" class="button primary" id="confirm-save">Save preset</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="guide-dialog" aria-labelledby="guide-title">
+    <div class="dialog-top">
+      <h2 id="guide-title">Editor guide</h2>
+      <button type="button" class="button plain icon-only close" aria-label="Close">
+        <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>
+      </button>
+    </div>
+    <h3>Play in PATCH</h3>
+    <p>Press P or tap PATCH to switch between performance and the last editing page. K1–K4 step through 32 voices per bank. For example, one step on bank C from A07 selects C08. Use the menu to jump to a voice. The plain editor previews the selection only.</p>
+    <p>PATCH shares F1–F4 with Track FX and K5–K8 with DX7 Quick’s four knobs. Changing a binding updates the corresponding page. Mono only applies to an FM voice.</p>
+    <h3>Assign the controls</h3>
+    <p>Choose DX7 Quick or Track FX, then choose a target under any slider or knob. Controls assigned to the same target share its value. Global effects apply to all tracks.</p>
+    <p>Drag up or down to preview values. Use the arrow keys for fine steps, Home and End for the limits, or double-click to reset one target.</p>
+    <section id="sim-guide" hidden>
+      <h3>Try the virtual Pro</h3>
+      <p>Sound starts off. Press the speaker button to hear the synth at a fixed low level. Press it again to mute. Clear, switching away from this tab and turning off Virtual Pro also mute the synth. Sound stays off until you enable it again.</p>
+      <p>Turn on Virtual Pro to run the bundled OPEN simulator on this computer. Click the LCD to enlarge it. It follows your controls and keys from C3 to C6. The chord monitor also shows notes outside that range.</p>
+      <p>Move a fader through its gold target to take control. The number above it is the synth value when available. An arrow points toward the pickup position. Knobs send relative steps. A dash means the simulator did not report that value.</p>
+      <p>Reset values restarts the simulation. Turning off Virtual Pro discards the simulated sound edits and returns to the previous preview. Your assignments stay in the editor.</p>
+    </section>
+    <h3>Move a real controller</h3>
+    <p>On a Pro running the PATCH build, FADER BANK switches the physical sliders between synth and DAW control. The editor can listen for their MIDI CC messages. It never writes to the keyboard.</p>
+    <p>Connect MIDI and choose one input. Click Learn under a control, then move an absolute MIDI CC. Click the learned CC to unlink it. Links follow the control number across layouts until you change inputs or close the editor.</p>
+    <h3>Check notes and chords</h3>
+    <p>Play the keyboard or use A W S E D F T G Y H U J K. Tap the note range to enlarge the middle octave. Z and X shift the visible range. Hold sustains the on-screen and computer keys. Esc clears the display. Chord names are suggestions, especially for inversions.</p>
+    <h3>Use a preset</h3>
+    <p>Save as keeps a preset in this browser. Export JSON creates a portable file of both binding pages for the Pro build tools. Preview values, notes and CC links stay on this computer.</p>
+    <p class="callout">The editor only reads MIDI input. Moving controls here never changes the hardware.</p>
+  </dialog>
+</body>
+</html>

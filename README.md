@@ -1,47 +1,66 @@
-# SMK37 Open Live FX
+# SMK-37 Pro Â· Live FX
 
-An experimental, detached C99 control-state prototype for an optional live-effects panel on the M-VAVE SMK37 family. The goal is to make the hardware controls useful during playing without replacing the normal patch workflow.
+A performance-first firmware project for the **M-VAVE SMK-37 Pro**. Switch on, play the first FM voice, reach the four effects without a menu and tap PATCH to change what the encoders do. A PC editor and a hardware-free simulator use the same assignments.
 
-**Status:** source-only prototype. This is not a firmware image or a device updater. It has not been linked against the vendor SDK, run on a keyboard, or verified for either Pro or Elite. There is no firmware download, device I/O, audio DSP, MIDI output, flash write or persistence implementation in this repository.
+[Control specification](docs/spec.md) Â· [Test record](docs/verification.md) Â· [Build guide](docs/build.md) · [Bluetooth diagnostics](docs/bluetooth.md) Â· [Backup and recovery](docs/factory.md) Â· [Community projects](docs/community.md)
 
-## Proposed controls
+**Development status**
 
-| Control | Intent when the live panel is active |
-|---|---|
-| PATCH, isolated hold of at least 600 ms | Toggle the panel |
-| K1 | Cutoff (0–127) |
-| K2 | Drive/distortion amount (0–127) |
-| K3 | Reverb wet amount (0–127) |
-| K4 | Delay wet amount (0–127) |
-| K5 | Clockwise: request note latch; counterclockwise: release |
-| K6–K8 | Pass through |
+The application builds against the real Pro SDK. Host tests and the WebAssembly simulator exercise its controls and audio. Physical installation, real-time audio headroom on the chip and recovery on a modified board remain unverified. This repository contains source, with no updater payload or automatic keyboard writes. It targets the **Pro**, not the Elite.
 
-The controls are a design proposal, not a description of stock firmware. FX state is kept in RAM when switching patches. Latch intent is cleared on patch change, panel exit, or explicit panic/loss handling. Actual voice ownership, note-off dispatch and latch behaviour require integration and hardware qualification. No effect is applied by the module itself.
+## Play
 
-## Test on a development computer
+On a normal start the screen opens on **A01** with PATCH active. Notes sound as soon as the engine is ready. The transport stays stopped. The saved A01 library voice wins over the factory fallback. Saved projects remain available through the project menu.
 
-A standard C99 compiler is sufficient. From this directory:
+| Action | Result |
+| --- | --- |
+| Turn K1, K2, K3 or K4 | Choose a voice within bank A, B, C or D. The first turn steps from the current slot in the new bank. Each bank stops at 01 and 32. |
+| Turn K5, K6, K7 or K8 | Set algorithm, feedback, poly/mono or track level. The LCD names the actual targets. |
+| Move F1 or F2 | Adjust the low-pass cutoff or drive on the internal synth mix. The neutral positions are F1 all the way up and F2 all the way down. |
+| Move F3 or F4 | Adjust the focused track's reverb or delay send. Shared return and time settings remain available on FX. |
+| Tap PATCH | Switch between the eight-knob performance layout and the underlying OPEN page. The button latches the controls. Your fingers still own the notes. |
+| Tap FADER BANK on a performance page | Switch between FX and USB DAW control. In DAW mode use MIDI Learn on CC20, CC21, CC22 and CC23. |
+| Hold SHIFT and press PATCH | Open the source selector. Use the left arrow for HOME. |
+| Play several keys | Read held pitches and a recognized chord on the LCD. Pedal sustain still works in the engine. |
+
+After an assignment or program change, move a slider to the displayed target or across it. The first reading never changes a setting. This avoids volume and tone jumps when switching contexts. In DAW mode each fader's first sample establishes its baseline. The switch emits no MIDI. Reconnecting USB resets the baseline. Octave and ordinary transport buttons keep PATCH active. Selecting a different synth engine leaves the FM bank controls.
+
+Cutoff and drive process the **internal stereo sum**, including returns, before incoming USB or Bluetooth playback is mixed in. They do not alter audio streamed from the phone or computer. Reverb and delay use real track sends. A muted return can make a send inaudible. FM parameter changes can take effect on the next keypress. Switching programs or mono/poly can reset an internal voice.
+
+## Make your own layout
+
+1. On PATCH, hold **SHIFT** and turn **K5â€“K8** to bind the corresponding fader. Add **FADER BANK** while holding SHIFT to assign that knob instead.
+2. On PARA (Quick Edit) or track FX, do the same with **K1â€“K4**. PATCH pairs the FX faders with the Quick Edit knobs. The bank selectors stay fixed.
+3. Choose from 22 targets, including LFO controls and all six operator levels. The LCD shows the assignment and native value. Manual changes are volatile.
+4. For repeatable startup assignments, open [the editor](pc/index.html) locally, export a preset and pass it to the build with `--profile`. The [profile guide](docs/profiles.md) explains the two pages, pickup and the USB-only, physically armed RAM protocol.
+
+In the simulator bundle, turn on **Virtual Pro** to use the compiled OPEN application. Sound starts off. Enable sound explicitly and press a key to audition the selected voice. Clearing or hiding the simulator silences it.
+
+The standalone editor can request **MIDI input only** after you opt in. It never opens a MIDI output. The virtual keyboard, faders, profile exchange and LCD in a simulator bundle operate on an isolated local instance. A stock keyboard does not gain onboard effects by opening an HTML file.
+
+## Check a phone connection
+
+The performance screen shows the BLE gate or the number of positive attacks queued for Bluetooth. Open the Bluetooth page to compare the physical input count with accepted and rejected sends. These counters stay in RAM. The [Bluetooth guide](docs/bluetooth.md) explains how to distinguish a local routing issue from missing notifications on the receiving device.
+
+## Build and test
+
+Use the [build guide](docs/build.md) to prepare a separate checkout with the exact [OPEN V01 source and binary SDK](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db). The Pro compiler builds a local package without contacting the device. The workstation editor can also be used without the SDK.
 
 ```sh
-cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrc src/live_fx_intent.c tests/test_live_fx_intent.c -o /tmp/smk37-live-fx-test
-/tmp/smk37-live-fx-test
+python tools/test.py
+python tools/bundle.py --help
 ```
 
-The test covers the opt-in hold boundary, chord and context pass-through, knob isolation, clamping, state continuity and latch-release intent. It does not test sound, firmware, timing on a microcontroller or physical MIDI.
+The [stock guide](docs/factory.md) covers factory controller assignments, backups, known recovery boundaries and the distinction between the stock application and OPEN. The [architecture notes](docs/architecture.md) trace the published panel, synthesizer and storage paths. The original, detached [hold-gesture experiment](adapter/README.md) is retained for comparison. It is not in the live dispatcher.
 
-## Future adapter: proposed work, not implemented
+## What changes in OPEN
 
-The intended reference is M-VAVE's official [SMK37 OPEN source](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db), specifically revision `931d8c0b8c07b0f8ab7a3b4904553a34575e18db`. This independent project is not affiliated with or endorsed by M-VAVE.
+The development build replaces the startup splash and automatic last-project restore with an immediately playable A01 screen. Its sixteen factory project entries are **empty performance starters**, one every eight voices from A01 through D25. They replace the demo arrangements so all 128 DX7 voices fit. This does not resize the user's project or sample areas. Moving from factory firmware to OPEN is a separate migration that can erase settings and content. Read the recovery notes before considering it.
 
-1. Inspect the exact, model-specific official control dispatcher. Map validated physical relative encoder events to logical K1–K8; do not assume CC numbers or interchange Pro and Elite mappings.
-2. Resolve PATCH gesture ownership before adapting it: the normal short press, combinations and other contexts must retain stock behaviour. Only the isolated, eligible long hold may enter or leave this optional panel.
-3. Identify the actual APP-owned mixer seam. Independently validate a neutral signal path against stock before implementing any effect processing. Keep wet sends/returns independent; the numeric state alone is not proof of DSP or audible output.
-4. Implement latch with explicit per-voice ownership and release on exit, patch change, panic or source loss. Verify ordinary note release independently; never emit unsolicited controller events.
-5. Establish safe defaults, bounded work per audio block and model-specific memory/CPU headroom. No automatic storage writes. Any future persistence needs an explicit format, safe migration and testing.
-6. Before device testing, document the exact hardware revision, supported model, recovery path and stock data preservation requirements. A host test is not a hardware safety or compatibility certification.
+## Licenses
 
-The official project's [license](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/LICENSE.md) and [third-party notices](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/THIRD_PARTY.md) apply to its own code/SDK. No vendor code, libraries, firmware, presets, or manufacturing assets are included here. If an adapter later uses them, its licensing and distribution conditions need to be reviewed separately.
+The independent controls, DSP, note recognition, PC editor and original build and test utilities are under the [MIT license](LICENSE). Prior grants on earlier releases remain valid.
 
-## License
+The [OPEN bridge](adapter/) and changes to M-VAVE application files use [GPLv3-only with M-VAVEâ€™s SDK linking permission](licenses/m-vave/LICENSE.md). The combined application remains GPL-covered. The proprietary engine and other third-party components keep their [separate terms](licenses/m-vave/THIRD_PARTY.md). The SDK permission is device-specific. A distributor of a built image or workbench must supply the corresponding application source, required notices and build and installation scripts. A build composed of these parts cannot be relicensed wholesale under MIT.
 
-The original source and tests here are GPL-3.0-only. See [LICENSE](LICENSE). No firmware or proprietary SDK components are distributed.
+Independent project. M-VAVE has not certified this build.

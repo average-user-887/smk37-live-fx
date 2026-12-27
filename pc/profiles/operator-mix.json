@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Operator Mix",
+  "quick": [
+    "op1_level",
+    "op2_level",
+    "op3_level",
+    "op4_level",
+    "op5_level",
+    "op6_level",
+    "algorithm",
+    "feedback"
+  ],
+  "fx": [
+    "reverb_send",
+    "delay_send",
+    "level",
+    "return",
+    "reverb_time",
+    "delay_feedback",
+    "level",
+    "return"
+  ]
+}

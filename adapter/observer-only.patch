@@ -1,3 +1,6 @@
+Live FX observer, 2026-12-27. Modified OPEN control dispatcher.
+GPL-3.0-only WITH GPL-3.0-linking-exception. See licenses/m-vave/.
+
 --- a/app/smk37_controls.c
 +++ b/app/smk37_controls.c
 @@ -4,6 +4,12 @@

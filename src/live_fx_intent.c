@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 #include "live_fx_intent.h"
 static uint8_t bounded(uint8_t v, int16_t delta) {
     int32_t n=(int32_t)v+(int32_t)delta;

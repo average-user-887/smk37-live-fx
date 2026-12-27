@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 #include "live_fx_probe.h"
 #include <limits.h>
 void fx_probe_init(fx_probe *p, unsigned patch_id) {
