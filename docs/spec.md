@@ -4,11 +4,30 @@ Revision 2 · SMK-37 Pro · 27 December 2026
 
 The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
 
+## Pro panel labels
+
+Use the printed names below when playing the Pro. RC1 follows the OPEN screen terminology. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
+
+| Printed Pro control | RC1 action or screen name |
+| --- | --- |
+| KNOB BANK | SHIFT. Hold for help on PATCH, Quick or track FX. Release to return. |
+| KNOB BANK + pads 1–8 / 9–16 | Select a track / toggle mute. Release KNOB BANK to play pads. |
+| FADER BANK | Switch between FX and USB DAW controls on a performance page. |
+| PATCH / KNOB BANK + PATCH | Toggle the Live FX layer / open the source selector. |
+| Left arrow / right arrow | HOME / SAVE in OPEN. |
+| PARA / FX | EDIT / FX. |
+| NOTE REPEAT / KNOB BANK + NOTE REPEAT | PAD / STEP. |
+| CHORD / KNOB BANK + CHORD | ENV / LFO. |
+| GLOBE | MIX. |
+| KNOB BANK + SEQ | Open MIDI track settings. |
+
+**Pad lighting.** RC1 keeps [OPEN's original color selection](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/smk37_controls.c#L334-L343). All idle pads in ordinary play share a dim green. Step mode has a purple idle color. Holding KNOB BANK identifies the selected track and shows mute states. A pad press with the modifier held changes the track or its mute state.
+
 ## The first screen
 
 **P1 · Play on power-up.** Select the keyboard track, DX7 bank A slot 01, using the saved A01 timbre if present. Start on the PATCH screen with local keys available, no demo playback, no forced wireless connection and no project chooser. No startup animation delays input. Do not silently restore the last project over the starting voice. Preserve saved projects, voice banks, routing preferences, calibration and sample data. An intentional local mute or unavailable source must have a visible explanation.
 
-**P2 · One tap changes the panel.** PATCH toggles a control layer. Releasing the button does not exit it. A second press restores the underlying controls. A different page exits the layer. The left arrow remains HOME. SHIFT + PATCH opens OPEN's source selector. A key release always belongs to its original key and channel. The layer never sustains a note.
+**P2 · One tap changes the panel.** PATCH toggles a control layer. Releasing the button does not exit it. A second press restores the underlying controls. A different page exits the layer. The left arrow remains HOME. KNOB BANK + PATCH opens OPEN's source selector. A key release always belongs to its original key and channel. The layer never sustains a note.
 
 | Printed control | PATCH on | PATCH off on HOME |
 | --- | --- | --- |
@@ -24,7 +43,7 @@ Use the bank's current slot number as a starting point and apply the signed enco
 
 Octave changes and normal transport use keep the latch and track-level assignment active. Selecting a non-FM track leaves PATCH. Holding the mixer overlay gives the faders to the mixer once the switch has settled.
 
-**P3 · Readable status.** Show the active bank, slot, voice name, edits, slider mode, assignments and values. Display physical key names and recognize common chord shapes, including inversions. Use held keys for this view. The sustain pedal still belongs to the sound engine. Unknown chords keep their note list. On PATCH, Quick and track FX, show the track number, output channel, USB and BLE MIDI availability, route and recovery states, cumulative BLE attack count Q and FX or DAW mode. Refresh both links with no panel activity. A ready output never certifies receipt by an app. Hold SHIFT to read the shortcut overlay. Releasing it restores the current view, including all held keys, without an extra button press. Preserve calibration and binding feedback. Keep physical play, SDK queue acceptance and failed attempts visible as separate counters on the Bluetooth screen. [Reading the BLE display](bluetooth.md) explains the limits.
+**P3 · Readable status.** Show the active bank, slot, voice name, edits, slider mode, assignments and values. Display physical key names and recognize common chord shapes, including inversions. Use held keys for this view. The sustain pedal still belongs to the sound engine. Unknown chords keep their note list. On PATCH, Quick and track FX, show the track number, output channel, USB and BLE MIDI availability, route and recovery states, cumulative BLE attack count Q and FX or DAW mode. Refresh both links with no panel activity. A ready output never certifies receipt by an app. Hold KNOB BANK to read the shortcut overlay. Releasing it restores the current view, including all held keys, without an extra button press. Preserve calibration and binding feedback. Keep physical play, SDK queue acceptance and failed attempts visible as separate counters on the Bluetooth screen. [Reading the BLE display](bluetooth.md) explains the limits.
 
 ## Effects and DAW
 
@@ -36,9 +55,9 @@ Octave changes and normal transport use keep the latch and track-level assignmen
 
 ## Advanced controls
 
-**P7 · Manual assignments.** On Quick Edit or track FX, hold SHIFT and turn K1–4 to assign F1–4. Hold SHIFT + FADER BANK and turn K1–4 to assign those encoders. On PATCH, K5–8 are the corresponding editing knobs. PATCH uses the four FX fader slots and four Quick Edit knob slots. Rebinding alters assignments in RAM only. Keep the four bank selectors fixed.
+**P7 · Manual assignments.** On Quick Edit or track FX, hold KNOB BANK and turn K1–4 to assign F1–4. Hold KNOB BANK + FADER BANK and turn K1–4 to assign those encoders. On PATCH, K5–8 are the corresponding editing knobs. PATCH uses the four FX fader slots and four Quick Edit knob slots. Rebinding alters assignments in RAM only. Keep the four bank selectors fixed.
 
-**P8 · PC presets.** Accept a versioned profile with two pages of eight assignments. Validate all 16 before applying any. A chosen profile can be compiled as a startup default. The optional volatile map protocol runs only on the custom USB application. Writes require SHIFT + FADER BANK on an eligible surface. Do not contact a factory keyboard or loader with custom frames. There is no background polling or automatic storage write.
+**P8 · PC presets.** Accept a versioned profile with two pages of eight assignments. Validate all 16 before applying any. A chosen profile can be compiled as a startup default. The optional volatile map protocol runs only on the custom USB application. Writes require KNOB BANK + FADER BANK on an eligible surface. Do not contact a factory keyboard or loader with custom frames. There is no background polling or automatic storage write.
 
 **P9 · Projects.** Preserve advanced OPEN pages behind their existing controls. Prefer all 128 independent factory voice fallbacks to demo arrangements. If code space is tight, replace demo projects with silent, playable starting points. Label the tradeoff. Never grow the image by borrowing space from VM, user data or recovery.
 

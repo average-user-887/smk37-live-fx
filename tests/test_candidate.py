@@ -9,8 +9,15 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import check_candidate as check
 
+root = None
+
 
 class Candidate(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if root is None:
+            raise unittest.SkipTest("Supply the local default Pro build tree")
+
     def altered(self, name, change):
         read = check.read
 

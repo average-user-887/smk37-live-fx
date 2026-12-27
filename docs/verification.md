@@ -1,6 +1,6 @@
 # Live FX Pro verification
 
-**Development candidate · 27 December 2026.** The application has passed the offline Pro build. No candidate firmware has been installed on a physical board. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
+**Live FX RC1 · 27 December 2026.** One Pro completed the V016 to RC1 migration and rebooted into the matching application. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
 
 ## Build record
 
@@ -15,18 +15,32 @@
 | Default Pro package | 492,084 bytes. SHA-256 `2230b229840b6da362035f10f89de831faa72a9176fed750d5cce4e7deccd27b` |
 | Virtual instrument | WASI SDK 27. The test module has no imports. No physical MIDI or radio interface is attached. |
 
+## Windows USB check
+
+The workbench reported firmware and sample bank ready. A fresh connection returned `SMK-37 Pro_8000001` and matched the full RC1 build ID above. The version label alone is shared with other OPEN builds. The [SDK connection check](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/WebUpdate.js#L363-L374) compares the device's reported build with the loaded package.
+
+With the updater closed, Windows showed a healthy composite USB device, one USB-Midi input and one output, and USB-Audio playback and recording endpoints. A model-name search can miss this configuration. To list the generic entries too, run the following command on Windows.
+
+```powershell
+python tools/usb_inventory.py --include-generic
+```
+
+This optional check reads Windows metadata without opening a MIDI port. It reports generic USB-Midi ports and USB ID `3654:7756` independently. Other devices can share either value. Never select a target for firmware installation from these labels alone.
+
+The player observed on-screen movement from faders and encoders and saw pad colors change while holding KNOB BANK. This confirms visual feedback only. Audio paths, MIDI event delivery and complete panel behavior need separate tests. Factory restore and resuming from the loader were rehearsed offline. No physical rollback was attempted.
+
 ## Acceptance results
 
 | Scope | Passed offline | Still requires the instrument |
 | --- | --- | --- |
-| P1, P9 · Startup | A01, the first key produces audio, stopped transport, 16 empty performance starters, all 128 distinct factory voices. Packed voices match every original field on two shuffled passes. | Cold boot, factory-to-OPEN migration, saved A01 recall and restore on the actual unit |
+| P1, P9 · Startup | A01, the first key produces audio, stopped transport, 16 empty performance starters, all 128 distinct factory voices. Packed voices match every original field on two shuffled passes. | Cold boot, saved A01 recall and restore on the actual unit |
 | P2, P3 · Panel and LCD | PATCH toggle, K1–4 banks, K5–8 parameters, octave and transport retention, non-FM focus, held keys, chord labels, inversions and display bounds | Encoder direction, detents, simultaneous gestures, display contrast and redraw cost |
 | P4 · Sound | Bit-exact bypass, smoothing, stereo independence, saturation and bounded simulator audio. An isolated synthetic note had RMS 0.0758 dry, 0.00705 at minimum cutoff and 0.3896 with drive at 100. | Audible response, headroom at full polyphony, CPU budget, clipping and external audio isolation on the board |
 | P5, P6 · Faders | Soft pickup, changed owners, calibration and navigation guards, held mixer, USB-only CC20–23 and a fresh baseline on reconnect | ADC noise, travel, physical bank indicator and actual DAW reception |
 | P7, P8 · Mapping | All 22 targets, USB-only volatile profile exchange, physical arming, rejection of invalid input, readback, power-cycle reset and no flash mutation in the exercised flows | A known running Live FX application and explicit authorization for a device-side profile transfer |
 | P9a · MIDI | Simulated key and pad attacks and releases on channels 1, 3 and 10. Disabled destinations, no stale replay after reconnect, queue saturation, meter rollover and note release after BLE clock congestion. | Radio notification delivery, real transport buffers, host compatibility and latency |
 | P10 · Build | 9 C suites, 16 Python cases, 51 JavaScript tests including a muted Chromium interaction test, a separate editor-only browser run and the firmware simulator checks | Target timing, bootloader and power-cycle behavior |
-| P11 · Board qualification | The stock unit enumerated over USB as `4353:CF4D` with three MIDI inputs and three MIDI outputs. Hardware observations on factory firmware do not validate Live FX. | Verified backups, known recovery on the correct model, authorized installation and every physical check above |
+| P11 · Board qualification | Factory image and resource checks, recovery and loader-resume rehearsals | Physical rollback, independent cold boot and the remaining physical checks above |
 
 ## Reference comparison
 
@@ -60,7 +74,7 @@ A simulated BLE queue that filled between a note attack and its release exposed 
 
 The monitor distinguishes local play requests, accepted attacks, and rejected attacks. It cannot inspect client subscriptions inside the prebuilt SDK or confirm that a phone received a packet.
 
-## Before any physical installation
+## Qualification checklist for each unit
 
 1. Confirm the Pro model and identify the installed application and supported recovery procedure. Preserve device-specific settings and calibration. Follow the [backup and recovery notes](factory.md).
 2. Retain the exact complete source, notices, build scripts and checksums for the candidate. Keep a known recovery path available. Never infer the model from a loader name alone.

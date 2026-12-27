@@ -6,9 +6,11 @@ A performance-first firmware project for the **M-VAVE SMK-37 Pro**. Switch on, p
 
 **Development status**
 
-The application builds against the real Pro SDK. Host tests and the WebAssembly simulator exercise its controls and audio. Physical installation, real-time audio headroom on the chip and recovery on a modified board remain unverified. This repository contains source, with no updater payload or automatic keyboard writes. It targets the **SMK-37 Pro** only. Read the [hardware readiness checklist](docs/preflight.md) before considering any board work.
+The application builds against the real Pro SDK. Host tests and the WebAssembly simulator exercise its controls and audio. RC1 booted on one Pro after migration from V016. The workbench verified the build and sample bank. Faders and encoders moved the displayed controls, and KNOB BANK revealed pad colors. Audio headroom, BLE delivery and physical rollback still need hardware tests. This repository contains source, with no updater payload or automatic keyboard writes. It targets the **SMK-37 Pro** only. Read the [hardware readiness checklist](docs/preflight.md) before considering any board work.
 
 ## Play
+
+**On the Pro, KNOB BANK is the SHIFT button shown on the LCD.** Hold KNOB BANK alone on PATCH to see help and the track colors. Ordinary play uses a dim green idle color. Release the button before playing the pads. [Panel labels and shortcuts](docs/spec.md#pro-panel-labels) · [Windows USB check](docs/verification.md#windows-usb-check)
 
 On a normal start the screen opens on **A01** with PATCH active. Notes sound as soon as the engine is ready. The transport stays stopped. The saved A01 library voice wins over the factory fallback. Saved projects remain available through the project menu.
 
@@ -18,11 +20,11 @@ On a normal start the screen opens on **A01** with PATCH active. Notes sound as 
 | Turn K5, K6, K7 or K8 | Set algorithm, feedback, poly/mono or track level. The LCD names the actual targets. |
 | Move F1 or F2 | Adjust the low-pass cutoff or drive on the internal synth mix. The neutral positions are F1 all the way up and F2 all the way down. |
 | Move F3 or F4 | Adjust the focused track's reverb or delay send. Shared return and time settings remain available on FX. |
-| Hold SHIFT on PATCH, Quick or track FX | Read the panel shortcuts. Release SHIFT to return. Holding SHIFT alone changes no assignment or sound. |
+| Hold KNOB BANK on PATCH, Quick or track FX | Read the panel shortcuts. Release KNOB BANK to return. Holding it alone changes no assignment or sound. |
 | Read USB and BLE | A cyan port name reports an available MIDI output. Green READY means live routing is enabled. Amber MUTE or BUSY means a blocked route or recovery. A gray port name means the SDK lacks that output now. |
 | Tap PATCH | Switch between the eight-knob performance layout and the underlying OPEN page. The button latches the controls. Your fingers still own the notes. |
 | Tap FADER BANK on a performance page | Switch between FX and USB DAW control. In DAW mode use MIDI Learn on CC20, CC21, CC22 and CC23. |
-| Hold SHIFT and press PATCH | Open the source selector. Use the left arrow for HOME. |
+| Hold KNOB BANK and press PATCH | Open the source selector. Use the left arrow for HOME. |
 | Play several keys | Read held pitches and a recognized chord on the LCD. Pedal sustain still works in the engine. |
 
 After an assignment or program change, move a slider to the displayed target or across it. The first reading never changes a setting. This avoids volume and tone jumps when switching contexts. In DAW mode each fader's first sample establishes its baseline. The switch emits no MIDI. Reconnecting USB resets the baseline. Octave and ordinary transport buttons keep PATCH active. Selecting a different synth engine leaves the FM bank controls.
@@ -31,7 +33,7 @@ Cutoff and drive process the **internal stereo sum**, including returns, before 
 
 ## Make your own layout
 
-1. On PATCH, hold **SHIFT** and turn **K5–K8** to bind the corresponding fader. Add **FADER BANK** while holding SHIFT to assign that knob instead.
+1. On PATCH, hold **KNOB BANK** and turn **K5–K8** to bind the corresponding fader. Add **FADER BANK** while holding KNOB BANK to assign that knob instead.
 2. On PARA (Quick Edit) or track FX, do the same with **K1–K4**. PATCH pairs the FX faders with the Quick Edit knobs. The bank selectors stay fixed.
 3. Choose from 22 targets, including LFO controls and all six operator levels. The LCD shows the assignment and native value. Manual changes are volatile.
 4. For repeatable startup assignments, open [the editor](pc/index.html) locally, export a preset and pass it to the build with `--profile`. The [profile guide](docs/profiles.md) explains the two pages, pickup and the USB-only, physically armed RAM protocol.

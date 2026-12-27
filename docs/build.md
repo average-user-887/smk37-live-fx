@@ -47,6 +47,7 @@ The [read-only checker](../tools/check_candidate.py) accepts a local prepared tr
 python tools/test.py --open ../pro-live
 python tests/test_factory.py ../open-v01.zip
 python tests/test_profiles.py
+python tests/test_usb_inventory.py
 ```
 
 For Windows with Zig 0.14.1 use `python tools/test.py --open ../pro-live --zig path/to/zig.exe`. The original binding and note tests are independent of the platform. The dispatcher harness compiles the prepared application against synthetic engine calls and verifies the native control paths. The factory test compares all 128 original VMEM timbres byte for byte.

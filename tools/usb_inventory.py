@@ -6,6 +6,7 @@ No MIDI ports or USB devices are opened. MIDI and USB are independent
 observations. A name match alone cannot identify firmware or prove I/O.
 """
 
+import argparse
 import ctypes as C
 import re
 import sys
@@ -22,8 +23,10 @@ LABEL_RE = re.compile(
 USB_RE = re.compile(r"USB\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})(?:&|\\)", re.I)
 
 
-def public_label(name):
+def public_label(name, include_generic=False):
     """Allow known product labels only. Hide arbitrary prefixes and suffixes."""
+    if include_generic and name.casefold() == "usb-midi":
+        return "USB-Midi (generic)"
     if not MODEL_RE.search(name):
         return None
     return name if LABEL_RE.fullmatch(name) else "SMK-37 Pro"
@@ -45,7 +48,7 @@ class MidiOutCaps(C.Structure):
     ]
 
 
-def midi_endpoints():
+def midi_endpoints(include_generic=False):
     winmm = C.WinDLL("winmm.dll", winmode=0x800)  # System32 only
     for direction, caps_type in (("In", MidiInCaps), ("Out", MidiOutCaps)):
         count = getattr(winmm, f"midi{direction}GetNumDevs")
@@ -54,7 +57,7 @@ def midi_endpoints():
         for index in range(count()):
             caps = caps_type()
             if get_caps(index, C.byref(caps), C.sizeof(caps)) == 0:
-                label = public_label(caps.name)
+                label = public_label(caps.name, include_generic)
                 if label:
                     yield f"MIDI {direction.upper()} [{index}] {label}"
 
@@ -85,7 +88,17 @@ def is_pro(cm, node):
     return False
 
 
-def usb_status():
+def usb_label(match, named, include_generic=False):
+    """Keep the observed generic USB profile separate from named devices."""
+    vid, pid = (s.upper() for s in match.groups())
+    if named:
+        return f"{vid}:{pid}"
+    if include_generic and (vid, pid) == ("3654", "7756"):
+        return "3654:7756 (generic)"
+    return None
+
+
+def usb_status(include_generic=False):
     cm = C.WinDLL("cfgmgr32.dll", winmode=0x800)
     flags = 0x100 | 0x1  # CM_GETIDLIST_FILTER_PRESENT | FILTER_ENUMERATOR
     length = W.ULONG()
@@ -94,14 +107,14 @@ def usb_status():
     ids = C.create_unicode_buffer(length.value)
     if cm.CM_Get_Device_ID_ListW("USB", ids, length, flags):
         raise OSError
-    # Match the model before emitting the generic VID:PID. The same hardware
-    # ID can identify other products. Never print an instance ID or serial.
+    # Other products can share these IDs. Never print an instance ID or serial.
     for instance in ids[:].split("\0"):
         match = USB_RE.match(instance)
         node = W.ULONG()
         if not match or cm.CM_Locate_DevNodeW(C.byref(node), instance, 0):
             continue
-        if not is_pro(cm, node):
+        label = usb_label(match, is_pro(cm, node), include_generic)
+        if not label:
             continue
         status, problem = W.ULONG(), W.ULONG()
         if cm.CM_Get_DevNode_Status(C.byref(status), C.byref(problem), node, 0):
@@ -112,17 +125,22 @@ def usb_status():
             state = "started"
         else:
             state = "present (not started)"
-        vid, pid = match.groups()
-        yield f"USB {state} {vid.upper()}:{pid.upper()}"
+        yield f"USB {state} {label}"
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--include-generic", action="store_true",
+                        help="also report generic USB-Midi ports and the USB ID seen on RC1")
+    args = parser.parse_args()
     if sys.platform != "win32":
         print("Windows required")
         return 1
+    if args.include_generic:
+        print("Generic entries are independent observations. They cannot identify a model or build.")
     for name, query in (("MIDI", midi_endpoints), ("USB", usb_status)):
         try:
-            rows = list(dict.fromkeys(query()))
+            rows = list(dict.fromkeys(query(args.include_generic)))
             print("\n".join(rows) if rows else f"{name} no matching name")
         except (AttributeError, OSError):
             print(f"{name} inventory unavailable")

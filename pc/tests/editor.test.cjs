@@ -52,6 +52,10 @@ test("Live FX single-file editor", {
     const helpKey = () => page.keyboard.press("Shift+Slash");
     await click("#help");
     assert.equal(await guide.isVisible(), true);
+    const hardware = guide.locator(".sheet-panel.hardware");
+    assert.match(await hardware.locator(".sheet-tip").innerText(), /KNOB BANK.*[\s\S]*SHIFT/);
+    assert.equal(await hardware.locator("dt kbd").filter({hasText: /^KNOB BANK$/}).count(), 6);
+    assert.equal(await hardware.locator("dt kbd").filter({hasText: /^SHIFT$/}).count(), 0);
     assert.equal(await page.textContent("#guide-input"), "No input selected");
     await page.keyboard.press("Tab");
     assert.equal(await guide.evaluate(el => el.contains(document.activeElement)), true);
