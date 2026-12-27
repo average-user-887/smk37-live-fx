@@ -22,7 +22,7 @@ The individual FM offsets are expanded voice fields. The six operator records ru
 * Select the built-in profile closest to the intended performance. Use the menus under each fader and knob to assign another target. Duplicate assignments are legal. After an encoder changes the value, a fader must pick up the new position.
 * Export JSON for the firmware build. A profile stores **assignments only**. Voice data, slider positions, preview values and learned host controller numbers are separate. A compiled map is the initial state at power-on. Hardware assignments made during play last for that session.
 * For DAW control, use FADER BANK. USB CC20–23 follow the selected track's MIDI output channel. Use the DAW's MIDI Learn feature for each control. Only live output with USB enabled can carry them. No value is sent by the toggle itself. An unconnected USB destination cannot acknowledge reception.
-* For manual binding, hold KNOB BANK (SHIFT on the LCD) first. Turn the matching parameter knob to select a fader target. Add FADER BANK to select a knob target. Release both before playing. This changes neither the current timbre nor storage.
+* For manual binding, hold KNOB BANK (SHIFT on the RC1 LCD) first. Turn the matching parameter knob to select a fader target. Add FADER BANK to select a knob target. Release both before playing. This changes neither the current timbre nor storage.
 
 The fields are `version` (integer 1), `name` (1–32 ASCII letters, digits, spaces, plus, underscore or hyphen), `quick` and `fx` (exactly eight known keys each). Both arrays place four faders before four knobs. Use a [supplied preset](../pc/profiles/) as a starting point. The build tool discards the name and compiles exactly 16 IDs.
 

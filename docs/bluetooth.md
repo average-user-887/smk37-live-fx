@@ -29,7 +29,7 @@ On PATCH, Quick and track FX, look below the fader bars. The keyboard samples th
 | CH01 / T 1 | The focused track sends on channel 1, and track 1 is selected. Other tracks can use different channels. |
 | FX / DAW | Faders control internal assignments or USB CC20–23. The latter requires an available and enabled USB output. |
 
-Hold **KNOB BANK** on the Pro or **SHIFT** in Virtual Pro to see the shortcuts, then release to return. In **Virtual Pro**, USB and BLE below the LCD are simulated switches. They exercise the application's independent output and display states. A selected MIDI input in the editor is separate. Its message count cannot identify the physical transport.
+Hold **KNOB BANK** on the Pro or in Virtual Pro to see the shortcuts, then release to return. In **Virtual Pro**, USB and BLE below the LCD are simulated switches. They exercise the application's independent output and display states. A selected MIDI input in the editor is separate. Its message count cannot identify the physical transport.
 
 ## Bluetooth settings
 

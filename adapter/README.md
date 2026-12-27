@@ -8,7 +8,7 @@ The [vendor panel](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYB
 
 | Printed control | Scanner | OPEN function | Live FX |
 | --- | --- | --- | --- |
-| PATCH | Button 12, matrix 0x95 | HOME / SRC | Toggle the panel on a performance surface. Retain SHIFT + PATCH for source selection. |
+| PATCH | Button 12, matrix 0x95 | HOME / SRC | Toggle the panel on a performance surface. Retain KNOB BANK + PATCH for source selection. |
 | Left arrow | Button 2 | HOME | Keep HOME even while PATCH is active. |
 | FADER BANK | Button 1 | Mixer bank | Choose FX / USB DAW on the playing surface. Keep the two banks on MIX. |
 | K1–4 | Encoder 0–3 | Edit parameters | Select A–D on PATCH. Use mapped parameters in Quick and track FX. |

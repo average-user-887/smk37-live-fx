@@ -1,16 +1,16 @@
 # Live FX Pro firmware specification
 
-Revision 2 · SMK-37 Pro · 27 December 2026
+Revision 3 · SMK-37 Pro · 28 December 2026
 
 The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
 
 ## Pro panel labels
 
-Use the printed names below when playing the Pro. RC1 follows the OPEN screen terminology. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
+Use the printed names below when playing the Pro. RC2 uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
 
 | Printed Pro control | RC1 action or screen name |
 | --- | --- |
-| KNOB BANK | SHIFT. Hold for help on PATCH, Quick or track FX. Release to return. |
+| KNOB BANK | Hold for help on PATCH, Quick or track FX. Release to return. |
 | KNOB BANK + pads 1–8 / 9–16 | Select a track / toggle mute. Release KNOB BANK to play pads. |
 | FADER BANK | Switch between FX and USB DAW controls on a performance page. |
 | PATCH / KNOB BANK + PATCH | Toggle the Live FX layer / open the source selector. |
@@ -21,7 +21,7 @@ Use the printed names below when playing the Pro. RC1 follows the OPEN screen te
 | GLOBE | MIX. |
 | KNOB BANK + SEQ | Open MIDI track settings. |
 
-**Pad lighting.** RC1 keeps [OPEN's original color selection](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/smk37_controls.c#L334-L343). All idle pads in ordinary play share a dim green. Step mode has a purple idle color. Holding KNOB BANK identifies the selected track and shows mute states. A pad press with the modifier held changes the track or its mute state.
+**Pad lighting.** RC2 uses a custom eight-color spectrum repeated on both rows. Each physical pad tracks its own strike velocity independently of sound assignment or sustain. An initial highlight dips and rises once, softens into a held glow and fades over 256 ms after release. Pressure does not retrigger the light. KNOB BANK, step lights and navigation indicators take precedence over performance lighting. The original SPI driver and electrical channel order are unchanged.
 
 ## The first screen
 

@@ -62,6 +62,7 @@ $env:LIVE_FX_WASM = (Resolve-Path ../pro-live/build/web/simulator.wasm).Path
 node tools/test-simulator.cjs $env:LIVE_FX_WASM
 python tools/bundle.py ../Live-FX.html --simulator $env:LIVE_FX_WASM
 node tools/test-display.cjs $env:LIVE_FX_WASM
+node tools/test-pad-lights.cjs $env:LIVE_FX_WASM
 node tools/test-performance.cjs ../Live-FX.html
 node tools/test-boot-profile.cjs $env:LIVE_FX_WASM pc/profiles/open-live.json
 $tests = Get-ChildItem pc/tests -Filter '*.test.cjs' | ForEach-Object { $_.FullName }

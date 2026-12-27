@@ -10,6 +10,8 @@
 #include "smk37_controls.c"
 
 live_tone_controls live_tone = LIVE_TONE_CONTROLS_INIT;
+static uint32_t test_millis;
+uint32_t fm1_millis(void) { return test_millis; }
 enum { FOCUS = 2, KEY_TRACK = 1 };
 static unsigned page_id, source_id = GROOVE_DX7, local_on = 1;
 static unsigned available = 1, role = GROOVE_TRACK_NORMAL, program_id, bad_copy;
@@ -517,6 +519,31 @@ static void verify_batch(void)
     assert(!live_daw && !live_latched && !memcmp(bindings,compiled_bindings,16));
 }
 
+static void check_pad_glow(void)
+{
+    smk37_controls_reset();
+    const unsigned p = 15;
+    test_millis = 300;
+    uint32_t idle = smk37_pad_color(p, 0);
+    smk37_control_event(SMK37_PAD, p, 121);
+    uint32_t peak = smk37_pad_color(p, 0);
+    assert(peak != idle && smk37_pad_color(16, 0) == 0);
+    smk37_control_event(SMK37_PRESSURE, p, 0);
+    assert(smk37_pad_color(p, 0) == peak);
+    smk37_control_event(SMK37_BUTTON, 0, 1);
+    assert(smk37_pad_color(p, 0) == 0x081808);
+    smk37_control_event(SMK37_PAD, p, 0);
+    test_millis += 300;
+    smk37_control_event(SMK37_BUTTON, 0, 0);
+    assert(smk37_pad_color(p, 0) == idle);
+    smk37_control_event(SMK37_PAD, p, 96);
+    smk37_controls_panic();
+    assert(smk37_pad_color(p, 0) == idle);
+    smk37_control_event(SMK37_PAD, p, 64);
+    smk37_controls_reset();
+    assert(smk37_pad_color(p, 0) == idle);
+}
+
 int main(void)
 {
     smk37_controls_reset();
@@ -575,5 +602,6 @@ int main(void)
     verify_batch();
     verify_mode_changes();
     puts("PASS: PATCH toggle, A-D banks, K5-K8, FX faders, navigation and safety gates");
+    check_pad_glow();
     return 0;
 }

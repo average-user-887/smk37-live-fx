@@ -12,6 +12,9 @@ import re
 
 # Plain ASCII string literals only. An initialized array, a size expression,
 # preprocessor directive, comment or adjacent literal must stay a C literal.
+# Consume each whole string before filtering. A short label such as
+# "SINE" must never donate its closing quote to the next comma and space.
+TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"')
 TEXT = re.compile(r'"([A-Z0-9 .?!:+=>/<()&\-_,*#%]{5,})"')
 ARRAY = re.compile(r'\bchar\s+\w+\s*(?:\[[^]]*\]\s*)+=')
 START = '#include "live_labels.h"\n'
@@ -80,7 +83,10 @@ def pack(screen):
             continue
         if re.search(r'"\s+"', line):
             continue
-        for match in TEXT.finditer(line):
+        for token in TOKEN.finditer(line):
+            match = TEXT.fullmatch(line, token.start(), token.end())
+            if not match:
+                continue
             records.setdefault(match[1], []).append((i, match.start(), match.end()))
     table, edits = bytearray(), []
     for label in sorted(records, key=lambda x: (-len(x), x)):

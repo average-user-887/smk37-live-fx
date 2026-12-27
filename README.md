@@ -10,7 +10,9 @@ The application builds against the real Pro SDK. Host tests and the WebAssembly 
 
 ## Play
 
-**On the Pro, KNOB BANK is the SHIFT button shown on the LCD.** Hold KNOB BANK alone on PATCH to see help and the track colors. Ordinary play uses a dim green idle color. Release the button before playing the pads. [Panel labels and shortcuts](docs/spec.md#pro-panel-labels) · [Windows USB check](docs/verification.md#windows-usb-check)
+**RC2 adds velocity-sensitive RGB pads.** Both rows run from red through amber, yellow, lime, cyan, blue and violet to pink. A hard hit gives a brighter glint. Held pads glow and fade for about a quarter second on release. KNOB BANK immediately shows track and mute colors. The mixer, menus and sequencer retain their indicators. RC2 has passed offline checks. The physical test below covers RC1.
+
+**Hold KNOB BANK for shortcuts.** RC1 calls it SHIFT. RC2 uses the printed button names. Hold KNOB BANK alone on PATCH to see help and the track colors. Release the button before playing the pads. [Panel labels and shortcuts](docs/spec.md#pro-panel-labels) · [Windows USB check](docs/verification.md#windows-usb-check)
 
 On a normal start the screen opens on **A01** with PATCH active. Notes sound as soon as the engine is ready. The transport stays stopped. The saved A01 library voice wins over the factory fallback. Saved projects remain available through the project menu.
 
@@ -38,7 +40,7 @@ Cutoff and drive process the **internal stereo sum**, including returns, before 
 3. Choose from 22 targets, including LFO controls and all six operator levels. The LCD shows the assignment and native value. Manual changes are volatile.
 4. For repeatable startup assignments, open [the editor](pc/index.html) locally, export a preset and pass it to the build with `--profile`. The [profile guide](docs/profiles.md) explains the two pages, pickup and the USB-only, physically armed RAM protocol.
 
-Press **?** or use the help button for the hardware and computer shortcuts. In the simulator bundle, turn on **Virtual Pro** to use the compiled OPEN application. Click the LCD to enlarge it. Toggle the virtual **USB** or **BLE** link or hold **SHIFT ?** below the LCD. These controls affect only the simulation. The PC MIDI input indicator reports activity from the selected input independently. Sound starts off. Enable sound explicitly and press a key to audition the selected voice. Clearing or hiding the simulator silences it.
+Press **?** or use the help button for the hardware and computer shortcuts. In the simulator bundle, turn on **Virtual Pro** to use the compiled OPEN application. Click the LCD to enlarge it. Toggle the virtual **USB** or **BLE** link or hold **KNOB BANK** below the LCD. These controls affect only the simulation. The PC MIDI input indicator reports activity from the selected input independently. Sound starts off. Enable sound explicitly and press a key to audition the selected voice. Clearing or hiding the simulator silences it.
 
 The standalone editor can request **MIDI input only** after you opt in. It never opens a MIDI output. The virtual keyboard, faders, profile exchange and LCD in a simulator bundle operate on an isolated local instance. A stock keyboard does not gain onboard effects by opening an HTML file.
 

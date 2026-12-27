@@ -17,7 +17,7 @@
 ## First board test after a separately authorized installation
 
 - Allow firmware, resource and sample verification to finish before power cycling. For a failed transfer retain the exact workbench, diagnostics and original cable connection. Follow vendor recovery guidance. Avoid random retries or switching model profiles.
-- Begin with monitoring volume low. Check cold boot, A01, local audio, release behavior, PATCH latch, K1–4 and K5–8, F1–4 pickup and help by holding KNOB BANK (SHIFT). Verify wheel calibration and the saved controller setup. Test the screen, MIDI settings and safe return to HOME.
+- Begin with monitoring volume low. Check cold boot, A01, local audio, release behavior, PATCH latch, K1–4 and K5–8, F1–4 pickup and help by holding KNOB BANK (SHIFT in RC1). Verify wheel calibration and the saved controller setup. Test the screen, MIDI settings and safe return to HOME.
 - Test each transport separately. On USB verify CC20–23 in DAW mode and a fresh baseline after reconnection. On BLE check the keyboard counters and actual Note On and Off on the receiver. Drop a listening peer while holding a key and verify the other outputs keep playing until release. Test a sending peer separately for cleanup.
 - Exercise a loud chord with effects and shared returns, confirm acceptable audio load, check direct USB and Bluetooth playback, and verify recovery of personal material. Record every failure before proceeding. A successful first boot is only the first hardware result.
 

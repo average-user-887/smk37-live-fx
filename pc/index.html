@@ -128,7 +128,7 @@
               </button>
             </div>
             <button type="button" id="large-screen" class="close" aria-label="Return to controls"></button>
-            <p id="sim-port-help">These links are simulated. PC MIDI is separate. In PATCH, hold SHIFT here or KNOB BANK on the Pro.</p>
+            <p id="sim-port-help">These links are simulated. PC MIDI is separate. In PATCH, hold KNOB BANK for help.</p>
           </dialog>
           <div class="sim-telemetry">
             <div class="sim-title"><span class="light"></span><h2>Simulated</h2></div>
@@ -136,11 +136,11 @@
             <div id="sim-switches" role="group" aria-label="Simulated links and onboard help">
               <button type="button" id="sim-usb" aria-pressed="true" aria-label="Simulated USB link">USB</button>
               <button type="button" id="sim-ble" aria-pressed="true" aria-label="Simulated Bluetooth LE link">BLE</button>
-              <button type="button" id="sim-shift" aria-pressed="false" aria-label="Hold SHIFT for onboard PATCH shortcuts">SHIFT<span aria-hidden="true">?</span></button>
+              <button type="button" id="sim-shift" aria-pressed="false" aria-label="Hold KNOB BANK for onboard PATCH shortcuts">KNOB BANK<span aria-hidden="true">?</span></button>
             </div>
             <div id="sim-caption" class="sim-caption">Pickup targets</div>
             <div id="sim-targets" aria-label="Fader pickup targets"></div>
-            <p>Hold SHIFT here or KNOB BANK on the Pro for help.</p>
+            <p>Hold KNOB BANK for help on PATCH.</p>
           </div>
         </section>
         <div class="strip-group rotaries">
@@ -282,7 +282,7 @@
             </svg>
             SMK-37 Pro <span>Hardware</span>
           </h3>
-          <p class="sheet-tip">Hold <kbd>KNOB BANK</kbd> for help and pad colors.<br>The display and Virtual Pro call this button SHIFT.</p>
+          <p class="sheet-tip">Hold <kbd>KNOB BANK</kbd> for help and pad colors.<br>Release it to play. RC1 shows SHIFT on its display.</p>
           <dl>
             <div><dt><kbd>PATCH</kbd></dt><dd>Toggle performance</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>K5–K8</kbd></dt><dd>Assign faders F1–F4</dd></div>
@@ -334,7 +334,7 @@
           <p><strong>Connect MIDI</strong> and select an input. Click Learn, then move an absolute CC control. Click its linked CC to unlink. The editor never writes to the hardware.</p>
           <p><strong>Hold</strong> sustains local notes. Opening help releases them. Click the note range to enlarge the middle octave. Chord names are suggestions, especially for inversions.</p>
           <p id="sim-guide" hidden><strong>Virtual Pro</strong> responds to C3–C6. Move faders across the gold marks for pickup. The speaker enables low-level sound. Clear or leaving the tab mutes it. Reset values restarts the simulation.</p>
-          <p id="link-guide" hidden><strong>Virtual links</strong> change only the simulated LCD. Toggle USB or BLE, or hold SHIFT in PATCH for shortcuts. Use Space or Enter on the focused SHIFT button. Click the LCD to enlarge it. PC MIDI input is independent.</p>
+          <p id="link-guide" hidden><strong>Virtual links</strong> change only the simulated LCD. Toggle USB or BLE, or hold KNOB BANK in PATCH for shortcuts. Use Space or Enter on the focused KNOB BANK button. Click the LCD to enlarge it. PC MIDI input is independent.</p>
         </div>
       </details>
     </div>

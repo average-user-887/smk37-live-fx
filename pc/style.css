@@ -424,7 +424,7 @@ dialog label { display: block; font-size: 14px; font-weight: 600; margin-bottom:
   content: ""; width: 5px; height: 5px; border: 1px solid currentColor; border-radius: 50%;
 }
 #sim-switches button[aria-pressed=true]::before { background: currentColor; }
-#sim-switches #sim-shift { touch-action: none; user-select: none; color: #ffd393; }
+#sim-switches #sim-shift { padding-inline: 1px; font-size: 10px; white-space: normal; touch-action: none; user-select: none; color: #ffd393; }
 #sim-switches #sim-shift[aria-pressed=true] { color: #241d10; background: #ffca7e; border-color: var(--amber); }
 #sim-port-help { margin: 10px 0; color: #cfddd5; font-size: 13px; line-height: 1.35; }
 #screen-dialog #sim-switches { gap: 8px; }

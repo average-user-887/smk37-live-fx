@@ -2,17 +2,21 @@
 
 **Live FX RC1 · 27 December 2026.** One Pro completed the V016 to RC1 migration and rebooted into the matching application. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
 
+## RC2 offline build
+
+The reference below now targets RC2. The USB observations above apply to RC1. Two builds produced identical firmware packages and simulator bytes. The 10 C suites cover every pad at every nonzero MIDI velocity, release, retrigger, timer rollover and panic. The WebAssembly pad test checks KNOB BANK priority, track selection, mute, step and mixer behavior. Actual LED diffusion, timing under load and hardware recovery remain unverified. The LCD caption packer now consumes complete string tokens to keep SINE and S/HOLD independent.
+
 ## Build record
 
 | Check | Evidence |
 | --- | --- |
 | M-VAVE source | [SMK37 OPEN V01, 931d8c0](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db). The preparation tool verifies the source tree digest and the SDK manifest before applying the adapter. |
 | Native toolchain | Official JieLi PI32 2.5.3 distribution, Pro profile, original linker and packager |
-| Application | 453,028 bytes, startup entry and application callbacks verified |
+| Application | 453,508 bytes, startup entry and application callbacks verified |
 | Offline package | Fits 1 MiB. The image area is 471,040 bytes. VM has 32,768 bytes, BTIF has 4,096 bytes and the user area has 536,576 bytes. The SDK reports no board access. |
 | Transports | BLE peripheral and central support, USB MIDI, USB audio playback and capture linked. These checks cover the image layout and symbols. |
-| Native build ID | `fbec6b6b7532c01b0740e31984c55d2537b826fd18c2204737e208f02dd3cba8` |
-| Default Pro package | 492,084 bytes. SHA-256 `2230b229840b6da362035f10f89de831faa72a9176fed750d5cce4e7deccd27b` |
+| Native build ID | `e7255348d964aa6b6fa9549ca224cfe3281ee8cb63d3831f1133083256111b18` |
+| Default Pro package | 492,084 bytes. SHA-256 `dcc686a395dab46f570805d5e43344d1d87d68b32b5442f5a055a25080f9d726` |
 | Virtual instrument | WASI SDK 27. The test module has no imports. No physical MIDI or radio interface is attached. |
 
 ## Windows USB check
@@ -64,7 +68,7 @@ Each physical key or pad tracks which outputs heard it for each layer. A port re
 
 The [performance test](../tools/test-performance.cjs) verifies the embedded WebAssembly digest, rejects runtime imports and exercises the application without a MIDI or audio device. The default profile passed 4,474 input events. It swept all 128 voices with a chord held through four FX edits, all 592 key and channel combinations, 96 fader mode switches and three sets of 37 simultaneous physical keys with shuffled releases. Each virtual port saw 1,087 matching attacks and releases. Only USB saw the 192 DAW controller messages. All 8,995,328 rendered channel samples were finite and in range. Analog headroom and real-time scheduling still need a board test.
 
-The [profile test](../tools/test-boot-profile.cjs) reads the compiled initial map before any assignment change, then checks it again after a soft restart. OPEN Live, Motion Lab, Operator Mix and Stage Mix all passed. Each produced a 453,028-byte Pro application with 249,548 bytes of free runtime heap according to the linker report.
+The [profile test](../tools/test-boot-profile.cjs) reads the compiled initial map before any assignment change, then checks it again after a soft restart. OPEN Live, Motion Lab, Operator Mix and Stage Mix all passed. On RC1 each produced a 453,028-byte Pro application with 249,548 bytes of free runtime heap according to the linker report.
 
 ## BLE regression
 

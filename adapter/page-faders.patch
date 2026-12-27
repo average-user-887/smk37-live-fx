@@ -1,16 +1,18 @@
-Live FX Pro, modified 2026-12-27. Panel, LCD, synth mix, A01 boot and USB/BLE routing.
+Live FX Pro, modified 2026-12-28. Velocity pad lighting, Pro LCD, synth mix, A01 boot and MIDI routing.
 SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
 See licenses/m-vave for the application terms and SDK permission.
 
 --- a/app/smk37_controls.c
 +++ b/app/smk37_controls.c
-@@ -1,3 +1,4 @@
+@@ -1,11 +1,16 @@
 +/* Modified 2026-12-27 for Live FX Pro page-aware faders. */
  /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
   * Physical controls shared by Pro, Elite, host tests and the workbench. */
  #include "smk37_controls.h"
-@@ -5,7 +6,9 @@
+ #include "instrument.h"
  #include "wheel.h"
++#include "live_pad_lights.h"
++static LivePadLight pad_lights[16];
  #include <string.h>
  
 -struct held_note { uint8_t note, channel; };
@@ -20,7 +22,7 @@ See licenses/m-vave for the application terms and SDK permission.
  /* One ownership table: 37 keys followed by 16 Pads. A release scans it once. */
  static struct held_note held_notes[53];
  static struct fm1_controls panel;
-@@ -13,6 +16,7 @@
+@@ -13,6 +18,7 @@
  static uint8_t bank, step_pads, pickup, fader_valid, master;
  static uint8_t faders[4], targets[8], target_valid;
  static uint32_t fader_feedback;
@@ -28,7 +30,7 @@ See licenses/m-vave for the application terms and SDK permission.
  static uint16_t pedal_channels, shortcut_pads, controller_dirty, pressure_dirty;
  static uint8_t pad_navigation[16], pedal_down;
  static uint8_t pad_pressure[16], channel_pressure[16];
-@@ -36,21 +40,25 @@
+@@ -36,21 +42,25 @@
      return -1;
  }
  
@@ -67,17 +69,18 @@ See licenses/m-vave for the application terms and SDK permission.
  }
  
  /* Shared by initialisation, panic and route edits. Keep one cold reset body;
-@@ -74,6 +82,9 @@
+@@ -74,6 +84,10 @@
  
  void smk37_controls_panic(void)
  {
++    memset(pad_lights, 0, sizeof pad_lights);
 +    live_clear();
 +    live_pending = live_latched = live_daw = 0;
 +    live_batch.changed = 1;
      const uint8_t reset=255;
      (void)groove_midi_local(&reset,1);
      groove_midi_panel_reset();
-@@ -85,8 +96,16 @@
+@@ -85,8 +99,17 @@
      wheel_value[0]=64;wheel_value[1]=0;
  }
  
@@ -85,6 +88,7 @@ See licenses/m-vave for the application terms and SDK permission.
 +
  void smk37_controls_reset(void)
  {
++    memset(pad_lights, 0, sizeof pad_lights);
 +    live_play_hits = 0;
 +    live_clear();
 +    live_pending = live_latched = live_daw = 0;
@@ -94,7 +98,7 @@ See licenses/m-vave for the application terms and SDK permission.
      memset(&panel,0,sizeof panel);
      /* Retain physical positions during a route edit; only a full reset changes
       * them and clears panel navigation. New notes restore controller state. */
-@@ -104,6 +123,7 @@
+@@ -104,6 +127,7 @@
      groove_midi_poll();
      release(held);
      if(note>=128 || !velocity)return;
@@ -102,7 +106,7 @@ See licenses/m-vave for the application terms and SDK permission.
      smk37_screen_note(track,note);
      unsigned channel=groove_midi_input_channel(track);
      if(groove_track_role(track)==GROOVE_TRACK_OFF)return;
-@@ -120,7 +140,10 @@
+@@ -120,7 +144,10 @@
          if(channel_pressure[channel] && send(0xd0|channel,channel_pressure[channel],0))return;
          pressure_dirty&=~bit;
      }
@@ -114,7 +118,7 @@ See licenses/m-vave for the application terms and SDK permission.
          held->note=note;held->channel=channel;
          if(keyboard)controller_dirty&=~bit;
      }
-@@ -154,6 +177,7 @@
+@@ -154,6 +181,7 @@
  
  static void fader(unsigned id,unsigned value)
  {
@@ -122,7 +126,7 @@ See licenses/m-vave for the application terms and SDK permission.
      unsigned track=4*bank+id;
      struct groove_view view;groove_get_view(track,0,&view);
      unsigned target=view.volume, previous=faders[id];
-@@ -192,6 +216,7 @@
+@@ -192,6 +220,7 @@
       * Track a moved fader without applying it, then require pickup again. */
      if(smk37_cal_step) {
          if(kind==SMK37_FADER && id<4) {
@@ -130,7 +134,7 @@ See licenses/m-vave for the application terms and SDK permission.
              faders[id]=(uint8_t)value;
              fader_valid|=1U<<id;
              pickup|=1U<<id;
-@@ -204,6 +229,11 @@
+@@ -204,6 +233,11 @@
          }
      }
  #endif
@@ -142,7 +146,27 @@ See licenses/m-vave for the application terms and SDK permission.
      if(kind==SMK37_KEY && id<37) {
          if(!value)release(&held_notes[id]);
          else {
-@@ -244,6 +274,13 @@
+@@ -219,6 +253,10 @@
+         }
+     } else if(kind==SMK37_PAD && id<16) {
+         unsigned bit=1U<<id;
++        /* Keep release ownership independent of focus changes and shortcuts. */
++        if (!value) {
++            if (pad_lights[id].strike) live_pad_hit(&pad_lights[id], 0, fm1_millis());
++        } else pad_lights[id].strike = pad_lights[id].tail = 0;
+         if(shortcut_pads&bit) {if(!value)shortcut_pads&=~bit;return;}
+         pressure(id,0);release(&held_notes[37+id]);
+         unsigned previous=pad_navigation[id];
+@@ -232,6 +270,8 @@
+             if(key<27)pad_navigation[id]=key;
+             else if(!smk37_screen_pad(id,(unsigned)value,step_pads)) {
+                 unsigned track=smk37_performance_track(1);
++                /* Even an unassigned drum slot has a physical strike. */
++                live_pad_hit(&pad_lights[id], (unsigned)value, fm1_millis());
+                 unsigned count=groove_pad_count(track);
+                 unsigned note=count?groove_pad_note(track,id):48+id+12*smk37_performance_octave(1);
+                 play(&held_notes[37+id],note,(unsigned)value,track,0);
+@@ -244,6 +284,13 @@
      } else if(kind==SMK37_PRESSURE && id<16) {
          pressure(id,(unsigned)value);
      } else if(kind==SMK37_ENCODER && id<8) {
@@ -156,7 +180,7 @@ See licenses/m-vave for the application terms and SDK permission.
          if(id<7) {
              int sum=panel.encoders[encoder_map[id]]+value;
              panel.encoders[encoder_map[id]]=sum>32767?32767:sum<-32768?-32768:sum;
-@@ -293,10 +330,36 @@
+@@ -293,10 +340,36 @@
          unsigned bit=1U<<id, was=physical_buttons&bit;
          if(!!was==!!value)return;
          if(value)physical_buttons|=bit;else physical_buttons&=~bit;
@@ -195,7 +219,7 @@ See licenses/m-vave for the application terms and SDK permission.
              else if(id==7) {
                  unsigned instrument=!(physical_buttons&1U);
                  step_pads=instrument?0:!step_pads;
-@@ -324,6 +387,9 @@
+@@ -324,6 +397,9 @@
  void smk37_controls_snapshot(struct fm1_controls *out)
  {
      groove_midi_poll();
@@ -205,7 +229,29 @@ See licenses/m-vave for the application terms and SDK permission.
      *out=panel;memset(panel.encoders,0,sizeof panel.encoders);
  }
  unsigned smk37_fader_bank(void) {return bank;}
-@@ -348,6 +414,8 @@
+@@ -333,13 +409,20 @@
+ { return channel_pressure[groove_midi_input_channel(smk37_performance_track(1))]; }
+ uint32_t smk37_pad_color(unsigned pad,unsigned lit)
+ {
++    if (pad >= 16) return 0;
+     if(smk37_shift()) {
+         if(pad<8)return pad==smk37_screen_track()?0x183030:0x041010;
+         if(groove_track_role(pad-8)==GROOVE_TRACK_OFF)return 0x040404;
+         struct groove_view view;groove_get_view(pad-8,0,&view);
+         return view.muted?0x301008:0x081808;
+     }
+-    return lit?0x183010:step_pads?0x100818:0x040804;
++    /* A dark navigation pad is still a functional indicator. FM edit
++     * can split the panel between navigation and real notes. */
++    if (lit || step_pads || smk37_screen_pad_key(pad) < 27)
++        return lit ? 0x183010 : step_pads ? 0x100818 : 0x040804;
++    LivePadLight *p = &pad_lights[pad];
++    unsigned gain = (p->strike || p->tail) ? live_pad_gain(p, fm1_millis()) : 0;
++    return live_pad_rgb(pad, gain);
+ }
+ unsigned smk37_pickup_mask(void) {return pickup;}
+ uint32_t smk37_fader_feedback(void) {return fader_feedback;}
+@@ -348,6 +431,8 @@
  {panel.knob=level;master=(level*127U+511U)/1023U;}
  void smk37_controls_release(void)
  {
@@ -343,7 +389,7 @@ See licenses/m-vave for the application terms and SDK permission.
 +    text(8, 100, v[2] ? "PAN L/R" : "TREMOLO", 2, TEXT, BACK);
 +    dim_text(8, 140, "K1 RATE K2 DEPTH");
 +    dim_text(8, 159, "K3 TARGET K4 WAVE");
-+    dim_text(8, 181, "KEYS PLAY SELECT TRK");
++    dim_text(8, 181, "KEYS PLAY  K5 TRACK");
      static const char *const labels[] = {"RATE Hz", "DEPTH", "TARGET", "WAVE"};
      static const char *const waves[] = {"TRI", "SQUARE", "SAW UP", "SAW DOWN"};
      for (unsigned i = 0; i < 4; ++i) {
@@ -364,16 +410,16 @@ See licenses/m-vave for the application terms and SDK permission.
 -        color_text(8, 181, page == FM_ENV ? (groove_pad_count(track) ? "KEY/PAD: PART" : "KEYS PLAY  SELECT TRACK")
 -             : type == GROOVE_PSG     ? "KEYS PLAY  PRESETS MODE"
 -             : type == GROOVE_PLUCK ? "KEYS PLAY  KNOBS EDIT"
-+        color_text(8, 181, page == FM_ENV ? (groove_pad_count(track) ? "KEY/PAD PART" : "KEYS PLAY SELECT TRK")
-+             : type == GROOVE_PSG     ? "PRESETS MODE KEYS PLAY"
-+             : type == GROOVE_PLUCK ? "KNOBS EDIT KEYS PLAY"
++        color_text(8, 181, page == FM_ENV ? (groove_pad_count(track) ? "KEY/PAD PART" : "KEYS PLAY  K5 TRACK")
++             : type == GROOVE_PSG     ? "K7 MODE  KEYS PLAY"
++             : type == GROOVE_PLUCK ? "K1-4 EDIT  KEYS PLAY"
               : type == GROOVE_303
 -                 ? (view.mono ? "MONO SLIDE  MONO/POLY KEYS" : "POLY 4      MONO/POLY KEYS")
 -             : type == GROOVE_SAMPLE ? "PADS 1-8 PLAY / SELECT"
 -                                     : page == FM_ENV ? "PRESETS DRUM  KEYS PLAY" : "PRESETS DRUM / KIT  KEYS PLAY", DIM);
 +                 ? (view.mono ? "MONO SLIDE MONO/POLY KEYS" : "POLY 4 MONO/POLY KEYS")
 +             : type == GROOVE_SAMPLE ? "PADS 1-8 PLAY/SELECT"
-+                                     : page == FM_ENV ? "PRESETS DRUM KEYS PLAY" : "PRESETS DRUM/KIT KEYS PLAY", DIM);
++                                     : page == FM_ENV ? "K7 DRUM  KEYS PLAY" : "K7 DRUM/KIT  KEYS PLAY", DIM);
          memset(cache->tile_cache, 0xff, sizeof cache->tile_cache);
      }
      if (!groove_pad_count(track)) {
@@ -455,7 +501,7 @@ See licenses/m-vave for the application terms and SDK permission.
 -        }
 -        static const char *const actions[] = {"> CONNECT SELECTED", "> SCAN", "> DISCONNECT", "> SETTINGS"};
 +                text(12, y + 4, status->state == FM1_BLE_SCANNING ? "SCANNING"
-+                    : "NONE: SELECT SCAN", 1, DIM, bg);
++                    : "NO DEVICES  K7 SCAN  > START", 1, DIM, bg);
 +        }
 +        static const char *const actions[] = {"> CONNECT", "> SCAN", "> DISCONNECT", "> SETTINGS"};
          radio_line(1, 200, actions[ble_action], ACCENT);
@@ -465,7 +511,7 @@ See licenses/m-vave for the application terms and SDK permission.
 -        : groove_settings_status() ? "SETTINGS NOT SAVED - RETRY"
 -        : ble_result == -2 ? "BUSY - RETRY" : ble_result == -3 ? "RADIO NOT READY"
 -        : ble_result ? "COMMAND UNAVAILABLE"
-+    const char *error = ble_forget == 1 ? "FORGET MIDI PAIRS? SAVE YES HOME NO"
++    const char *error = ble_forget == 1 ? "FORGET MIDI PAIRS?  > YES  < NO"
 +        : ble_forget == 2 && !status->pending && !status->error ? "FORGET ON PC TOO, THEN PAIR"
 +        : groove_settings_status() ? "SETTINGS UNSAVED: RETRY"
 +        : ble_result == -2 ? "BUSY: RETRY" : ble_result == -3 ? "RADIO NOT READY"
@@ -486,7 +532,7 @@ See licenses/m-vave for the application terms and SDK permission.
 +        strcpy(progress + 24, live_gates[frame_meter >> 24]);
 +        radio_line(3, 213, progress, (frame_meter >> 24) ? AMBER : GREEN);
 +    } else radio_line(3, 213, error, AMBER);
-+    radio_line(4, 229, "PRESETS PICK SAVE OK HOME EXIT", DIM);
++    radio_line(4, 229, "K5 DEVICE  K7 ACTION  > OK  < EXIT", DIM);
  }
  static __attribute__((noinline)) void project_draw(void)
  {
@@ -497,7 +543,7 @@ See licenses/m-vave for the application terms and SDK permission.
 -        plain_text(8, 126, project_reload ? "OVERWRITE SELECTED SLOT?" : "SAVE WRITE PROJECT");
 -        dim_text(8, 145, project_reload ? "SAVE CONFIRM  HOME CANCEL" : "K1 CURSOR  K2 LETTER");
 +        plain_text(8, 126, project_reload ? "OVERWRITE SLOT?" : "SAVE PROJECT");
-+        dim_text(8, 145, project_reload ? "SAVE YES HOME CANCEL" : "K1 POS K2 CHAR");
++        dim_text(8, 145, project_reload ? "> YES  < CANCEL" : "K1 POS K2 CHAR");
      }
      if (cache->hint_cache != 1U) {
          cache->hint_cache = 1U;
@@ -505,8 +551,8 @@ See licenses/m-vave for the application terms and SDK permission.
 -        dim_text(8, 105, "SELECT / PRESETS CHOOSE SLOT");
 -        dim_text(8, 224, "HOME CANCEL  EDIT SOUND");
 +        dim_text(8, 59, "NAME");
-+        dim_text(8, 105, "SELECT/PRESETS SLOT");
-+        dim_text(8, 224, "HOME CANCEL EDIT SOUND");
++        dim_text(8, 105, "K5 OR K7 SLOT");
++        dim_text(8, 224, "< CANCEL  PARA SOUND");
      }
      sig = (unsigned)(project_result + 16) | (project_operation << 16);
      if (cache->row_cache[1] == sig) return;
@@ -540,11 +586,11 @@ See licenses/m-vave for the application terms and SDK permission.
 -    dim_text(8, 191, "K1 BANK: USER / FACTORY");
 -    color_text(8, 213, project_result == GROOVE_PROJECT_EMPTY ? "EMPTY SLOT - CHOOSE ANOTHER" :
 -         project_result ? "LOAD FAILED - CURRENT KEPT" : "PLAY REPLACES EDITS; HOME BACK", project_result ? AMBER : DIM);
-+    plain_text(8, 127, "SELECT/PRESETS SLOT");
-+    plain_text(8, 148, "PLAY LOAD+RUN SAVE PROJECT");
++    plain_text(8, 127, "K5 OR K7 SLOT");
++    plain_text(8, 148, "SEQ PLAY LOAD+RUN  > PROJECT");
 +    dim_text(8, 191, "K1 USER/FACTORY");
 +    color_text(8, 213, project_result == GROOVE_PROJECT_EMPTY ? "EMPTY: PICK AGAIN" :
-+         project_result ? "LOAD FAILED, KEPT CURRENT" : "PLAY REPLACES EDITS HOME BACK", project_result ? AMBER : DIM);
++         project_result ? "LOAD FAILED, KEPT CURRENT" : "SEQ PLAY REPLACES EDITS  < BACK", project_result ? AMBER : DIM);
  }
  static __attribute__((noinline)) void name_draw(void)
  {
@@ -558,10 +604,10 @@ See licenses/m-vave for the application terms and SDK permission.
 -        dim_text(8, 171, "WEB IMPORT / EXPORT .SYX");
 -        dim_text(8, 225, "HOME EXIT  EDIT SOUND");
 +        plain_text(8, 40, "DX7 NAME");
-+        plain_text(8, 120, "SELECT POS K1 CHAR");
++        plain_text(8, 120, "K5 POSITION  K1 CHARACTER");
 +        dim_text(8, 145, "SAVE WITH PROJECT");
 +        dim_text(8, 171, "WEB .SYX I/O");
-+        dim_text(8, 225, "HOME EXIT EDIT SOUND");
++        dim_text(8, 225, "< EXIT  PARA SOUND");
      }
      erase(8, 76, 120, 19);
      char name[11];
@@ -575,8 +621,9 @@ See licenses/m-vave for the application terms and SDK permission.
 -            small_number(44, 40, track + 1U, 1, ACCENT);
 -            plain_text(60, 40, source_names[frame_views[track].type]);
 -        }
+-        dim_text(8, 64, "PAGE: TRACK / SHARED / DELAY");
 +        plain_text(8, 40, effects_page == 2 ? "DELAY/SEQ TAP" : "FX ALL TRKS");
-         dim_text(8, 64, "PAGE: TRACK / SHARED / DELAY");
++        dim_text(8, 64, "K6 TRACK / SHARED / DELAY");
      }
      static const char *const shared[4] = {"REV TIME", "DLY TIME", "FEEDBACK", "RETURN"};
 -    static const char *const local[4] = {"REV SEND", "DLY SEND", "TRK VOL", "ALL RET"};
@@ -631,7 +678,7 @@ See licenses/m-vave for the application terms and SDK permission.
 +        static const char *const hints[] = {"FOLLOWS PROJECT", "KEEPS SOUND ON LOAD", "K2 LEFT ENABLES"};
 +        dim_text(8, 198, source_preview == groove_source_type(track) ? hints[role] : "DRUM/PITCH CHANGE CLEARS STEPS");
 +        color_text(8, 216, source_result ? "LOW MEM: RETRY" : "K1/PADS 1-6 PICK", source_result ? AMBER : TEXT);
-+        dim_text(8, 231, role == GROOVE_TRACK_OFF ? "K2 ENABLE HOME BACK" : "SAVE APPLY HOME BACK");
++        dim_text(8, 231, role == GROOVE_TRACK_OFF ? "K2 LEFT TO ENABLE  < BACK" : "> APPLY  < BACK");
      } else if (visible == ACTIONS) {
 -        if (action_confirm) color_text(8, 38, "REPLACE PATTERN DATA?", AMBER);
 +        if (action_confirm) color_text(8, 38, "REPLACE PATTERN?", AMBER);
@@ -644,8 +691,8 @@ See licenses/m-vave for the application terms and SDK permission.
          }
 -        plain_text(8, 213, notice ? notice : "K1 / SELECT ACTION  SAVE EXECUTE");
 -        dim_text(8, 231, action_confirm ? "SAVE CONFIRM   HOME CANCEL" : "PRESETS STEP  OCT PAGE  SAVE DO");
-+        plain_text(8, 213, notice ? notice : "K1/SELECT PICK SAVE DO");
-+        dim_text(8, 231, action_confirm ? "SAVE YES HOME CANCEL" : "PRESETS STEP OCT PAGE SAVE DO");
++        plain_text(8, 213, notice ? notice : "K1 OR K5 PICK  > APPLY");
++        dim_text(8, 231, action_confirm ? "> YES  < CANCEL" : "K7 STEP  OCTAVE-/+ PAGE  > APPLY");
      } else if (visible == ARP_EDIT) {
 -        text(8, 40, "ARPEGGIATOR", 2, ACCENT, BACK);
 +        text(8, 40, "ARP", 2, ACCENT, BACK);
@@ -658,11 +705,11 @@ See licenses/m-vave for the application terms and SDK permission.
 -        dim_text(8, 162, "ARP BOTH - SEQ 6/7: OUT PORT");
 -        accent_text(8, 180, arp_page ? "2/2 HOLD / MIDI  PAGE TURN" : "1/2 NOTES  PAGE TURN");
 +        plain_text(8, 72, !groove_arp_enabled(track) ? "OFF: TAP ARP" : groove_arp_setting(track, 5) ? "ON: HOLD LATCHES CHORD" : "ON: HOLD KEYS TO PLAY");
-+        dim_text(8, 96, "SELECT TRK K1-K4 EDIT");
++        dim_text(8, 96, "K5 TRACK  K1-4 EDIT");
 +        dim_text(8, 118, "RATE: BPM/MIDI SYNC");
 +        dim_text(8, 140, arp_page ? "NEW CHORD: ALL KEYS UP" : groove_pad_count(track) ? "DRUMS: NO RANGE/GATE" : "UP/DOWN/UP-DN/RANDOM");
 +        dim_text(8, 162, "ARP BOTH: SEQ 6/7 OUT");
-+        accent_text(8, 180, arp_page ? "2/2 HOLD/MIDI PAGE" : "1/2 NOTES PAGE");
++        accent_text(8, 180, arp_page ? "2/2 HOLD/MIDI  K6 PAGE" : "1/2 NOTES  K6 PAGE");
          static const char *const rates[] = {"1/4", "1/8", "1/16", "1/32"};
          static const char *const modes[] = {"UP", "DOWN", "UP-DN", "RANDOM"};
          char range[12], gate[12];
@@ -696,7 +743,7 @@ See licenses/m-vave for the application terms and SDK permission.
          text((240 - 12 * (sizeof FM1_RELEASE_VERSION - 1)) / 2, 120,
               FM1_RELEASE_VERSION, 2, TEXT, BACK);
          dim_text(102, 208, "M-VAVE");
-@@ -1403,14 +1395,15 @@
+@@ -1403,25 +1395,26 @@
  {
      const struct groove_view *v = &views[track];
      unsigned role = groove_track_role(track);
@@ -705,26 +752,30 @@ See licenses/m-vave for the application terms and SDK permission.
 -    if (!fm1_engine_output_level()) return "MASTER MUTED - TURN MASTER UP";
 -    if (v->muted) return "TRACK MUTED - MIX / PAD TO UNMUTE";
 +    if (visible == STEPS && seq_page == 5) return "K1 IN K2 OUT";
-+    if (role == GROOVE_TRACK_OFF) return "TRK OFF SHIFT+HOME K2 ON";
-+    if (!fm1_engine_output_level()) return "MUTED: RAISE MASTER";
++    if (role == GROOVE_TRACK_OFF) return "TRK OFF  KNOB BANK+PATCH  K2 LEFT";
++    if (!fm1_engine_output_level()) return "MASTER 0  EXIT PATCH THEN K8";
 +    if (!v->ready) return "SOURCE NOT READY";
-+    if (v->muted) return "TRK MUTED: MIX/PAD UNMUTE";
++    if (v->muted) return "MUTED  KNOB BANK+PAD 9-16";
      /* The engine already resolves the independent NORMAL / PLAY solo groups. */
 -    if (!v->audible) return "OTHER TRACK SOLO - MIX TO CHECK";
 -    if (!v->volume) return "TRACK LEVEL 0 - USE MIX / FADER";
 -    if (writing && role == GROOVE_TRACK_PLAY) return "REC PROJECT TRACKS; LIVE NOT REC";
-+    if (!v->audible) return "OTHER SOLO: SEE MIX";
-+    if (!v->volume) return "LVL 0: MIX/FADER";
++    if (!v->audible) return "SOLO ACTIVE  CHECK GLOBE";
++    if (!v->volume) return "LEVEL 0  GLOBE + FADER";
 +    if (writing && role == GROOVE_TRACK_PLAY) return "REC PROJECT ONLY, NO LIVE";
  #ifdef SMK37_WHEEL_DEVICE
      if(visible==OVERVIEW && !writing && !v->playing && smk37_wheel_ready && !smk37_wheel.pitch)
  #ifdef SMK37_MODEL_ELITE
-@@ -1421,7 +1414,7 @@
+         return "MOD CAL: KNOB BANK + GLOBE";
+ #else
+-        return "SHIFT + MIX TO CALIBRATE MOD";
++        return "MOD CAL: KNOB BANK + GLOBE";
+ #endif
  #endif
      if (groove_midi_input_channel(smk37_performance_track(0))==
          groove_midi_input_channel(smk37_performance_track(1)))
 -        return "KEY/PAD SAME CH - SHIFT+SEQ TO SET";
-+        return "KEY/PAD SAME CH: SHIFT+SEQ";
++        return "KEY/PAD SAME CH  KNOB BANK+SEQ";
      return NULL;
  }
  static void hint_draw(const char *hint)
@@ -751,23 +802,23 @@ See licenses/m-vave for the application terms and SDK permission.
 +    if (paint_rendering || cache->shortcut_cache != track) {
 +        cache->shortcut_cache = track;
 +        static const char *const tips[] = {
-+            "PATCH       LATCH / EXIT",
-+            "K1-4        PATCH BANK A-D",
-+            "K5-8        PATCH PARAMETERS",
-+            "FADER BANK  FX / USB DAW CC20-23",
-+            "HOLD SHIFT",
-+            "TURN K      BIND FADER",
-+            "BANK + K    BIND KNOB",
-+            "PATCH       SOURCE",
-+            "SEQ         MIDI SETTINGS",
-+            "PADS 1-8    TRACK   9-16 MUTE"
++            "PATCH         LATCH / EXIT",
++            "K1-4          PATCH BANK A-D",
++            "K5-8          PATCH PARAMETERS",
++            "FADER BANK    FX / USB DAW CC20-23",
++            "HOLD KNOB BANK",
++            "TURN K        BIND FADER",
++            "FADER BANK+K  BIND KNOB",
++            "PATCH         SOURCE",
++            "SEQ           MIDI SETTINGS",
++            "PADS 1-8      TRACK   9-16 MUTE"
 +        };
 +        text(8, 39, "LIVE FX SHORTCUTS", 2, ACCENT, BACK);
 +        for (unsigned i = 0; i < sizeof tips / sizeof *tips; ++i)
 +            color_text(8, 64 + i * 15, tips[i], i == 4 ? ACCENT : TEXT);
-+        accent_text(8, 215, live_frame.mode == 3 ? "USE K5-8 TO BIND ON PATCH" : "USE K1-4 TO BIND ON QUICK OR FX");
++        accent_text(8, 215, live_frame.mode == 3 ? "USE K5-8 TO BIND ON PATCH" : "USE K1-4 TO BIND ON PARA OR FX");
 +    }
-+    hint_draw(notice ? notice : "RELEASE SHIFT TO RETURN");
++    hint_draw(notice ? notice : "RELEASE KNOB BANK TO RETURN");
 +}
 +static void live_display(void)
 +{
@@ -779,7 +830,7 @@ See licenses/m-vave for the application terms and SDK permission.
 +    }
 +    erase(4, 33, 232, 158);
 +    accent_text(8, 39, mode == 3 ? "PATCH ON   K1:A K2:B K3:C K4:D" :
-+        mode == 1 ? "QUICK   PRESET VOICE  PAGE BANK" : "FX   PAGE FOR SHARED / DELAY");
++        mode == 1 ? "PARA   K7 VOICE  K6 BANK" : "FX   K6 SHARED / DELAY");
 +    if (frame_views[track].type == GROOVE_DX7) {
 +        char bank_label[] = "A00*";
 +        bank_label[0] += live_frame.bank;
@@ -847,19 +898,19 @@ See licenses/m-vave for the application terms and SDK permission.
 +        if (shift_visible) live_help();
 +        else {
 +            live_display();
-+            hint_draw(state_hint ? state_hint : "PATCH LATCH  BANK FX/DAW  SHIFT HELP");
++            hint_draw(state_hint ? state_hint : "FADER BANK FX/DAW   KNOB BANK HELP");
 +        }
 +        return;
 +    }
 +    if (visible == OVERVIEW && live_frame.keys[0]) state_hint = live_frame.keys;
 +    else if (visible == OVERVIEW && !state_hint)
-+        state_hint = live_frame.daw ? "USB DAW   BANK TO FX" : "LIVE FX   BANK TO DAW";
++        state_hint = live_frame.daw ? "USB DAW   FADER BANK TO FX" : "LIVE FX   FADER BANK TO DAW";
      if (visible >= SOURCE) {
          edit_page_draw(visible);
          if (visible == FM_QUICK || visible == ARP_EDIT)
              hint_draw(state_hint ? state_hint : visible == FM_QUICK
 -                ? "EDIT BACK  HOLD EDIT MORE" : "ARP ON/OFF   HOME BACK");
-+                ? "EDIT BACK HOLD EDIT MORE" : "ARP ON/OFF HOME BACK");
++                ? "PARA BACK  HOLD PARA MORE" : "ARP ON/OFF  < BACK");
          return;
      }
      if (visible == NAME) {
@@ -868,17 +919,26 @@ See licenses/m-vave for the application terms and SDK permission.
      if (visible == EFFECTS) {
          effects_draw();
 -        hint_draw(state_hint ? state_hint : "PAGE EFFECTS  SELECT TRACK");
-+        hint_draw(state_hint ? state_hint : "PAGE FX SELECT TRK");
++        hint_draw(state_hint ? state_hint : "K6 FX PAGE  K5 TRACK");
          return;
      }
      if (visible == FM_LFO && v->type != GROOVE_DX7) {
          track_lfo_draw();
 -        hint_draw(state_hint ? state_hint : "SHIFT+ENV BACK  HOME TRACKS");
-+        hint_draw(state_hint ? state_hint : "SHIFT+ENV BACK HOME TRKS");
++        hint_draw(state_hint ? state_hint : "KNOB BANK+CHORD BACK  < TRACKS");
          return;
      }
      const uint8_t *patch = frame_patch;
-@@ -1647,27 +1747,27 @@
+@@ -1508,7 +1608,7 @@
+             cache->seq_cache = strip;
+             erase(0, 184, 240, 11);
+             accent_text(8, 186, parameter ? groove_lock_parameter_name(track, parameter - 1) : seq_pages[seq_page]);
+-            if (!parameter) dim_text(174, 186, "PAGE ALG");
++            if (!parameter) dim_text(174, 186, "K6 PAGE");
+         }
+     }
+     for (unsigned col = 0; col < 4; ++col) {
+@@ -1647,41 +1747,41 @@
      }
      const char *hint = state_hint ? state_hint
                         : v->clock_mode && v->clock_state != GROOVE_CLOCK_LOCKED
@@ -888,27 +948,27 @@ See licenses/m-vave for the application terms and SDK permission.
 -                                                             : "STEP REC - PLAY KEYS  REC TO FINISH"
 +                           ? "WAIT CLOCK: SEQ SYNC INT/MIDI"
 +                       : writing && groove_sequence_count_in() ? "COUNT IN: REC NEXT BAR"
-+                       : writing ? v->playing ? "LIVE REC: PLAY KEYS, REC END"
-+                                                             : "STEP REC: PLAY KEYS, REC END"
++                       : writing ? v->playing ? "LIVE REC  PLAY KEYS  SEQ REC END"
++                                                             : "STEP REC  PLAY KEYS  SEQ REC END"
                         : visible == OVERVIEW && (previous_buttons & BUTTON(HOME))
 -                           ? "PRESETS SOURCE  EDIT PARAMETERS"
-+                           ? "PRESETS SRC EDIT PARAMS"
++                           ? "K7 SOURCE  PARA PARAMETERS"
                         : visible == OVERVIEW ? routing
 -                       : visible == STEPS    ? "PRESETS STEP  OCT PAGE  HOLD SEQ MORE"
 -                       : visible == MIX      ? "PADS MUTE/SOLO  MIX / HOME BACK"
 -                       : visible == FM_EDIT  ? "PADS OP  SELECT PAGE  EDIT BACK"
 -                       : visible == FM_ENV && v->type != GROOVE_DX7 ? "ENV BACK  SELECT TRACK"
 -                       : visible == FM_ENV   ? "PRESETS ENV ON/OFF  HOME TRACKS"
-+                       : visible == STEPS    ? "PRESETS STEP OCT PAGE HOLD SEQ"
-+                       : visible == MIX      ? "PADS MUTE/SOLO MIX/HOME BACK"
-+                       : visible == FM_EDIT  ? "PADS OP SELECT PAGE EDIT BACK"
-+                       : visible == FM_ENV && v->type != GROOVE_DX7 ? "ENV BACK SELECT TRK"
-+                       : visible == FM_ENV   ? "PRESETS ENV ON/OFF HOME TRKS"
++                       : visible == STEPS    ? "K7 STEP  OCTAVE-/+ PAGE  HOLD SEQ"
++                       : visible == MIX      ? "PADS MUTE/SOLO  GLOBE OR < BACK"
++                       : visible == FM_EDIT  ? "PADS OP  K5 PAGE  PARA BACK"
++                       : visible == FM_ENV && v->type != GROOVE_DX7 ? "CHORD BACK  K5 TRACK"
++                       : visible == FM_ENV   ? "K7 ENV ON/OFF  < TRACKS"
                         : visible == TONE_EDIT && !advanced_edit
 -                           ? "HOLD EDIT MORE  SELECT TRACK"
 -                           : "SELECT PAGE  HOME TRACKS";
-+                           ? "HOLD EDIT MORE SELECT TRK"
-+                           : "SELECT PAGE HOME TRKS";
++                           ? "HOLD PARA MORE  K5 TRACK"
++                           : "K5 PAGE  < TRACKS";
      hint_draw(hint);
  }
  static void draw_page(const struct fm1_ble_status *ble)
@@ -919,16 +979,22 @@ See licenses/m-vave for the application terms and SDK permission.
          cache->shortcut_cache = track;
          paint_fill(0, 195, 240, 45, PANEL);
  #ifdef SMK37_WHEEL_DEVICE
-@@ -1679,9 +1779,9 @@
+ #ifdef SMK37_MODEL_ELITE
+         text(8, 198, "KNOB BANK + GLOBE: WHEEL CAL", 1, ACCENT, PANEL);
  #else
-         text(8, 198, "SHIFT SHORTCUTS", 1, ACCENT, PANEL);
+-        text(8, 198, "SHIFT SHORTCUTS   MIX WHEEL CAL", 1, ACCENT, PANEL);
++        text(8, 198, "KNOB BANK + GLOBE: WHEEL CAL", 1, ACCENT, PANEL);
+ #endif
+ #else
+-        text(8, 198, "SHIFT SHORTCUTS", 1, ACCENT, PANEL);
++        text(8, 198, "KNOB BANK SHORTCUTS", 1, ACCENT, PANEL);
  #endif
 -        text(8, 209, "PADS 1-8 TRACK   PADS 9-16 MUTE", 1, TEXT, PANEL);
 -        text(8, 220, "ENV LFO  HOME SOURCE  SEQ MIDI", 1, TEXT, PANEL);
 -        text(8, 231, "PAD/STEP STEP EDIT  RELEASE TO RETURN", 1, DIM, PANEL);
 +        text(8, 209, "PADS 1-8 TRK 9-16 MUTE", 1, TEXT, PANEL);
-+        text(8, 220, "ENV LFO HOME SRC SEQ MIDI", 1, TEXT, PANEL);
-+        text(8, 231, "PAD/STEP EDIT, RELEASE=BACK", 1, DIM, PANEL);
++        text(8, 220, "CHORD LFO  PATCH SOURCE  SEQ MIDI", 1, TEXT, PANEL);
++        text(8, 231, "NOTE REPEAT STEPS  RELEASE TO RETURN", 1, DIM, PANEL);
      }
      if (boot_active || (paint_rendering && paint_top >= 30)) return;
      uint32_t since = 0;
@@ -996,7 +1062,7 @@ See licenses/m-vave for the application terms and SDK permission.
      selected_note = groove_pad_count(track) ? groove_pad_note(track, 0) : 60;
      page = music_page = OVERVIEW;
 -    announce(start ? "PRESET LOADED - PLAYING" : "PRESET LOADED - PLAY TO START", now + 2000U);
-+    announce(start ? "LOADED, PLAYING" : "LOADED: PLAY TO START", now + 2000U);
++    announce(start ? "LOADED, PLAYING" : "LOADED  SEQ PLAY TO START", now + 2000U);
      if (start) {
          struct groove_view view; groove_get_view(track, cursor, &view);
          /* A live Play session keeps its transport during project replacement.
@@ -1032,7 +1098,7 @@ See licenses/m-vave for the application terms and SDK permission.
  {
      int bpm = groove_tempo_tap(now);
 -    announce(bpm < 0 ? "TAP: EXTERNAL MIDI CLOCK" : bpm ? "TAP TEMPO APPLIED" : "TAP AGAIN / HOME+SEQ", now + 1500U);
-+    announce(bpm < 0 ? "TAP: EXT MIDI CLK" : bpm ? "TAP BPM SET" : "TAP AGAIN: HOME+SEQ", now + 1500U);
++    announce(bpm < 0 ? "TAP: EXT MIDI CLK" : bpm ? "TAP BPM SET" : "TAP AGAIN  < + SEQ", now + 1500U);
  }
  /* Keep modal editors out of the common key/transport control frame. */
  static __attribute__((noinline)) void ble_control(const struct fm1_controls *controls, uint32_t pressed, const struct fm1_ble_status *ble)
@@ -1139,8 +1205,8 @@ See licenses/m-vave for the application terms and SDK permission.
          announce((modes ^ panel_modes_seen) & 2U
 -            ? modes & 2U ? "PAD STEPS - SHIFT+PAD TO PLAY" : "PAD PLAY - SHIFT+PAD TO EDIT STEPS"
 -            : modes & 1U ? "FADERS 5-8 - MOVE TO MATCH LEVEL" : "FADERS 1-4 - MOVE TO MATCH LEVEL", now + 1800U); panel_modes_seen = modes;
-+            ? modes & 2U ? "PAD STEPS SHIFT+PAD PLAY" : "PAD PLAY SHIFT+PAD STEPS"
-+            : smk37_live_page() ? "EDIT FADERS - BANK SAVED FOR MIX"
++            ? modes & 2U ? "STEPS  KNOB BANK+NOTE REPEAT TO PLAY" : "PLAY  KNOB BANK+NOTE REPEAT FOR STEPS"
++            : smk37_live_page() ? "FADER BANK SAVED FOR GLOBE"
 +            : modes & 1U ? "FADERS 5-8 MATCH LVL" : "FADERS 1-4 MATCH LVL", now + 1800U); panel_modes_seen = modes;
      }
      uint32_t feedback = smk37_fader_feedback();
@@ -1256,8 +1322,8 @@ See licenses/m-vave for the application terms and SDK permission.
      if(steps) {seq_page=0;writing=0;groove_edit_record(0,track,cursor);}
 -    notice=steps?"PAD STEPS - SHIFT+PAD TO PLAY":
 -        pad_focus?"PAD READY - EDIT / ENV / FX":"KEY READY - EDIT / ENV / FX";
-+    notice=steps?"PAD STEPS SHIFT+PAD PLAY":
-+        pad_focus?"PAD: EDIT/ENV/FX":"KEY: EDIT/ENV/FX";
++    notice=steps?"STEPS  KNOB BANK+NOTE REPEAT TO PLAY":
++        pad_focus?"PAD  PARA / CHORD / FX":"KEY  PARA / CHORD / FX";
      notice_until=fm1_millis()+2000U;
      boot_active=0;cache->shown_page=~0U;
  }
@@ -1269,7 +1335,7 @@ See licenses/m-vave for the application terms and SDK permission.
 +        notice="TRK SELECTED";
      } else if(groove_track_role(pad-8)==GROOVE_TRACK_OFF) {
 -        notice="TRACK OFF - SHIFT+HOME K2";
-+        notice="TRK OFF SHIFT+HOME K2 ON";
++        notice="TRK OFF  KNOB BANK+PATCH  K2 LEFT";
      } else {
          groove_mix_toggle(pad-8,0);
 -        notice="TRACK MUTE CHANGED";
@@ -1651,3 +1717,51 @@ See licenses/m-vave for the application terms and SDK permission.
  EXPORT("sim_smk37_state") unsigned sim_smk37_state(void)
  { return smk37_fader_bank()|(smk37_pad_steps()<<1)|(smk37_mode<<2)|(smk37_shift()<<3)|
      (smk37_pickup_mask()<<8)|(smk37_master_level()<<16); }
+@@ -299,6 +318,13 @@
+     }
+     return &labels[0][0];
+ }
++/* Same logical pixel as app/board/panel.c, before GRB serialization. */
++EXPORT("sim_live_pad_rgb") unsigned sim_live_pad_rgb(unsigned pad)
++{
++    if (pad >= 16) return 0;
++    unsigned key = smk37_screen_pad_key(pad);
++    return smk37_pad_color(pad, key < 27 && leds[key + 14]);
++}
+ EXPORT("sim_smk37_pad_notes") unsigned sim_smk37_pad_notes(void)
+ {
+     if(smk37_pad_steps() || smk37_shift())return 0;
+--- a/app/board/wheel.inc
++++ b/app/board/wheel.inc
+@@ -1,3 +1,4 @@
++/* Modified for Live FX Pro printed arrow controls. */
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
+  * Scaled board units match production gl_prc (10-bit ADC * 5 / 8).
+  * Filtering stays in the IRQ. Mapping, calibration and storage run on control. */
+@@ -69,7 +70,7 @@
+ #ifdef SMK37_MODEL_ELITE
+                 return "2/3 MOD MAX PITCH REST >RETRY <EXIT";
+ #else
+-                return "MOD TO MAX  SAVE RETRY  HOME EXIT";
++                return "MOD MAX  PITCH REST  > RETRY  < EXIT";
+ #endif
+         } else {
+             unsigned p=next.swap;
+@@ -78,7 +79,7 @@
+ #ifdef SMK37_MODEL_ELITE
+                 return "3/3 MOD MIN PITCH UP  >RETRY <EXIT";
+ #else
+-                return "MOD MIN + PITCH UP  SAVE RETRY";
++                return "MOD MIN  PITCH UP  > RETRY  < EXIT";
+ #endif
+             next.invert=wheel_pos[p]<next.pitch;
+             struct wheel_cal old=smk37_wheel;
+@@ -90,7 +91,7 @@
+ #ifdef SMK37_MODEL_ELITE
+                 return "WRITE ERROR  >RETRY  <EXIT";
+ #else
+-                return "WRITE ERROR  SAVE RETRY  HOME EXIT";
++                return "WRITE ERROR  > RETRY  < EXIT";
+ #endif
+             }
+             result="SAVED  RELEASE PITCH";

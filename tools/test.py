@@ -21,6 +21,7 @@ def main():
         ("observer", ["src/live_fx_intent.c", "adapter/app/live_fx_probe.c",
                       "adapter/tests/test_live_fx_probe.c"]),
         ("notes", ["src/live_notes.c", "tests/test_live_notes.c"]),
+        ("lighting", ["tests/test_live_pad_lights.c"]),
         ("panel", ["tests/test_live_panel.c"]),
         ("tone", ["tests/test_live_tone.c"]),
         ("pickup", ["src/live_faders.c", "tests/test_live_faders.c"]),
@@ -28,7 +29,7 @@ def main():
     if args.open:
         app = args.open.resolve() / "app"
         for name, origin in [("live_faders.c", "src"), ("live_faders.h", "src"),
-                             ("live_panel.h", "src"), ("live_tone.h", "src"), ("live_notes.c", "src"), ("live_notes.h", "src"),
+                             ("live_panel.h", "src"), ("live_pad_lights.h", "src"), ("live_tone.h", "src"), ("live_notes.c", "src"), ("live_notes.h", "src"),
                              ("live_faders.inc", "adapter/app")]:
             if (app / name).read_bytes() != (ROOT / origin / name).read_bytes():
                 raise SystemExit("Prepared tree is stale. Use prepare.py with a new output directory.")
