@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * 2026-12-27 Live FX screen adapter. The immutable prefix table is
- * generated and checked by tools/pack_labels.py. No incoming data.
+ * Live FX D1 display adapter. The immutable prefix table and all copy
+ * bounds are checked by tools/pack_labels.py. No incoming data.
  */
 #ifndef SMK37_LIVE_LABELS_H
 #define SMK37_LIVE_LABELS_H
@@ -9,17 +9,29 @@
 
 static void live_labels_init(void)
 {
-    /* Expand once at screen startup. No heap, recursion or decoding in
-     * the audio callback or display renderer. */
-    unsigned bit = 0;
-    for (unsigned i = 0; i < sizeof live_text; ++i) {
+    /* A nonzero control code gives the width of a backward distance.
+     * Its next symbol encodes length, followed by the low distance bits.
+     * Forward copying deliberately supports overlapping runs. */
+    unsigned bit = 0, pos = 0, width = 0;
+    while (pos < sizeof live_text) {
         unsigned node = 128;
         while (node >= 128) {
             unsigned side = (live_bits[bit >> 3] >> (bit & 7U)) & 1U;
             ++bit;
             node = live_tree[2U * (node - 128U) + side];
         }
-        live_text[i] = (char)node;
+        if (width) {
+            unsigned distance = 1;
+            while (--width) {
+                distance = distance * 2U + ((live_bits[bit >> 3] >> (bit & 7U)) & 1U);
+                ++bit;
+            }
+            for (unsigned left = node - 88U; left; --left) {
+                live_text[pos] = live_text[pos - distance];
+                ++pos;
+            }
+        } else if (node && node < 32) width = node;
+        else live_text[pos++] = (char)node;
     }
 }
 #endif

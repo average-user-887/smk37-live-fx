@@ -4,13 +4,21 @@ A performance-first firmware project for the **M-VAVE SMK-37 Pro**. Switch on, p
 
 [Control specification](docs/spec.md) · [Test record](docs/verification.md) · [Build guide](docs/build.md) · [Bluetooth diagnostics](docs/bluetooth.md) · [Backup and recovery](docs/factory.md) · [Community projects](docs/community.md)
 
+## D1 · pad diagnostics
+
+This branch keeps the RC2 rainbow, shimmer and KNOB BANK overlays. From **PATCH ON** with step mode off, hold **KNOB BANK**, tap **left arrow**, then release both. The LCD shows six color and dark fields followed by a single-pad chase. Tap a pad to isolate it, turn K1 to step, press FADER BANK to restart and tap the left arrow to exit.
+
+[Run the pad tests](docs/pad-diagnostics.md) · [D1 build and hashes](docs/verification.md) · [MIDI test contribution](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22)
+
+The D1 diagnostic candidate has passed offline checks. The physical result remains open. RC2 showed a dark pad pair and inconsistent indication on one Pro. D1 keeps that playback path available for comparison.
+
 **Development status**
 
 The application builds against the real Pro SDK. Host tests and the WebAssembly simulator exercise its controls and audio. RC1 booted on one Pro after migration from V016. The workbench verified the build and sample bank. Faders and encoders moved the displayed controls, and KNOB BANK revealed pad colors. Audio headroom, BLE delivery and physical rollback still need hardware tests. This repository contains source, with no updater payload or automatic keyboard writes. It targets the **SMK-37 Pro** only. Read the [hardware readiness checklist](docs/preflight.md) before considering any board work.
 
 ## Play
 
-**RC2 adds velocity-sensitive RGB pads.** Both rows run from red through amber, yellow, lime, cyan, blue and violet to pink. A hard hit gives a brighter glint. Held pads glow and fade for about a quarter second on release. KNOB BANK immediately shows track and mute colors. The mixer, menus and sequencer retain their indicators. RC2 has passed offline checks. The physical test below covers RC1.
+**RC2 adds velocity-sensitive RGB pads.** Both rows run from red through amber, yellow, lime, cyan, blue and violet to pink. A hard hit gives a brighter glint. Held pads glow and fade for about a quarter second on release. KNOB BANK requests the track and mute overlay. The mixer, menus and sequencer retain their indicators. The earlier physical verification section covers RC1.
 
 **Hold KNOB BANK for shortcuts.** RC1 calls it SHIFT. RC2 uses the printed button names. Hold KNOB BANK alone on PATCH to see help and the track colors. Release the button before playing the pads. [Panel labels and shortcuts](docs/spec.md#pro-panel-labels) · [Windows USB check](docs/verification.md#windows-usb-check)
 

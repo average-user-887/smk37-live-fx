@@ -1,5 +1,7 @@
 # Build Live FX for SMK-37 Pro
 
+For the D1 reference use **Windows PowerShell 5.1** on Windows x64. The SDK sorts source names into its identity hash. PowerShell 7 can order the two factory include names differently and produce another identity from the same files. Keep the unmodified SDK and compare against the matching host build.
+
 Use a separate, short, ASCII-only build path with spaces avoided. The native PI32 tools can fail on an otherwise valid path containing non-ASCII characters. Keep the two checkouts separate and create a **new output directory** on each preparation. Commands below start in the Live FX repository. No keyboard is required.
 
 ## 1. Pin OPEN and its SDK
@@ -16,7 +18,7 @@ Preparation checks the uncompressed names and bytes of the entire release, inclu
 
 For a custom map use `python tools/prepare.py ../open-v01.zip ../pro-custom --profile pc/profiles/operator-mix.json`. To preserve factory fallback voices outside the board, run `python tools/factory.py ../open-v01.zip ../original-voices`. The latter exports four 32-voice banks with notices. It cannot read a user's keyboard or back up user data.
 
-The [caption packer](../tools/pack_labels.py) runs after the screen source passes its digest check. It compacts constant text into a prefix table, verifies every reference, and leaves writable and fixed-width text arrays alone. The prepared application expands the table once at screen initialization. The C caption test compares every expanded byte with its source across two starts.
+D1 uses checked backward copies as well as a shared Huffman table for immutable LCD labels. The [caption packer](../tools/pack_labels.py) runs after the screen source passes its digest check. It compacts constant text into a prefix table, verifies every reference, and leaves writable and fixed-width text arrays alone. The prepared application expands the table once at screen initialization. The C caption test compares every expanded byte with its source across two starts.
 
 The normal build keeps 128 unique ROM voices. The original OPEN factory resource is repacked losslessly and validated before the build. The replacement decoder receives only the pinned data. Sixteen empty performance templates replace the original demo projects. The advanced `--voices` size experiment can deliberately repeat a smaller number of fallback voices if you need more space for development. It never shrinks the 128 saved slots. Use the default 128 for the acceptance tests.
 
@@ -32,7 +34,7 @@ Get-Content ../pro-live/build/pro/package-report.json
 
 Check the output for the fixed Pro entry point, SRAM and transport tests, exact image length and the offline flash layout. A successful link alone is insufficient. Leave the SDK, loader, model, section checks and reserved flash boundaries unchanged. The generated package remains an unqualified local development artifact. Never use an Elite image for the Pro.
 
-For the reviewed default OPEN Live configuration only, compare the native build against the reference before considering any bench work.
+For the reviewed D1 default OPEN Live configuration only, compare the native build against the reference before considering any bench work.
 
 ```sh
 python tools/check_candidate.py ../pro-live

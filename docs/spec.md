@@ -1,6 +1,6 @@
 # Live FX Pro firmware specification
 
-Revision 3 · SMK-37 Pro · 28 December 2026
+Revision 4 · D1 · SMK-37 Pro · 28 December 2026
 
 The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
 
@@ -11,6 +11,7 @@ Use the printed names below when playing the Pro. RC2 uses the [printed controls
 | Printed Pro control | RC1 action or screen name |
 | --- | --- |
 | KNOB BANK | Hold for help on PATCH, Quick or track FX. Release to return. |
+| KNOB BANK + left arrow | From PATCH ON, enter [pad diagnostics](pad-diagnostics.md) when step mode is off. Left arrow exits. |
 | KNOB BANK + pads 1–8 / 9–16 | Select a track / toggle mute. Release KNOB BANK to play pads. |
 | FADER BANK | Switch between FX and USB DAW controls on a performance page. |
 | PATCH / KNOB BANK + PATCH | Toggle the Live FX layer / open the source selector. |

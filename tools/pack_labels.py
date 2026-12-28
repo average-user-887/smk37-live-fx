@@ -21,7 +21,7 @@ START = '#include "live_labels.h"\n'
 END = '#ifdef FM1_HOST_TEST\nint groove_screen_preset('
 
 
-def encode(data):
+def codebook(data):
     ids = count()
     freq = Counter(data)
     heap = [(freq[c], next(ids), c) for c in sorted(freq)]
@@ -45,17 +45,103 @@ def encode(data):
         return 128 + offset//2
 
     visit(heap[0][2], [])
-    bits = [bit for char in data for bit in codes[char]]
+    return tree, codes
+
+
+def matches(data):
+    """For each usable length, keep the closest copy in the decoded prefix."""
+    found = {}
+    result = []
+    for i in range(len(data)):
+        key = data[i:i+3]
+        here = {}
+        if len(key) == 3:
+            for j in reversed(found.get(key, ())):
+                n = 3
+                while n < 39 and i+n < len(data) and data[j+n] == data[i+n]:
+                    n += 1
+                for length in range(len(here)+3, n+1):
+                    here[length] = i-j
+                if n == 39:
+                    break
+            found.setdefault(key, []).append(i)
+        result.append(here)
+    return result
+
+
+def parse(data, copies, costs):
+    """Choose small literals or copies using the current Huffman prices."""
+    best = [0] * (len(data)+1)
+    steps = [None] * len(data)
+    for i in reversed(range(len(data))):
+        best[i] = costs[data[i]] + best[i+1]
+        for n, distance in copies[i].items():
+            width = distance.bit_length()
+            cost = costs[width] + costs[88+n] + width-1 + best[i+n]
+            if cost < best[i]:
+                best[i] = cost
+                steps[i] = n, distance
+    i = 0
+    while i < len(data):
+        if steps[i] is None:
+            yield data[i], []
+            i += 1
+        else:
+            n, distance = steps[i]
+            width = distance.bit_length()
+            # Widths 1..13 occupy unused control characters. The next
+            # symbol is length+88. The high bit of the distance is implicit.
+            yield width, []
+            yield 88+n, [(distance >> b) & 1 for b in reversed(range(width-1))]
+            i += n
+
+
+def encode(data):
+    if not data or len(data) > 8192 or any(0 < c < 32 or c > 127 for c in data):
+        raise ValueError("Invalid caption data")
+    copies = matches(data)
+    costs = [5] * 128
+    best = None
+    for _ in range(6):
+        tokens = list(parse(data, copies, costs))
+        tree, codes = codebook([c for c, _ in tokens])
+        bits = [b for c, extra in tokens for b in codes[c] + extra]
+        size = len(tree) + (len(bits)+7)//8
+        if best is None or size < best[0]:
+            best = size, tree, bits
+        costs = [len(codes[c]) if c in codes else 11 for c in range(128)]
+    _, tree, bits = best
     payload = bytearray((len(bits)+7)//8)
     for i, bit in enumerate(bits):
         payload[i//8] |= bit << (i % 8)
     check, pos = bytearray(), 0
-    while pos < len(bits):
+
+    def read_bit():
+        nonlocal pos
+        if pos >= len(bits):
+            raise ValueError("Truncated caption stream")
+        pos += 1
+        return (payload[(pos-1)//8] >> ((pos-1) % 8)) & 1
+
+    def symbol():
         node = 128
         while node >= 128:
-            node = tree[2*(node-128) + ((payload[pos//8] >> (pos % 8)) & 1)]
-            pos += 1
-        check.append(node)
+            node = tree[2*(node-128) + read_bit()]
+        return node
+
+    while pos < len(bits):
+        width = symbol()
+        if 1 <= width <= 13:
+            length = symbol() - 88
+            distance = 1
+            for _ in range(width-1):
+                distance = distance * 2 + read_bit()
+            if not 3 <= length <= 39 or distance > len(check) or len(check)+length > len(data):
+                raise ValueError("Invalid caption copy")
+            for _ in range(length):
+                check.append(check[-distance])
+        else:
+            check.append(width)
     if check != data or pos != len(bits):
         raise ValueError("Caption round trip failed")
     return bytes(tree), bytes(payload)
@@ -99,8 +185,11 @@ def pack(screen):
             edits.append((i, start, end, pos, label))
     if not 0 < len(table) <= 8192:
         raise ValueError("Unexpected caption size")
-    for i, start, end, pos, label in sorted(edits, reverse=True):
-        if lines[i][start:end] != '"' + label + '"' or table[pos:].split(b"\0", 1)[0].decode("ascii") != label:
+    # Group similar prefixes, keeping every NUL-terminated suffix shared.
+    table = b"\0".join(sorted(table[:-1].split(b"\0"))) + b"\0"
+    for i, start, end, _, label in sorted(edits, reverse=True):
+        pos = table.find(label.encode("ascii") + b"\0")
+        if pos < 0 or lines[i][start:end] != '"' + label + '"' or table[pos:].split(b"\0", 1)[0].decode("ascii") != label:
             raise ValueError("Caption reference mismatch")
         lines[i] = lines[i][:start] + f'(live_text + {pos})' + lines[i][end:]
     tree, payload = encode(table)

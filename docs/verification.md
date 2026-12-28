@@ -2,9 +2,15 @@
 
 **Live FX RC1 · 27 December 2026.** One Pro completed the V016 to RC1 migration and rebooted into the matching application. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
 
-## RC2 offline build
+## D1 diagnostic build
 
-The reference below now targets RC2. The USB observations above apply to RC1. Two builds produced identical firmware packages and simulator bytes. The 10 C suites cover every pad at every nonzero MIDI velocity, release, retrigger, timer rollover and panic. The WebAssembly pad test checks KNOB BANK priority, track selection, mute, step and mixer behavior. Actual LED diffusion, timing under load and hardware recovery remain unverified. The LCD caption packer now consumes complete string tokens to keep SINE and S/HOLD independent.
+This branch starts from [RC2](https://github.com/average-user-887/smk37-live-fx/tree/v0.1.0-rc.2) and adapts the MIDI assertions in [1ee627f](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22). It retains the rainbow performance path. The earlier RC2 installation booted on a Pro. Its physical lighting discrepancy is the reason for the [D1 field and chase tests](pad-diagnostics.md). No D1 hardware verification is claimed.
+
+Two independent source preparations produced matching Pro firmware and simulator bytes with Windows PowerShell 5.1. The manufacturer's package limit leaves 61 bytes before the fixed boundary. All 128 factory voices and the reserved regions remain intact. Caption storage uses 2,821 ROM bytes before decoder code. The packer checks every copy range and every caption. A C test compares the 5,733 expanded bytes on two starts.
+
+Ten C suites and the WebAssembly application exercise every light, shortcut priority, all 11 assigned 808 pads, the five silent positions, all 16 pitched pads, and held-note ownership. Diagnostic tests check two cycles across a timer wrap, manual stepping, isolated strikes, reset, no extra MIDI and no simulated storage edits. The PC suite uses virtual MIDI. These checks do not measure electrical output, physical SPI timing, audio headroom or real recovery.
+
+The unmodified update scripts ran against virtual devices. The forward and reverse runs each passed 26 scenarios, including RC2 to D1, D1 to RC2, stock V016 restoration, loader resume and rejection of incorrect builds, refused writes and busy targets. Repeated scenarios overlap. The source archive plus pinned kit restored all 179 build inputs byte for byte.
 
 ## Build record
 
@@ -12,16 +18,16 @@ The reference below now targets RC2. The USB observations above apply to RC1. Tw
 | --- | --- |
 | M-VAVE source | [SMK37 OPEN V01, 931d8c0](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db). The preparation tool verifies the source tree digest and the SDK manifest before applying the adapter. |
 | Native toolchain | Official JieLi PI32 2.5.3 distribution, Pro profile, original linker and packager |
-| Application | 453,508 bytes, startup entry and application callbacks verified |
+| Application | 453,860 bytes, startup entry and application callbacks verified |
 | Offline package | Fits 1 MiB. The image area is 471,040 bytes. VM has 32,768 bytes, BTIF has 4,096 bytes and the user area has 536,576 bytes. The SDK reports no board access. |
 | Transports | BLE peripheral and central support, USB MIDI, USB audio playback and capture linked. These checks cover the image layout and symbols. |
-| Native build ID | `e7255348d964aa6b6fa9549ca224cfe3281ee8cb63d3831f1133083256111b18` |
-| Default Pro package | 492,084 bytes. SHA-256 `dcc686a395dab46f570805d5e43344d1d87d68b32b5442f5a055a25080f9d726` |
+| Native build ID | `2a005acd52ddf1aa3fd5a1fd7ea5bb472a1e4a4ffae27df3b61854dae55bca26` |
+| Default Pro package | 492,084 bytes. SHA-256 `a88ef93d6f04a8d575cc6dfb848ab37f6d43e68091b52f08bc88355601b17118` |
 | Virtual instrument | WASI SDK 27. The test module has no imports. No physical MIDI or radio interface is attached. |
 
 ## Windows USB check
 
-The workbench reported firmware and sample bank ready. A fresh connection returned `SMK-37 Pro_8000001` and matched the full RC1 build ID above. The version label alone is shared with other OPEN builds. The [SDK connection check](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/WebUpdate.js#L363-L374) compares the device's reported build with the loaded package.
+The workbench reported firmware and sample bank ready. A fresh connection returned `SMK-37 Pro_8000001` and matched the full RC1 build ID at that time. The D1 build above has not been installed. The version label alone is shared with other OPEN builds. The [SDK connection check](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/WebUpdate.js#L363-L374) compares the device's reported build with the loaded package.
 
 With the updater closed, Windows showed a healthy composite USB device, one USB-Midi input and one output, and USB-Audio playback and recording endpoints. A model-name search can miss this configuration. To list the generic entries too, run the following command on Windows.
 

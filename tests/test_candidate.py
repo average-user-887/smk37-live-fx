@@ -43,6 +43,12 @@ class Candidate(unittest.TestCase):
     def test_corruption(self):
         self.altered("SMK37_PRO_OPEN.fwsc", lambda data: bytes([data[0] ^ 1]) + data[1:])
 
+    def test_diagnostic_source(self):
+        for name in ("live_pad_test.h", "live_pad_lights.h", "live_labels.h",
+                     "live_text.inc", "panel.c", "scan.c"):
+            with self.subTest(name=name):
+                self.altered(name, lambda data: data + b" ")
+
     def test_profile(self):
         self.altered("build-identity.json",
                      lambda data: json.dumps(dict(json.loads(data), profile="elite")))

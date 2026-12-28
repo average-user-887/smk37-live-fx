@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "931d8c0b8c07b0f8ab7a3b4904553a34575e18db"
 TREE = "a14b65ee81ef9064d8d047f5c6caf4ea6360fa0acbab8822d56117924fc544c2"
 PATCHED = {
-    "app/smk37_controls.c": "2ca8100b1d49201142af137d20753549957e4a530aa2ba8addb7743947458287",
-    "app/screen.c": "03f50a80d4a8d06ae17af0456ec7ef8957711d9fee446a837cbdcd6c286652f5",
+    "app/smk37_controls.c": "be6690db1ad35d44e8bb154c5c37180448af9c0a17948a4281ac1a0db07aa05c",
+    "app/screen.c": "2f34e13685defecf1595a19987dc95e205b593c1a9064a25b7a372a98bd7c8e5",
     "app/project.c": "db9cb328a947a7bdf9b5bcf7c6300b4af801051e3b1181e76b81350ebd9c86a8",
     "app/midi_router.c": "f29eace8a991ed0b7c2a158f344e0519ba00059d11474e77bb95c78d801fe942",
     "app/transfer.c": "989d1cc54141110857496777bc851951a69420665777e1a1649aeed5772aea4f",
@@ -57,7 +57,7 @@ def prepare(archive, output, profile=None, voices=128):
         dest = output / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-    for name in ("src/live_panel.h", "src/live_pad_lights.h", "src/live_tone.h", "src/live_notes.c", "src/live_notes.h", "src/live_faders.c", "src/live_faders.h", "adapter/app/live_faders.inc", "adapter/app/live_labels.h"):
+    for name in ("src/live_panel.h", "src/live_pad_lights.h", "src/live_pad_test.h", "src/live_tone.h", "src/live_notes.c", "src/live_notes.h", "src/live_faders.c", "src/live_faders.h", "adapter/app/live_faders.inc", "adapter/app/live_labels.h"):
         shutil.copyfile(ROOT / name, output / "app" / Path(name).name)
     (output / "app/live_mapping.h").write_bytes(header(layout))
     patch = ROOT / "adapter" / "page-faders.patch"
