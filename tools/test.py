@@ -29,7 +29,7 @@ def main():
     if args.open:
         app = args.open.resolve() / "app"
         for name, origin in [("live_faders.c", "src"), ("live_faders.h", "src"),
-                             ("live_panel.h", "src"), ("live_pad_lights.h", "src"), ("live_tone.h", "src"), ("live_notes.c", "src"), ("live_notes.h", "src"),
+                             ("live_panel.h", "src"), ("live_tone.h", "src"), ("live_notes.c", "src"), ("live_notes.h", "src"),
                              ("live_faders.inc", "adapter/app")]:
             if (app / name).read_bytes() != (ROOT / origin / name).read_bytes():
                 raise SystemExit("Prepared tree is stale. Use prepare.py with a new output directory.")

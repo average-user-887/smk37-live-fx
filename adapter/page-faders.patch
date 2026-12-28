@@ -1,18 +1,16 @@
-Live FX Pro, modified 2026-12-28. Velocity pad lighting, Pro LCD, synth mix, A01 boot and MIDI routing.
+Live FX Pro, modified 2026-12-28. Static pad lighting, Pro LCD, synth mix, A01 boot and MIDI routing.
 SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
 See licenses/m-vave for the application terms and SDK permission.
 
 --- a/app/smk37_controls.c
 +++ b/app/smk37_controls.c
-@@ -1,11 +1,16 @@
+@@ -1,11 +1,14 @@
 +/* Modified 2026-12-27 for Live FX Pro page-aware faders. */
  /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
   * Physical controls shared by Pro, Elite, host tests and the workbench. */
  #include "smk37_controls.h"
  #include "instrument.h"
  #include "wheel.h"
-+#include "live_pad_lights.h"
-+static LivePadLight pad_lights[16];
  #include <string.h>
  
 -struct held_note { uint8_t note, channel; };
@@ -22,7 +20,7 @@ See licenses/m-vave for the application terms and SDK permission.
  /* One ownership table: 37 keys followed by 16 Pads. A release scans it once. */
  static struct held_note held_notes[53];
  static struct fm1_controls panel;
-@@ -13,6 +18,7 @@
+@@ -13,6 +16,7 @@
  static uint8_t bank, step_pads, pickup, fader_valid, master;
  static uint8_t faders[4], targets[8], target_valid;
  static uint32_t fader_feedback;
@@ -30,7 +28,7 @@ See licenses/m-vave for the application terms and SDK permission.
  static uint16_t pedal_channels, shortcut_pads, controller_dirty, pressure_dirty;
  static uint8_t pad_navigation[16], pedal_down;
  static uint8_t pad_pressure[16], channel_pressure[16];
-@@ -36,21 +42,25 @@
+@@ -36,21 +40,25 @@
      return -1;
  }
  
@@ -69,18 +67,17 @@ See licenses/m-vave for the application terms and SDK permission.
  }
  
  /* Shared by initialisation, panic and route edits. Keep one cold reset body;
-@@ -74,6 +84,10 @@
+@@ -74,6 +82,9 @@
  
  void smk37_controls_panic(void)
  {
-+    memset(pad_lights, 0, sizeof pad_lights);
 +    live_clear();
 +    live_pending = live_latched = live_daw = 0;
 +    live_batch.changed = 1;
      const uint8_t reset=255;
      (void)groove_midi_local(&reset,1);
      groove_midi_panel_reset();
-@@ -85,8 +99,17 @@
+@@ -85,8 +96,16 @@
      wheel_value[0]=64;wheel_value[1]=0;
  }
  
@@ -88,7 +85,6 @@ See licenses/m-vave for the application terms and SDK permission.
 +
  void smk37_controls_reset(void)
  {
-+    memset(pad_lights, 0, sizeof pad_lights);
 +    live_play_hits = 0;
 +    live_clear();
 +    live_pending = live_latched = live_daw = 0;
@@ -98,7 +94,7 @@ See licenses/m-vave for the application terms and SDK permission.
      memset(&panel,0,sizeof panel);
      /* Retain physical positions during a route edit; only a full reset changes
       * them and clears panel navigation. New notes restore controller state. */
-@@ -104,6 +127,7 @@
+@@ -104,6 +123,7 @@
      groove_midi_poll();
      release(held);
      if(note>=128 || !velocity)return;
@@ -106,7 +102,7 @@ See licenses/m-vave for the application terms and SDK permission.
      smk37_screen_note(track,note);
      unsigned channel=groove_midi_input_channel(track);
      if(groove_track_role(track)==GROOVE_TRACK_OFF)return;
-@@ -120,7 +144,10 @@
+@@ -120,7 +140,10 @@
          if(channel_pressure[channel] && send(0xd0|channel,channel_pressure[channel],0))return;
          pressure_dirty&=~bit;
      }
@@ -118,7 +114,7 @@ See licenses/m-vave for the application terms and SDK permission.
          held->note=note;held->channel=channel;
          if(keyboard)controller_dirty&=~bit;
      }
-@@ -154,6 +181,7 @@
+@@ -154,6 +177,7 @@
  
  static void fader(unsigned id,unsigned value)
  {
@@ -126,7 +122,7 @@ See licenses/m-vave for the application terms and SDK permission.
      unsigned track=4*bank+id;
      struct groove_view view;groove_get_view(track,0,&view);
      unsigned target=view.volume, previous=faders[id];
-@@ -192,6 +220,7 @@
+@@ -192,6 +216,7 @@
       * Track a moved fader without applying it, then require pickup again. */
      if(smk37_cal_step) {
          if(kind==SMK37_FADER && id<4) {
@@ -134,7 +130,7 @@ See licenses/m-vave for the application terms and SDK permission.
              faders[id]=(uint8_t)value;
              fader_valid|=1U<<id;
              pickup|=1U<<id;
-@@ -204,6 +233,11 @@
+@@ -204,6 +229,11 @@
          }
      }
  #endif
@@ -146,27 +142,7 @@ See licenses/m-vave for the application terms and SDK permission.
      if(kind==SMK37_KEY && id<37) {
          if(!value)release(&held_notes[id]);
          else {
-@@ -219,6 +253,10 @@
-         }
-     } else if(kind==SMK37_PAD && id<16) {
-         unsigned bit=1U<<id;
-+        /* Keep release ownership independent of focus changes and shortcuts. */
-+        if (!value) {
-+            if (pad_lights[id].strike) live_pad_hit(&pad_lights[id], 0, fm1_millis());
-+        } else pad_lights[id].strike = pad_lights[id].tail = 0;
-         if(shortcut_pads&bit) {if(!value)shortcut_pads&=~bit;return;}
-         pressure(id,0);release(&held_notes[37+id]);
-         unsigned previous=pad_navigation[id];
-@@ -232,6 +270,8 @@
-             if(key<27)pad_navigation[id]=key;
-             else if(!smk37_screen_pad(id,(unsigned)value,step_pads)) {
-                 unsigned track=smk37_performance_track(1);
-+                /* Even an unassigned drum slot has a physical strike. */
-+                live_pad_hit(&pad_lights[id], (unsigned)value, fm1_millis());
-                 unsigned count=groove_pad_count(track);
-                 unsigned note=count?groove_pad_note(track,id):48+id+12*smk37_performance_octave(1);
-                 play(&held_notes[37+id],note,(unsigned)value,track,0);
-@@ -244,6 +284,13 @@
+@@ -244,6 +274,13 @@
      } else if(kind==SMK37_PRESSURE && id<16) {
          pressure(id,(unsigned)value);
      } else if(kind==SMK37_ENCODER && id<8) {
@@ -180,7 +156,7 @@ See licenses/m-vave for the application terms and SDK permission.
          if(id<7) {
              int sum=panel.encoders[encoder_map[id]]+value;
              panel.encoders[encoder_map[id]]=sum>32767?32767:sum<-32768?-32768:sum;
-@@ -293,10 +340,36 @@
+@@ -293,10 +330,36 @@
          unsigned bit=1U<<id, was=physical_buttons&bit;
          if(!!was==!!value)return;
          if(value)physical_buttons|=bit;else physical_buttons&=~bit;
@@ -219,7 +195,7 @@ See licenses/m-vave for the application terms and SDK permission.
              else if(id==7) {
                  unsigned instrument=!(physical_buttons&1U);
                  step_pads=instrument?0:!step_pads;
-@@ -324,6 +397,9 @@
+@@ -324,6 +387,9 @@
  void smk37_controls_snapshot(struct fm1_controls *out)
  {
      groove_midi_poll();
@@ -229,7 +205,7 @@ See licenses/m-vave for the application terms and SDK permission.
      *out=panel;memset(panel.encoders,0,sizeof panel.encoders);
  }
  unsigned smk37_fader_bank(void) {return bank;}
-@@ -333,13 +409,20 @@
+@@ -333,13 +399,14 @@
  { return channel_pressure[groove_midi_input_channel(smk37_performance_track(1))]; }
  uint32_t smk37_pad_color(unsigned pad,unsigned lit)
  {
@@ -240,18 +216,11 @@ See licenses/m-vave for the application terms and SDK permission.
          struct groove_view view;groove_get_view(pad-8,0,&view);
          return view.muted?0x301008:0x081808;
      }
--    return lit?0x183010:step_pads?0x100818:0x040804;
-+    /* A dark navigation pad is still a functional indicator. FM edit
-+     * can split the panel between navigation and real notes. */
-+    if (lit || step_pads || smk37_screen_pad_key(pad) < 27)
-+        return lit ? 0x183010 : step_pads ? 0x100818 : 0x040804;
-+    LivePadLight *p = &pad_lights[pad];
-+    unsigned gain = (p->strike || p->tail) ? live_pad_gain(p, fm1_millis()) : 0;
-+    return live_pad_rgb(pad, gain);
+     return lit?0x183010:step_pads?0x100818:0x040804;
  }
  unsigned smk37_pickup_mask(void) {return pickup;}
  uint32_t smk37_fader_feedback(void) {return fader_feedback;}
-@@ -348,6 +431,8 @@
+@@ -348,6 +415,8 @@
  {panel.knob=level;master=(level*127U+511U)/1023U;}
  void smk37_controls_release(void)
  {

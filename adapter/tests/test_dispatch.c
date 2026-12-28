@@ -10,8 +10,6 @@
 #include "smk37_controls.c"
 
 live_tone_controls live_tone = LIVE_TONE_CONTROLS_INIT;
-static uint32_t test_millis;
-uint32_t fm1_millis(void) { return test_millis; }
 enum { FOCUS = 2, KEY_TRACK = 1 };
 static unsigned page_id, source_id = GROOVE_DX7, local_on = 1;
 static unsigned available = 1, role = GROOVE_TRACK_NORMAL, program_id, bad_copy;
@@ -22,7 +20,10 @@ static unsigned fm_calls, fx_calls, mixer_calls, cc7_calls, midi_calls;
 static unsigned last_track, last_field, cc7_track, cc7_value;
 static int last_delta;
 static uint8_t voice[156], sends[2], volumes[8] = {80,0,0,0,66};
-static uint8_t midi[3];
+static uint8_t midi[3], midi_log[128][3];
+static unsigned midi_log_count;
+static unsigned pad_track = KEY_TRACK, pad_count;
+static const uint8_t drum808_notes[11] = {36, 38, 41, 45, 48, 37, 39, 56, 49, 46, 42};
 
 #ifdef SMK37_WHEEL_DEVICE
 unsigned smk37_cal_step;
@@ -119,18 +120,25 @@ void groove_midi_fader(unsigned t, unsigned v)
 int groove_midi_local(const uint8_t *m, size_t n)
 {
     if (n == 1 && *m == 255) return 0;
-    assert(n == sizeof midi);
+    assert(n >= 2 && n <= sizeof midi);
+    memset(midi, 0, sizeof midi);
     memcpy(midi, m, n); ++midi_calls;
+    if (midi_log_count < 128) memcpy(midi_log[midi_log_count++], midi, sizeof midi);
     return 0;
 }
 
 unsigned groove_midi_input_channel(unsigned t) { return t; }
-unsigned smk37_performance_track(unsigned pad) { (void)pad; return KEY_TRACK; }
+unsigned smk37_performance_track(unsigned pad) { return pad ? pad_track : KEY_TRACK; }
 int smk37_performance_octave(unsigned pad) { (void)pad; return 0; }
 void groove_midi_poll(void) {}
 int fm1_midi_post(const uint8_t *m, size_t n) { (void)m; (void)n; assert(0); return -1; }
-unsigned groove_pad_count(unsigned t) { (void)t; return 0; }
-unsigned groove_pad_note(unsigned t, unsigned p) { (void)t; return p; }
+unsigned groove_pad_count(unsigned t) { return t == pad_track ? pad_count : 0; }
+unsigned groove_pad_note(unsigned t, unsigned p)
+{
+    if (t == pad_track && pad_count == 11)
+        return p < 11 ? drum808_notes[p] : 128;
+    return p;
+}
 unsigned smk37_screen_pad_key(unsigned p) { (void)p; return 255; }
 void smk37_screen_note(unsigned t, unsigned n) { (void)t; (void)n; }
 void smk37_screen_page(unsigned p) { if (p == SMK37_PAGE_SOURCE) ++source_calls; }
@@ -519,29 +527,83 @@ static void verify_batch(void)
     assert(!live_daw && !live_latched && !memcmp(bindings,compiled_bindings,16));
 }
 
-static void check_pad_glow(void)
+static void check_pad_routing_and_colors(void)
 {
     smk37_controls_reset();
-    const unsigned p = 15;
-    test_millis = 300;
-    uint32_t idle = smk37_pad_color(p, 0);
-    smk37_control_event(SMK37_PAD, p, 121);
-    uint32_t peak = smk37_pad_color(p, 0);
-    assert(peak != idle && smk37_pad_color(16, 0) == 0);
-    smk37_control_event(SMK37_PRESSURE, p, 0);
-    assert(smk37_pad_color(p, 0) == peak);
+    assert(smk37_pad_color(16, 0) == 0 && smk37_pad_color(65535, 0) == 0);
+    for (unsigned p = 0; p < 16; ++p) {
+        assert(smk37_pad_color(p, 0) == 0x040804);
+        assert(smk37_pad_color(p, 1) == 0x183010);
+    }
+
+    /* Striking, holding, pressing and releasing keep static RC1 colors. */
+    smk37_control_event(SMK37_PAD, 15, 121);
+    assert(smk37_pad_color(15, 0) == 0x040804);
+    smk37_control_event(SMK37_PRESSURE, 15, 64);
+    assert(smk37_pad_color(15, 0) == 0x040804);
     smk37_control_event(SMK37_BUTTON, 0, 1);
-    assert(smk37_pad_color(p, 0) == 0x081808);
-    smk37_control_event(SMK37_PAD, p, 0);
-    test_millis += 300;
+    assert(smk37_pad_color(focus, 0) == 0x183030);
+    assert(smk37_pad_color(0, 0) == 0x041010);
+    assert(smk37_pad_color(15, 0) == 0x081808);
+    smk37_control_event(SMK37_PAD, 15, 0);
     smk37_control_event(SMK37_BUTTON, 0, 0);
-    assert(smk37_pad_color(p, 0) == idle);
-    smk37_control_event(SMK37_PAD, p, 96);
+    assert(smk37_pad_color(15, 0) == 0x040804);
+
+    /* Step mode and panic/reset stay deterministic. */
+    smk37_control_event(SMK37_BUTTON, 0, 1);
+    smk37_control_event(SMK37_BUTTON, 7, 1);
+    smk37_control_event(SMK37_BUTTON, 7, 0);
+    smk37_control_event(SMK37_BUTTON, 0, 0);
+    assert(smk37_pad_color(0, 0) == 0x100818);
+    assert(smk37_pad_color(0, 1) == 0x183010);
     smk37_controls_panic();
-    assert(smk37_pad_color(p, 0) == idle);
-    smk37_control_event(SMK37_PAD, p, 64);
+    assert(smk37_pad_color(0, 0) == 0x100818);
     smk37_controls_reset();
-    assert(smk37_pad_color(p, 0) == idle);
+    assert(smk37_pad_color(0, 0) == 0x040804);
+
+    /* Verify all 11 valid 808 pads emit balanced Note On/Off and pads 12-16 stay silent. */
+    smk37_controls_reset();
+    pad_track = 7;
+    pad_count = 11;
+    midi_log_count = 0;
+    live_play_hits = 0;
+    static const uint8_t velocities[3] = {1, 64, 127};
+    for (unsigned p = 0; p < 11; ++p) {
+        for (unsigned v = 0; v < 3; ++v) {
+            unsigned base = midi_log_count;
+            uint8_t prev_hits = live_play_hits;
+            smk37_control_event(SMK37_PAD, p, velocities[v]);
+            smk37_control_event(SMK37_PAD, p, 0);
+            assert(live_play_hits == (uint8_t)(prev_hits + 1));
+            assert(midi_log_count == base + 2);
+            assert(midi_log[base][0] == 0x97 && midi_log[base][1] == drum808_notes[p] && midi_log[base][2] == velocities[v]);
+            assert(midi_log[base + 1][0] == 0x87 && midi_log[base + 1][1] == drum808_notes[p] && midi_log[base + 1][2] == 0);
+            assert(smk37_pad_color(p, 0) == 0x040804);
+        }
+    }
+    for (unsigned p = 11; p < 16; ++p) {
+        unsigned base = midi_log_count;
+        uint8_t prev_hits = live_play_hits;
+        smk37_control_event(SMK37_PAD, p, 100);
+        smk37_control_event(SMK37_PAD, p, 0);
+        assert(live_play_hits == prev_hits);
+        assert(midi_log_count == base);
+        assert(smk37_pad_color(p, 0) == 0x040804);
+    }
+
+    /* Verify all 16 pads emit balanced Note On/Off on a pitched track. */
+    pad_track = KEY_TRACK;
+    pad_count = 0;
+    midi_log_count = 0;
+    for (unsigned p = 0; p < 16; ++p) {
+        unsigned base = midi_log_count;
+        smk37_control_event(SMK37_PAD, p, 80);
+        smk37_control_event(SMK37_PAD, p, 0);
+        assert(midi_log_count == base + 2);
+        assert(midi_log[base][0] == (0x90 | KEY_TRACK) && midi_log[base][1] == 48 + p && midi_log[base][2] == 80);
+        assert(midi_log[base + 1][0] == (0x80 | KEY_TRACK) && midi_log[base + 1][1] == 48 + p && midi_log[base + 1][2] == 0);
+    }
+    smk37_controls_reset();
 }
 
 int main(void)
@@ -602,6 +664,6 @@ int main(void)
     verify_batch();
     verify_mode_changes();
     puts("PASS: PATCH toggle, A-D banks, K5-K8, FX faders, navigation and safety gates");
-    check_pad_glow();
+    check_pad_routing_and_colors();
     return 0;
 }
