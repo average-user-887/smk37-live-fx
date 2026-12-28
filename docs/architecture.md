@@ -36,6 +36,23 @@ The indices refer to the **expanded in-memory voice**, never raw firmware offset
 - **MIDI.** Local edits and outgoing messages have [separate gates](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/midi_router.c#L126-L140). After pickup, the mixer can edit volume locally and independently emit [CC7 on the track output channel](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/midi_router.c#L351-L356) to [enabled, ready destinations](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/midi_router.c#L235-L246), including USB. Reusing the mixer send for a patch edit could change external volume. [Incoming short messages](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/midi_router.c#L370-L381) take a separate route through the engine and optional Thru. No return loop is required for a panel edit.
 - **Projects.** The [Save action](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/screen.c#L2459-L2478) invokes [slot capture, write and tuning save](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/project.c#L567-L608). The [record writer](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/project.c#L449-L467) writes its commit marker after the payload and reads the sector back. The [voice library](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/fm_library.c#L153-L181) has a separate staged writer. Keep both flash paths out of slider callbacks. [LIVE timbres and sample data](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#L13-L16) need separate handling when [backing up](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#L55-L63).
 
+## RC4 temporary light tests
+
+The [USB bench](../pc/rc4-link.js) is optional. It checks that there is one matching connected USB MIDI pair. It asks for the existing OPEN application identity (17) and capability (49), verifies the Pro product, family 8, normal state, expected loader protocol, geometry, no error and the full 32-byte RC4 build ID. Only then can it send the following five-byte request body to the existing USB application command `0x3e`. Other transports and busy transfers are rejected by OPEN. This extension does not alter OPEN's updater.
+
+| Application body | Purpose | Duration limit from entry |
+| --- | --- | --- |
+| ASCII `LED4` + byte 1 | Begin a RAM session, run D1 | 180 s |
+| Same tag + 24 | Alternate upper and lower blue 14/15 | 50 s |
+| Same tag + 28 | Soft and firm light probes | 50 s |
+| Same tag + 29 | Render the KNOB BANK overlay | 50 s |
+| Same tag + 30 | Play a known Split Rows cycle | 50 s |
+| Same tag + 0 | Exit, return to the saved play mode | Immediate |
+
+Values in the table are decimal. A successful response contains the standard status byte, the requested mode, the existing lighting preset (0–3) and selected track (0–7). The PC displays tracks as 1–8. The renderer uses the same pad color functions as normal play. There are no synthetic pad or key events. A separate local WASM instance owns the simulated strike tests.
+
+The start requires PATCH ON, step mode off, no diagnostic session, no held notes, keys or buttons and no conflicting transfer. Follow-up operations require an active remote session. Profile replacements during the session are rejected. The regular physically armed 20-byte profile format and empty read request are unchanged. The keyboard's left arrow exits on its own. The bench attempts exit on completion, cancellation or loss of the visible page. The board timer is the fallback when the host disappears. See the [timing and evidence](rgb-driver.md).
+
 ## How to verify
 
 The [simulator entry points](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/web/engine/Simulator.c#L265-L273) accept [event kind 7](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/smk37_controls.h#L5-L6), slider IDs 0–3 and values 0–127. Inspect pickup bits 8–11 in the returned state. Exercise first contact, crossing, bank and focus changes, external edits and project reload. Verify that only the intended parameter changes. The simulator bypasses the analog scan and [does not transmit performance MIDI externally](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#L45-L51). Physical ordering, noise, latency, USB traffic, audible response and persistence after power cycling remain hardware checks.

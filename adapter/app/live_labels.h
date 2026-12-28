@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Live FX RC3 display adapter. The immutable prefix table and all copy
+ * Live FX RC4 display adapter. The immutable prefix table and all copy
  * bounds are checked by tools/pack_labels.py. No incoming data.
  */
 #ifndef SMK37_LIVE_LABELS_H
@@ -32,6 +32,13 @@ static void live_labels_init(void)
             }
         } else if (node && node < 32) width = node;
         else live_text[pos++] = (char)node;
+    }
+    /* The menu prefix is a verified run of terminated strings. Keep the
+     * pointer table in static RAM and rebuild it on every screen init. */
+    const char *name = live_text;
+    for (unsigned i = 0; i < sizeof live_names / sizeof *live_names; ++i) {
+        live_names[i] = name;
+        while (*name++) {}
     }
 }
 #endif

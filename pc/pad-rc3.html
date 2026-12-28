@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
-<title>RC3 · SMK-37 Pro pad simulator</title>
+<title>RC4 · SMK-37 Pro pad simulator</title>
 <link rel="stylesheet" href="pad-audition/instrument.css">
 <style>
 body{margin:0 auto;padding:clamp(12px,3vw,34px);max-width:1040px;background:light-dark(#eef1f4,#101216)}
@@ -31,8 +31,8 @@ body{margin:0 auto;padding:clamp(12px,3vw,34px);max-width:1040px;background:ligh
 <body>
 <section id="smk-pad-study" aria-label="SMK-37 Pro lighting simulator">
   <header class="sp-title">
-    <div><small>SMK-37 PRO &nbsp; / &nbsp; LIVE FX RC3</small><h2>Pad lights</h2></div>
-    <div class="sp-run"><span id="sp-source">Loading RC3</span><span class="sp-dot"></span>Silent</div>
+    <div><small>SMK-37 PRO &nbsp; / &nbsp; LIVE FX RC4</small><h2>Pad lights</h2></div>
+    <div class="sp-run"><span id="sp-source">Loading RC4</span><span class="sp-dot"></span>Silent</div>
   </header>
   <div class="sp-select" role="group" aria-label="Choose a lighting layout">
     <button type="button" data-look="split" aria-pressed="true"><span>Split rows</span></button>
@@ -65,6 +65,7 @@ body{margin:0 auto;padding:clamp(12px,3vw,34px);max-width:1040px;background:ligh
     <button type="button" id="sp-test" aria-pressed="false">D1 pad test</button>
     <button type="button" id="sp-prev" hidden>K1 −</button>
     <button type="button" id="sp-next" hidden>K1 +</button>
+    <button type="button" id="sp-bits" hidden>→ Bit shift</button>
     <button type="button" id="sp-auto" hidden>FADER BANK · Auto</button>
   </div>
   <div class="sp-settings">
@@ -75,9 +76,9 @@ body{margin:0 auto;padding:clamp(12px,3vw,34px);max-width:1040px;background:ligh
     <div class="sp-actions"><button type="button" id="sp-boot">Save &amp; restart simulator</button></div>
   </div>
   <div class="sp-hints"><span><kbd>Q W E R T Y U I</kbd> and <kbd>A S D F G H J K</kbd> play the two rows.</span>
-  <span>RC3 simulator · Virtual storage lasts until the page closes or reloads.</span></div>
+  <span>RC4 simulator · Virtual storage lasts until the page closes or reloads.</span></div>
 </section>
-<!-- RC3-MODULE -->
+<!-- RC4-MODULE -->
 <script src="pad-rc3.js"></script>
 </body>
 </html>

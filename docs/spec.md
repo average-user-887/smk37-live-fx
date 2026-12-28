@@ -1,12 +1,12 @@
 # Live FX Pro firmware specification
 
-Revision 5 · RC3 · SMK-37 Pro · 28 December 2026
+Revision 6 · RC4 · SMK-37 Pro · 28 December 2026
 
 The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
 
 ## Pro panel labels
 
-Use the printed names below when playing the Pro. RC3 uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
+Use the printed names below when playing the Pro. RC4 uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
 
 | Printed Pro control | Live FX action |
 | --- | --- |
@@ -35,9 +35,11 @@ Tap **GLOBE** from PATCH. Turn **K6** on the mixer until the LCD shows the desir
 
 One breath lasts 4.8 s. The eight colors repeat every 38.4 s. The hue changes at black, with the other row lit in Split Rows. The logical 0–255 envelope is scaled to a maximum idle RGB component of 15. A hard hit can reach 48. A single glow holds its peak for 48 ms and settles to a held level by 240 ms. The struck hue stays fixed across a row color change. Release fades to the moving idle color over 288 ms. Pressure does not retrigger. The clock uses unsigned deltas across timer wrap.
 
-The light follows the physical pad, even on a silent drum slot. KNOB BANK, step lights and navigation indicators take precedence over performance lights. Diagnostic fields take precedence over all of them. The original SPI driver, LED order, MIDI routing and audio outputs are unchanged relative to D1.
+The light follows the physical pad, even on a silent drum slot. KNOB BANK, step lights and navigation indicators take precedence over performance lights. Diagnostic fields take precedence over all of them. RC4 [extends the SPI1 reset](rgb-driver.md). The LED order, MIDI routing and audio outputs remain as in D1. The integer idle curve has 695 ms of black per row each 4.8 s, with no simultaneous blackout in Split Rows.
 
-**Saving.** RC3 uses bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
+**Diagnostics.** Keep D1 available through KNOB BANK + ←. In PAD LIGHTS, → starts BIT SHIFT. The USB bench may start a temporary light session only when the player is idle. No physical input is required during [the automatic test](pad-diagnostics.md#full-auto). Stop or ← restores the play display. Losing the host lets the session expire. No test-generated notes, profile replacements, changes to the chosen layout or flash saves are allowed.
+
+**Saving.** RC4, like RC3, uses bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 or RC4 layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
 
 ## The first screen
 

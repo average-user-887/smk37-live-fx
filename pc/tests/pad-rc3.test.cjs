@@ -6,8 +6,8 @@ const assert=require("node:assert/strict");
 const path=require("node:path");
 const {pathToFileURL}=require("node:url");
 
-test("RC3 firmware panel, saved lighting, KNOB BANK, silent holds and demo",{
-  skip:!process.env.LIVE_FX_RC3_PANEL&&"Set LIVE_FX_RC3_PANEL to the bundled page",
+test("RC4 firmware panel, saved lighting, KNOB BANK, silent holds and demo",{
+  skip:!process.env.LIVE_FX_RC4_PANEL&&"Set LIVE_FX_RC4_PANEL to the bundled page",
   timeout:50000
 },async()=>{
   const {chromium}=require("playwright");
@@ -27,8 +27,8 @@ test("RC3 firmware panel, saved lighting, KNOB BANK, silent holds and demo",{
       Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:fail}});
       Object.defineProperty(window,"AudioContext",{value:fail});
     });
-    const file=path.resolve(process.env.LIVE_FX_RC3_PANEL);
-    await page.goto(pathToFileURL(path.resolve(process.env.LIVE_FX_RC3_PANEL)).href);
+    const file=path.resolve(process.env.LIVE_FX_RC4_PANEL);
+    await page.goto(pathToFileURL(path.resolve(process.env.LIVE_FX_RC4_PANEL)).href);
     page.setDefaultTimeout(4000);
     const rows = () => page.locator(".sp-pad").evaluateAll(pads => pads.map(p=>p.dataset.rgb));
     const selected = () => page.locator("[data-look][aria-pressed=true]").textContent();
@@ -76,6 +76,9 @@ test("RC3 firmware panel, saved lighting, KNOB BANK, silent holds and demo",{
     assert.equal((await rows())[5],"101010");
     await click("prev");
     await capture("diagnostic");
+    await click("bits");
+    assert.deepEqual(await rows(),[...Array(8).fill("00000e"),...Array(8).fill("000000")]);
+    await capture("bit-shift");
     await click("auto");
     assert.equal((await rows())[4],"070707");
     await click("test");

@@ -41,6 +41,9 @@ progress{width:100%;height:11px;accent-color:var(--a);margin:7px 0 16px}
 #testState{padding:10px 0 14px;color:#92e7d4}
 #stats{font-weight:bold;line-height:1.75;color:#92e7d4}
 #handsFree{padding-inline:20px}
+#shiftPanel{margin:0 0 16px;padding:12px 16px;background:#152028;border:1px solid var(--line);border-radius:12px}
+#shiftPanel summary{cursor:pointer;font-weight:600}
+#shiftPanel p,#shiftPanel .line{margin-top:8px}
 </style>
 </head>
 <body>
@@ -54,6 +57,14 @@ progress{width:100%;height:11px;accent-color:var(--a);margin:7px 0 16px}
 </nav>
 <div id="runLine" class="line"><strong id="stage">D1 AUTO · waiting to start</strong><span class="mono" id="counter">0 / 4 PASSES</span></div>
 <progress id="meter" aria-label="Automatic test progress" max="88" value="0"></progress>
+<details id="shiftPanel">
+<summary>RC4 only · Bit-shift check</summary>
+<p>First complete a D1 chase with all 16 positions matched. Keep the camera still. On the keyboard’s <b>PAD LIGHTS</b> page, tap <b>→</b> once. When the rows take turns glowing blue, start the check at any point in the loop. Allow about 21 seconds.</p>
+<p class="bad">If you see unexpected flashing, stop the test and switch off the keyboard. Stop video releases the camera only.</p>
+<div class="line"><button id="shiftStart" disabled>Check blue rows</button><button id="shiftSave" disabled>Save row readings · JSON</button></div>
+<p id="shiftStatus" role="status">Waiting for a complete chase.</p>
+<p>Watch the dark row, especially 09 when the upper row is lit and 08 when the lower row is lit. Green there can indicate spill between pads. The camera infers blue levels 14 and 15 from the timing of row changes. It cannot measure a wire bit count.</p>
+</details>
 <div class="layout">
 <section>
 <div class="line"><h2>Camera view</h2><span id="corner" class="mono">0 / 4 CORNERS</span></div>
@@ -241,6 +252,86 @@ function greenBlobs(data,w,h,track,floor,red,blue){
 function hasShifted(positions,previous){
   return !previous||previous.some(([x,y],i)=>Math.hypot(x-positions[i][0],y-positions[i][1])>3);
 }
+// The chase verifies the grid. The dark, green and blue fields establish
+// usable contrast at each pad. Never reuse them after a grid adjustment.
+function shiftReference(report){
+  if(report?.consistent!==16)return null;
+  const passes=report.passes||[report];
+  const field=k=>mean(passes.map(p=>p.phases[k].rgb));
+  const dark=field(5),green=field(2),blue=field(3);
+  const clear=(pixels,k)=>pixels.every((p,i)=>{
+    const d=p.map((n,j)=>n-dark[i][j]);
+    return d[k]>=24&&d.every((n,j)=>k===j||d[k]-n>=12);
+  });
+  if(!clear(green,1)||!clear(blue,2))return null;
+  const threshold=dark.map((p,i)=>Math.max(24,Math.round(.28*Math.min(green[i][1]-p[1],blue[i][2]-p[2]))));
+  return {dark,green,blue,threshold};
+}
+
+// Each 4096 ms row consists of two 2048 ms levels. Never try to resolve
+// that one-count difference from the camera. Synchronize on row changes,
+// skip the margins and require the following edge to validate each row.
+function shiftObserver(ref){
+  const phaseMs=2048, windows=[];
+  let first=null,last=null,edge=null,seen=null,row=-1,bins=[[],[]];
+  function summarize(frames,k){
+    const stray=[],green=[],offBlue=[];
+    for(let i=0;i<16;++i){
+      let light=0,spill=0,weak=0;
+      const on=(i>>3)===row;
+      for(const frame of frames){
+        const [r,g,b]=frame[i].map((v,c)=>v-ref.dark[i][c]);
+        if(!on&&Math.max(r,g,b)>=ref.threshold[i]){
+          light++;
+          if(g-Math.max(r,b)>=12)spill++;
+        }
+        if(on&&(b<ref.threshold[i]||b-Math.max(r,g)<12))weak++;
+      }
+      if(light)stray.push({pad:i+1,frames:light});
+      if(spill)green.push({pad:i+1,frames:spill});
+      if(weak)offBlue.push({pad:i+1,frames:weak});
+    }
+    return {row:row?"lower":"upper",inferredBlue:14+k,frames:frames.length,rgb:mean(frames),stray,green,offBlue};
+  }
+  return (time,frame)=>{
+    if(last!==null&&(time<last||time-last>250))return {error:"Video timing changed. Restart the row check."};
+    if(time===last)return {waiting:true};
+    last=time;
+    if(first===null)first=time;
+    if(time-first>24000)return {error:"No complete alternating rows. Check the mode, framing and exposure."};
+    // A shifted bit can make a blue row appear green. Locate the row by
+    // brightness alone, then check every pad and its hue independently.
+    const count=[0,0];
+    frame.forEach((p,i)=>{if(rise(p,ref.dark[i])>=ref.threshold[i])count[i>>3]++;});
+    const next=count[0]>=6&&count[1]<=2?0:count[1]>=6&&count[0]<=2?1:-1;
+    if(next!==-1){
+      if(row!==-1&&next!==row){
+        const boundary=(seen+time)/2;
+        if(time-seen>360||edge!==null&&Math.abs(boundary-edge-2*phaseMs)>240)
+          return {error:"Row timing unclear. Keep both rows visible and the test cycling."};
+        if(edge!==null){
+          if(bins.some(bin=>bin.length<6))return {error:"Too few samples for a complete row."};
+          windows.push(...bins.map(summarize));
+          if(windows.length===8){
+            const flagged=windows.some(w=>w.stray.length||w.offBlue.length);
+            return {done:{format:"RC4-blue-rows",phaseMs,reference:ref,windows,flagged}};
+          }
+        }
+        edge=boundary;bins=[[],[]];
+      }
+      seen=time;row=next;
+    }
+    if(edge===null)return {waiting:true};
+    const dt=time-edge;
+    if(dt>2*phaseMs+360)return {error:"Row alternation stopped. Restart with both rows in view."};
+    if(dt<2*phaseMs&&dt%phaseMs>=300&&dt%phaseMs<phaseMs-300){
+      if(next===-1)return {error:"Rows indistinct. Check the grid, light spill and exposure."};
+      bins[Math.floor(dt/phaseMs)].push(frame);
+    }
+    return {completed:windows.length};
+  };
+}
+
 function observer(manual=false,passes=1) {
   let prev=[],start=null,last=null,first=null,locked=manual;
   const bins=Array.from({length:22*passes},()=>[]);
@@ -294,6 +385,53 @@ const swatches=Array.from({length:16},(_,i)=>{
   const s=document.createElement("i");s.textContent=padName(i);$("grid").append(s);return s;
 });
 let automation=null,gridSource="manual";
+let shiftBase=null,shiftResult=null,shiftCallback=null;
+function shiftNotice(message,bad=false){
+  $("shiftStatus").textContent=message;
+  $("shiftStatus").className=bad?"bad":"ok";
+}
+function clearShift(){
+  shiftBase=null;
+  if(shiftCallback)finishShift({error:"The camera grid changed. Run the chase again."});
+  shiftResult=null;
+  shiftNotice("Waiting for a complete chase.");
+}
+function shiftSummary(result){
+  if(!result.flagged)return "Two cycles complete. All 16 positions followed the expected blue rows in all eight windows.";
+  const list=key=>[...new Set(result.windows.flatMap(w=>w[key].map(item=>padName(item.pad-1))))].sort().join(", ");
+  const warnings=["Check the lights and camera alignment."];
+  for(const [key,text] of [["stray","Light in the dark row"],["green","Green in the dark row"],["offBlue","Weak or off-color blue"]]){
+    const pads=list(key);
+    if(pads)warnings.push(text+" on "+pads+".");
+  }
+  return warnings.join(" ");
+}
+function finishShift(outcome){
+  const callback=shiftCallback;shiftCallback=null;
+  shiftResult=outcome.done||null;
+  const message=outcome.error||shiftSummary(shiftResult);
+  shiftNotice(message,!!outcome.error||shiftResult.flagged);
+  finish(message);
+  callback(outcome);
+}
+// Also used by an offline test runner immediately after the chase ends.
+function beginShift(callback=()=>{}){
+  if(!shiftBase||centers.length!==16||(!stream&&!clip)||automation||watcher)return false;
+  shiftResult=null;shiftCallback=callback;
+  watcher=shiftObserver(shiftBase);
+  $("shiftPanel").open=true;
+  shiftNotice("Waiting for the first row change…");
+  controls();
+  const current=watcher;
+  if(clip)video.play().catch(()=>{if(watcher===current)finishShift({error:"Cannot start the clip."});});
+  return true;
+}
+$("shiftStart").onclick=()=>beginShift();
+$("shiftSave").onclick=()=>{
+  if(!shiftResult)return;
+  const href=URL.createObjectURL(new Blob([JSON.stringify(shiftResult,null,2)],{type:"application/json"}));
+  const link=document.createElement("a");link.download="RC4-blue-rows.json";link.href=href;link.click();setTimeout(()=>URL.revokeObjectURL(href),3000);
+};
 const search=document.createElement("canvas"),searchCtx=search.getContext("2d",{willReadFrequently:true});
 function setMeter(done,step=0){
   const count=automation?automation.plan:Number($("passes").value);
@@ -362,7 +500,7 @@ async function autoStart(){
   $("auto").checked=true;
   const plan=Math.max(4,Number($("passes").value));
   $("passes").value=String(plan);
-  report=null;$("report").hidden=true;manualStart=false;
+  clearShift();report=null;$("report").hidden=true;manualStart=false;
   const job=automation={method:gridSource,greenCount:0,plan,passes:[],began:performance.now(),
     lastFind:-Infinity,found:0,retries:0,simulation:null};
   gridSource="used";
@@ -427,6 +565,8 @@ function blank(){
   ctx.fillText("Choose a video source to begin",480,464);
 }
 function controls(){
+  $("shiftStart").disabled=!shiftBase||centers.length!==16||(!stream&&!clip)||!!automation||!!watcher;
+  $("shiftSave").disabled=!shiftResult;
   $("handsFree").disabled=!!clip||!!automation||!!watcher||($("start").disabled&&!stream);
   $("stop").disabled=!clip&&!stream&&!$("start").disabled;
   $("rotate").disabled=(!clip&&!stream)||!!watcher;
@@ -441,6 +581,7 @@ function controls(){
   $("corner").textContent=centers.length?"16 CENTERS":(clip||stream)?"MARK "+hints[corners.length]:"0 / 4 CORNERS";
 }
 function reset(){
+  clearShift();
   cancelAuto();
   $("stage").textContent="D1 AUTO · waiting to start";
   $("meter").value=0;$("counter").textContent="0 / 4 PASSES";
@@ -456,8 +597,9 @@ function stop(){
   if(clip)URL.revokeObjectURL(clip);clip=stream=null;rotation=0;
   $("start").disabled=false;$("device").hidden=$("playback").hidden=true;
   $("source").textContent="CAMERA OFF";$("play").textContent="Play";
-  const previous=report;reset();
+  const previous=report,rows=shiftResult;reset();
   if(previous){report=previous;$("report").hidden=false;}
+  if(rows){shiftResult=rows;shiftNotice(shiftSummary(rows),rows.flagged);controls();}
   blank();statusText("Video stopped. No images were saved.");
 }
 async function camera(id){
@@ -480,6 +622,8 @@ async function camera(id){
 }
 function show(data){
   report=data;$("results").replaceChildren();
+  shiftBase=shiftReference(data);
+  shiftNotice(shiftBase?"Ready for the RC4 blue rows. Keep this grid still.":"Check the grid, match all positions and get clear blue and green fields before testing rows.",!shiftBase);
   $("summary").textContent=data.consistent+" / 16 positions matched"+(data.passes?.length===2?" twice":data.passes?" every pass":"");
   $("stats").textContent=data.matched+" / "+data.observations+" chase steps correct · "+data.responses+" / "+(data.observations*5)+" color responses · minimum lead "+data.minLead;
   $("quality").textContent=data.quality.join(" ")||"Compare these estimates with the LCD. An empty reading means low contrast.";
@@ -502,7 +646,10 @@ function show(data){
   $("report").hidden=false;
   if($("auto").checked)$("save").click();
 }
-function finish(message){watcher=null;if(clip){video.pause();$("play").textContent="Play";}controls();statusText(message);}
+function finish(message){
+  if(shiftCallback)return finishShift({error:message});
+  watcher=null;if(clip){video.pause();$("play").textContent="Play";}controls();statusText(message);
+}
 function sample(time){
   const values=centers.map(([x,y],index)=>{
     const radius=radii[index];
@@ -513,6 +660,11 @@ function sample(time){
   values.forEach((v,i)=>{swatches[i].style.background="rgb("+v.join(",")+")";swatches[i].style.color=bright(v)>138?"black":"white";});
   if(!watcher)return;
   const state=watcher(time,values);
+  if(shiftCallback){
+    if(state.error||state.done)finishShift(state);
+    else if(state.completed!==undefined)shiftNotice("Measuring blue rows · "+state.completed+" / 8 windows complete");
+    return;
+  }
   if(automation){nextAuto(time,values,state);return;}
   if(state.error)finish(state.error);
   else if(state.done){show({...state.done,sync:manualStart?"manual":"white"});finish(clip?"Cycle complete. Check readings below.":"Cycle complete. Check readings below. Stop video to release the camera.");}
@@ -552,6 +704,7 @@ canvas.onclick=ev=>{
     const i=dist.indexOf(Math.min(...dist));
     if(Math.min(x,y,canvas.width-x,canvas.height-y)<10||dist.some((v,j)=>j!==i&&v<12))return;
     gridSource="manual";centers[i]=[x,y];radii=centers.map((_,k)=>sampleRadius(centers,k));
+    clearShift();controls();
     statusText("Adjusted "+padName(i)+". Check the markers before starting.");return;
   }
   if(Math.min(x,y,canvas.width-x,canvas.height-y)<10 || corners.some(([a,b])=>Math.hypot(x-a,y-b)<18)){statusText("Select a different center, clear of the image edge.");return;}
@@ -584,12 +737,13 @@ $("file").onchange=ev=>{
 };
 video.onloadedmetadata=video.ondurationchange=()=>{if(clip){$("seek").hidden=!Number.isFinite(video.duration);if(!$("seek").hidden)$("seek").max=video.duration;}};
 video.onerror=()=>{if(clip){stop();statusText("Cannot play that file. Try a compatible MP4 or WebM clip.");}};
-video.onended=()=>{if(watcher)finish("The clip ended before the full pass. Include at least 23 seconds after white.");};
+video.onended=()=>{if(watcher)finish(shiftCallback?"The clip ended before two complete row cycles.":"The clip ended before the full pass. Include at least 23 seconds after white.");};
 $("play").onclick=()=>video.paused?video.play():video.pause();
 $("seek").oninput=ev=>{video.pause();video.currentTime=+ev.target.value;};
 let manualStart=false;
 function begin(manual){
   if(centers.length!==16)return;
+  clearShift();
   manualStart=manual;watcher=observer(manual,Number($("passes").value));report=null;$("report").hidden=true;
   if(clip)video.play().catch(()=>finish("Cannot start the clip."));
   statusText(manual?"Measuring from this frame…":clip?"Looking for the transition to white…":"Waiting for the next white field. D1 AUTO can keep running.");controls();

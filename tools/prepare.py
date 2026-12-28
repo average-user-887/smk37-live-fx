@@ -35,6 +35,14 @@ RC3_PATCHED = {
 }
 
 
+RC4_PATCHED = {
+    "web/engine/Simulator.c": "e1db26b2eb9aa5373a673b017fa8fa8c476f55f7d0a97d890160cb9fa1ae1f51",
+    "app/board/panel.c": "ca922b4ee013bb36b042a74ad34bd3b2d6c34f593cc0c6fcf2db789f6b226a51",
+    "app/smk37_controls.c": "069c374d80f6e76144cc6e8894ed64dc987578caf2da95d295e2c120077f1b33",
+    "app/screen.c": "153fbba16801ccf30b685fdefaf42339e3534b03dd29e48cbe0d0210dc369a33",
+}
+
+
 def read_kit(archive):
     files = {}
     with ZipFile(archive) as kit:
@@ -68,7 +76,8 @@ def prepare(archive, output, profile=None, voices=128):
     for name in ("src/live_panel.h", "src/live_pad_lights.h", "src/live_pad_test.h", "src/live_tone.h", "src/live_notes.c", "src/live_notes.h", "src/live_faders.c", "src/live_faders.h", "adapter/app/live_faders.inc", "adapter/app/live_labels.h"):
         shutil.copyfile(ROOT / name, output / "app" / Path(name).name)
     (output / "app/live_mapping.h").write_bytes(header(layout))
-    for filename, pins in (("page-faders.patch", PATCHED), ("pad-settings.patch", RC3_PATCHED)):
+    for filename, pins in (("page-faders.patch", PATCHED), ("pad-settings.patch", RC3_PATCHED),
+                           ("guard-rgb.patch", RC4_PATCHED)):
         patch = ROOT / "adapter" / filename
         for options in (["--check"], []):
             subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "apply",

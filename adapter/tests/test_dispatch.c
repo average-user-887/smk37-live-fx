@@ -664,6 +664,105 @@ static void verify_pad_diagnostic(void)
     puts("PASS D1 colors, two complete chases, clock wrap, K1, silent holds, restart and exits");
 }
 
+static int light_request(unsigned mode)
+{
+    uint8_t input[5]={'L','E','D','4',(uint8_t)mode}, out[24];
+    unsigned n=0;
+    int r=live_profile(input, sizeof input, out, &n);
+    if (!r) {
+        assert(n==3 && out[0]==mode && out[1]==live_light_mode && out[2]==focus);
+    }
+    return r;
+}
+
+static void verify_remote_lights(void)
+{
+    struct fm1_controls frame;
+    setup_live(LIVE_PLAY);
+    test_millis=UINT32_MAX-900U;
+    assert(light_request(1));
+    tap_patch();
+    midi_log_count=0;
+    smk37_control_event(SMK37_KEY,1,77);
+    assert(light_request(1));
+    smk37_control_event(SMK37_KEY,1,0);
+    assert(midi_log_count==2);
+    midi_log_count=0;
+    button_frame(0,1);
+    assert(light_request(1));
+    button_frame(0,0);
+    assert(light_request(LED_BITS));
+    assert(!light_request(1));
+    assert(light_request(1));
+    for(unsigned i=0;i<256;i++)
+        if (i && i!=24 && i!=28 && i!=29 && i!=30) assert(light_request(i));
+    assert(live_led_step==(LED_WHITE|LED_REMOTE));
+    assert(!light_request(LED_BITS));
+    const uint32_t first=test_millis;
+    for(unsigned t=0;t<40960;t+=32) {
+        test_millis=first+t;
+        smk37_controls_snapshot(&frame);
+        for(unsigned i=0;i<16;++i) {
+            unsigned expected=((i>>3)==((t>>12)&1U))?14+((t>>11)&1U):0;
+            assert(smk37_pad_color(i,1)==expected);
+        }
+    }
+    assert(!light_request(LED_GLOW));
+    for(unsigned i=0;i<16;++i) {
+        unsigned soft=0;
+        for(unsigned trial=0;trial<2;trial++) {
+            test_millis=live_led_start+(2*i+trial)*1024;
+            smk37_controls_snapshot(&frame);
+            unsigned peak=smk37_pad_color(i,0)&255U;
+            if(trial) assert(peak>soft);
+            else { soft=peak; assert(peak>15); }
+            for(unsigned p=0;p<16;p++)
+                assert((smk37_pad_color(p,0)!=0)==(p==i));
+            test_millis+=252U;
+            smk37_controls_snapshot(&frame);
+            unsigned held=smk37_pad_color(i,0)&255U;
+            assert(held && held<peak);
+            test_millis+=145U;
+            smk37_controls_snapshot(&frame);
+            unsigned fade=smk37_pad_color(i,0)&255U;
+            assert(fade && fade<held);
+            test_millis+=147U;
+            smk37_controls_snapshot(&frame);
+            assert(!smk37_pad_color(i,0));
+        }
+    }
+    test_millis=live_led_start+32768;
+    smk37_controls_snapshot(&frame);
+    for(unsigned p=0;p<16;p++)assert(!smk37_pad_color(p,0));
+    assert(!light_request(LED_TRACKS));
+    assert(smk37_pad_color(focus,0)==0x183030);
+    assert(!light_request(LED_ROWS));
+    for(unsigned t=0;t<38400;t+=100) {
+        test_millis=live_led_start+t;
+        smk37_controls_snapshot(&frame);
+        for(unsigned p=0;p<16;p++) {
+            uint32_t hue;
+            assert(smk37_pad_color(p,0)==live_background(0,p,t,&hue));
+        }
+    }
+    test_millis=live_led_start+50000;
+    smk37_controls_snapshot(&frame);
+    assert(!live_led_step && live_latched);
+    assert(light_request(LED_BITS));
+    assert(!light_request(1));
+    test_millis+=180000;
+    smk37_controls_snapshot(&frame);
+    assert(!live_led_step);
+    assert(!light_request(1));
+    assert(!light_request(0));
+    assert(!live_led_step && live_latched);
+    assert(!light_request(1));
+    button_frame(2,1);button_frame(2,0);
+    assert(!live_led_step && live_latched && !midi_log_count);
+    assert(!fm_calls && !fx_calls && !mixer_calls);
+    puts("PASS RC4 USB session, busy input, invalid modes, wrap, timeouts, 32 glows, tracks, rows and exits");
+}
+
 int main(void)
 {
     smk37_controls_reset();
@@ -725,5 +824,6 @@ int main(void)
     check_pad_glow();
     check_pad_routing();
     verify_pad_diagnostic();
+    verify_remote_lights();
     return 0;
 }

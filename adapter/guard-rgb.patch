@@ -1,0 +1,195 @@
+Live FX Pro RC4, 2026-12-28. Guard SPI1 and add hands-free light diagnostics.
+SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
+Applied after the pinned RC3 lighting patch. SDK and loader unchanged.
+
+--- a/web/engine/Simulator.c
++++ b/web/engine/Simulator.c
+@@ -1,3 +1,4 @@
++/* Modified 2026-12-28 to tick RC4 diagnostics before the first virtual button. */
+ /* Modified 2026-12-28 for the RC3 pad lighting settings. */
+ /* Modified 2026-12-27 for Live FX virtual control readback. */
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+@@ -10,6 +11,7 @@
+ #include "audio_output.h"
+ #include "fm1_audio_io.h"
+ #include "smk37_controls.h"
++#include "live_pad_test.h"
+ #include "live_faders.h"
+ #include "live_tone.h"
+ #include <string.h>
+@@ -61,7 +63,7 @@
+ void fm1_controls_init(void) {}
+ void fm1_controls_read(struct fm1_controls *value)
+ {
+-    if(smk37_mode) {
++    if(smk37_mode || (live_led_step & LED_REMOTE)) {
+         smk37_controls_snapshot(value);
+         value->keys|=controls.keys;value->buttons|=controls.buttons;
+         for(unsigned i=0;i<7;++i)value->encoders[i]+=controls.encoders[i];
+--- a/app/board/panel.c
++++ b/app/board/panel.c
+@@ -1,15 +1,21 @@
++/* Modified 2026-12-28 for the RC4 pad reset and parity test. */
+ /* Modified 2026-12-27 for Live FX scan order and DAW LED. */
+ #include "../live_faders.h"
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
+  * Copyright (c) 2026 珠海笙科智能科技有限公司 (M-VAVE).
+  * Connect the FM1 control API to the board scanner. */
++#include "../live_pad_test.h"
+ #include "smk37_hw.h"
+ #include "fm1_lcd_hw.h"
+ #include "lcd.inc"
+ 
+ static uint32_t virtual_leds;
+ static uint16_t button_leds;
+-static uint8_t rgb_buffer[420] __attribute__((aligned(4)));
++/* A low run after routing SPI1 to PC10 discards a possible setup edge.
++ * At 6.67 MHz this is about 307 us. Keep the 16 GRB payloads unchanged.
++ * See the Snoop37 Pro and Hindsight bench reports in docs/rgb-driver.md. */
++enum { RGB_RESET = 256 };
++static uint8_t rgb_buffer[RGB_RESET + 24 * 16] __attribute__((aligned(4)));
+ static uint32_t rgb_colors[16];
+ static unsigned rgb_dirty=0xffff;
+ static unsigned led_modes=~0U;
+@@ -52,7 +58,17 @@
+ }
+ void smk37_rgb_service(void)
+ {
+-    if(!rgb_dirty || fm1_screen_pending())return;
++    /* Exercise the mux even on a steady BIT SHIFT field. Avoid throttling
++     * normal changes and never force traffic in D1, hold or play. */
++    static uint32_t repeated;
++    if (!rgb_dirty) {
++        if ((live_led_step & ~(LED_REMOTE | 3U)) != LED_BITS) return;
++        uint32_t now = fm1_millis();
++        if (now - repeated < 32U) return;
++        repeated = now;
++        rgb_dirty = 0xffff;
++    }
++    if(fm1_screen_pending())return;
+     static const uint32_t nibble[16]={
+         0xc0c0c0c0,0xf0c0c0c0,0xc0f0c0c0,0xf0f0c0c0,
+         0xc0c0f0c0,0xf0c0f0c0,0xc0f0f0c0,0xf0f0f0c0,
+@@ -63,7 +79,7 @@
+         unsigned rgb=rgb_colors[i],grb=((rgb&0xff00)<<8)|((rgb>>8)&0xff00)|(rgb&255);
+         for(unsigned n=0;n<6;++n) {
+             uint32_t word=nibble[(grb>>(20-4*n))&15];
+-            memcpy(rgb_buffer+36+24*rgb_map[i]+4*n,&word,4);
++            memcpy(rgb_buffer+RGB_RESET+24*rgb_map[i]+4*n,&word,4);
+         }
+     }
+     /* One task owns SPI1: finish LCD, keep CS high during RGB DMA, restore. */
+--- a/app/smk37_controls.c
++++ b/app/smk37_controls.c
+@@ -1,3 +1,4 @@
++/* Modified 2026-12-28 for the RC4 hands-free light tests. */
+ /* Modified 2026-12-28 for the RC3 pad lighting settings. */
+ /* Modified 2026-12-27 for Live FX Pro page-aware faders. */
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
+@@ -250,9 +251,9 @@
+             if (id == 2) {
+                 live_led_step = 0;
+                 live_clear();
+-            } else if (id == 1) {
++            } else if (!(live_led_step & LED_REMOTE) && (id == 1 || id == 3)) {
+                 live_led_start = fm1_millis();
+-                live_led_step = LED_WHITE;
++                live_led_step = id == 3 ? LED_BITS : LED_WHITE;
+             }
+             return;
+         }
+@@ -269,7 +270,8 @@
+     }
+     if (live_led_step) {
+         if (kind == SMK37_ENCODER) {
+-            if (!id && value) live_led_step = live_led_turn(live_led_step, value);
++            if (!id && value && !(live_led_step & LED_REMOTE))
++                live_led_step = live_led_turn(live_led_step, value);
+             return;
+         }
+         if (kind == SMK37_FADER && id < 4) return;
+@@ -309,7 +311,8 @@
+              * if LEFT exits while this physical pad is still held. */
+             shortcut_pads |= bit;
+             pad_navigation[id] = 255;
+-            live_led_step = (uint8_t)(LED_HOLD | (LED_FIRST + id));
++            if (!(live_led_step & LED_REMOTE))
++                live_led_step = (uint8_t)(LED_HOLD | (LED_FIRST + id));
+         } else if(physical_buttons&1U) {
+             shortcut_pads|=bit;pad_navigation[id]=255;
+             smk37_screen_shortcut(id);
+@@ -449,8 +452,8 @@
+     live_sync();
+     live_pad_clock(&live_lights, fm1_millis());
+     if (!live_latched) live_led_step = 0;
+-    else if (live_led_step && !(live_led_step & LED_HOLD))
+-        live_led_step = live_led_auto(fm1_millis(), live_led_start);
++    else if (live_led_step)
++        live_led_step = live_led_tick(live_led_step, live_lights.now, live_led_start);
+     live_pending = 0;
+     *out=panel;memset(panel.encoders,0,sizeof panel.encoders);
+ }
+@@ -462,8 +465,23 @@
+ uint32_t smk37_pad_color(unsigned pad,unsigned lit)
+ {
+     if (pad >= 16) return 0;
+-    if (live_led_step) return live_led_pixel(live_led_step, pad);
+-    if(smk37_shift()) {
++    /* Lighting only. No scanner, synth, project or port is driven by
++     * these virtual strikes. Use the same RC3 accent and release curve. */
++    if (live_led_step == (LED_REMOTE | LED_GLOW)) {
++        uint32_t t = live_lights.now - live_led_start;
++        unsigned age = t & 1023U;
++        if ((t >> 11) != pad || age >= 544U) return 0;
++        LivePadLight p = {0, 0x0000ff, (t & 1024U) ? 120 : 24, 0};
++        if (age < 256U) return live_single_glow(&p, age);
++        return live_pad_mix(live_single_glow(&p, 256), 0, live_ease(((age - 256U) * 8U) / 9U));
++    }
++    if (live_led_step == (LED_REMOTE | LED_ROWS)) {
++        uint32_t hue;
++        return live_background(PAD_SPLIT, pad, live_lights.now - live_led_start, &hue);
++    }
++    if (live_led_step && live_led_step != (LED_REMOTE | LED_TRACKS))
++        return live_led_pixel(live_led_step, pad);
++    if(smk37_shift() || live_led_step) {
+         if(pad<8)return pad==smk37_screen_track()?0x183030:0x041010;
+         if(groove_track_role(pad-8)==GROOVE_TRACK_OFF)return 0x040404;
+         struct groove_view view;groove_get_view(pad-8,0,&view);
+--- a/app/screen.c
++++ b/app/screen.c
+@@ -1,3 +1,4 @@
++/* Modified 2026-12-28 for RC4 pad diagnostics. */
+ /* Modified 2026-12-28 for the RC3 pad lighting settings. */
+ /* Modified 2026-12-27 for Live FX Pro page-aware faders. */
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+@@ -1545,12 +1546,15 @@
+     if (live_frame.led) {
+         unsigned code = live_frame.led, phase = code & (LED_HOLD - 1);
+         static const char *const fields[] = {"", "WHITE", "RED", "GREEN", "BLUE", "YELLOW", "DARK"};
++        static const char *const probes[] = {"TOP 14", "TOP 15", "LOW 14", "LOW 15", "GLOW", "TRACKS", "ROWS"};
+         if (paint_rendering || cache->title_cache != code) {
+             cache->title_cache = code;
+-            text(8, 8, "RC3 PAD LIGHTS", 2, ACCENT, BACK);
++            text(8, 8, phase >= LED_BITS && phase < LED_GLOW ? "RC4 BIT SHIFT " : "RC4 PAD LIGHTS", 2, ACCENT, BACK);
+             erase(6, 40, 228, 104);
+             accent_text(8, 44, code & LED_HOLD ? "HOLD" : "AUTO");
+-            if (phase < LED_FIRST)
++            if (phase >= LED_BITS)
++                text(8, 72, probes[phase - LED_BITS], 4, TEXT, BACK);
++            else if (phase < LED_FIRST)
+                 text(8, 72, fields[phase], 4, TEXT, BACK);
+             else {
+                 text(8, 72, "PAD", 4, TEXT, BACK);
+@@ -1559,9 +1563,9 @@
+             for (unsigned i = 0; i < 16; ++i)
+                 paint_fill(8 + (i & 7U) * 28, 114 + (i >> 3) * 16, 24, 12,
+                            phase == i + LED_FIRST ? ACCENT : PANEL);
+-            plain_text(8, 158, "TAP PAD   ISOLATE");
+-            plain_text(8, 176, "K1        STEP / HOLD");
+-            plain_text(8, 194, "FADER BANK   RESTART");
++            plain_text(8, 158, code & LED_REMOTE ? "USB AUTO TEST" : "TAP PAD  /  K1 HOLD");
++            plain_text(8, 176, code & LED_REMOTE ? "KEEP STILL" : "> BIT SHIFT");
++            plain_text(8, 194, code & LED_REMOTE ? "NO NOTES" : "FADER BANK   RESTART");
+             accent_text(8, 218, "< EXIT TO PATCH");
+         }
+         return;

@@ -36,5 +36,34 @@ class Captions(unittest.TestCase):
                 pack_labels.encode(raw)
 
 
+    def test_scoped_lists_and_sizes(self):
+        src = ('static const char *const actions[] = {"ALPHA", "BETA", "ALPHA"};\n'
+               'enum { N = sizeof actions / sizeof actions[0] };\n'
+               'void f(void) { static const char *const actions[2] = {"", "RAW"};\n'
+               'static const char *const tips[] = {"RATE Hz", "A,B",};\n'
+               'int k = sizeof tips / sizeof *tips; }\n')
+        body, pool, tables = pack_labels.pack_lists(src)
+        self.assertEqual(tables, [('actions', 0, 3), ('actions', 3, 2), ('tips', 5, 2)])
+        self.assertEqual(pool, b'ALPHA\0BETA\0ALPHA\0\0RAW\0RATE Hz\0A,B\0')
+        for name, pos, count in tables:
+            self.assertIn(f'*const {name} = live_names + {pos};', body)
+            self.assertIn(f'live_count_{name} = {count} ', body)
+        self.assertIn('N = live_count_actions', body)
+        self.assertIn('int k = live_count_tips;', body)
+        self.assertNotIn('sizeof', body)
+
+    def test_unrelated_objects_unchanged(self):
+        src = ('static const char *const nested[1][1] = {{"HOLD"}};\n'
+               'static char *mutable[] = {"RED"};\n'
+               '/* static const char *const ignored[] = {"OFF"}; */\n'
+               '// static const char *const ignored[] = {"ON"};\n')
+        self.assertEqual(pack_labels.pack_lists(src), (src, b"", []))
+
+    def test_reject_unsafe_lists(self):
+        for part in ('[2] = {"A"};', '[] = {"A", name};', '[] = {"A" "B"};',
+                     '[] = {"A\\0B"};', '[] = {"é"};', '[] = {"A"}; sizeof(names);'):
+            with self.subTest(part=part), self.assertRaises(ValueError):
+                pack_labels.pack_lists('static const char *const names' + part)
+
 if __name__ == "__main__":
     unittest.main()

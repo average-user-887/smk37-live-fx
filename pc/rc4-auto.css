@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MIT */
+#handsFree,#choose,#save,#shiftPanel,section .line:has(#passes),section .line:has(#watch){display:none}
+#runBench{background:var(--a);color:#082522;border-color:var(--a);padding-inline:20px}
+#stopCheck:not(:disabled){color:#ffb7a4;border-color:#a8736e}
+#rounds{padding:0;list-style:none;counter-reset:stage}
+#rounds li{counter-increment:stage;display:grid;grid-template-columns:30px 1fr;gap:0 10px;align-items:center;margin:0;padding:9px 0;border-bottom:1px solid var(--line)}
+#rounds li::before{content:counter(stage,decimal-leading-zero);grid-row:span 2;color:var(--dim);font:bold 14px monospace;text-align:center}
+#rounds li[data-status=active]::before,#rounds li[data-status=active] strong{color:#f3c96e}
+#rounds li[data-status=ok]::before{content:"✓";color:var(--a);font-size:20px}
+#rounds li[data-status=check]::before{content:"!";color:#ffbf88;font-size:20px}
+#rounds span{color:var(--dim);font-size:14px}
+#rounds [data-status=check] span{color:#ffbf88}
+#verdict{margin:8px 0 0;font-weight:600;overflow-wrap:anywhere}
+aside details{border-top:1px solid var(--line);margin:7px 0;padding-top:9px}
+aside summary{color:#e0e9ed;font-weight:600;cursor:pointer}
+aside p{margin:9px 0 0;font-size:14px}
+body.running :is(#screen,#rotate,#start,#reset,#device,#stop){pointer-events:none;opacity:.5}
+body.running #screen{opacity:1;cursor:default}
+body.running :is(#start,#stop,#rotate,#device,#reset){display:none}
+body:not(.running) #stopCheck{display:none}
+#testState:empty{display:none}
+#state{min-height:26px}
+nav{margin:16px 0}

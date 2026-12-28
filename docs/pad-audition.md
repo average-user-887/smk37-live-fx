@@ -1,6 +1,6 @@
 # Pad lighting audition
 
-This is the original design audition. For the actual RC3 code use the [RC3 virtual panel](build.md#rc3-panel). Both previews work without updating a controller or requesting MIDI, camera or audio access.
+This is the original design audition. For the actual RC4 code use the [RC4 virtual panel](build.md#rc4-panel). Both previews work without updating a controller or requesting MIDI, camera or audio access.
 
 Open [the source page](../pc/pad-audition/index.html) from a local checkout. Select **Play demo** for soft and firm strikes, simultaneous pads, staggered releases and the **KNOB BANK** overlay. The same events drive all four previews, so you can switch at any time.
 
@@ -35,7 +35,7 @@ The simulator keeps the complete 8-bit envelope for the optical preview. It also
 
 ## Optional D1 reference
 
-For this optional comparison, use a separately built [D1 simulator](https://github.com/average-user-887/smk37-live-fx/blob/v0.1.0-diag.1/docs/build.md), keeping RC3 in its own build directory.
+For this optional comparison, use a separately built [D1 simulator](https://github.com/average-user-887/smk37-live-fx/blob/v0.1.0-diag.1/docs/build.md), keeping RC4 in its own build directory.
 
 ```powershell
 $env:LIVE_FX_D1_WASM = (Resolve-Path ../pro-d1/build/web/simulator.wasm).Path

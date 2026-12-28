@@ -2,6 +2,7 @@
 """Compile and run the project's hardware-free C tests."""
 from argparse import ArgumentParser
 import os
+import hashlib
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -30,11 +31,12 @@ def main():
         app = args.open.resolve() / "app"
         for name, origin in [("live_faders.c", "src"), ("live_faders.h", "src"),
                              ("live_panel.h", "src"), ("live_pad_lights.h", "src"), ("live_pad_test.h", "src"), ("live_tone.h", "src"), ("live_notes.c", "src"), ("live_notes.h", "src"),
-                             ("live_faders.inc", "adapter/app")]:
+                             ("live_faders.inc", "adapter/app"), ("live_labels.h", "adapter/app")]:
             if (app / name).read_bytes() != (ROOT / origin / name).read_bytes():
                 raise SystemExit("Prepared tree is stale. Use prepare.py with a new output directory.")
         cases.append(("dispatch", [str(app / "live_faders.c"), str(app / "live_notes.c"),
                                    "adapter/tests/test_dispatch.c"]))
+        cases.append(("rgb", ["adapter/tests/test_rgb.c"]))
         cases.append(("captions", ["adapter/tests/test_labels.c"]))
         if (app / "live_voices.inc").exists():
             cases.append(("voices", [str(app / "fm_factory.c"), "adapter/tests/test_voices.c"]))
@@ -42,6 +44,16 @@ def main():
         for name, sources in cases:
             flags = ["-std=c99", "-Wall", "-Wextra", "-Werror"]
             includes = ["-Isrc", "-Iadapter/app"]
+            if name == "rgb":
+                # Use the exact target declarations and functions with register doubles.
+                from prepare import RC4_PATCHED
+                board = (app / "board/panel.c").read_bytes()
+                if hashlib.sha256(board).hexdigest() != RC4_PATCHED["app/board/panel.c"]:
+                    raise SystemExit("Prepared RGB driver does not match the reviewed patch.")
+                region = board[board.index(b"enum { RGB_RESET"):board.index(b"/* PH8")]
+                body = board[board.index(b"void smk37_rgb_set("):]
+                (Path(tmp) / "prepared_rgb.inc").write_bytes(region + body)
+                includes.insert(0, f"-I{tmp}")
             if name in ("dispatch", "voices", "captions"):
                 includes = [f"-I{app}", f"-I{app / 'synth'}", f"-I{app.parent / 'sdk/include'}"]
                 flags.extend(["-DSMK37_MODEL_PRO=1", "-Wno-unknown-attributes"])

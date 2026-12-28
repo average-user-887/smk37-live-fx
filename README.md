@@ -4,15 +4,19 @@ A performance-first firmware project for the **M-VAVE SMK-37 Pro**. Switch on, p
 
 [Control specification](docs/spec.md) · [Test record](docs/verification.md) · [Build guide](docs/build.md) · [Bluetooth diagnostics](docs/bluetooth.md) · [Backup and recovery](docs/factory.md) · [Community projects](docs/community.md)
 
-## RC3 · pad lighting
+## RC4 · Pro RGB timing and hands-free tests
+
+**Experimental driver fix.** The [Pro driver](docs/rgb-driver.md) now sends 256 reset bytes before the same 16 GRB colors. RC3 passed a slow chase but showed stray lights in motion. RC4 still needs a physical test.
+
+**Run the [USB light bench](docs/pad-diagnostics.md#full-auto)** after confirming the RC4 build. Start on PATCH ON with the pads released. One action on the PC runs four D1 passes, the blue bit-shift check, 32 soft and firm light probes, the track display and a complete 38.4 s split cycle. It returns to play, releases the camera and reports numeric results. The bench uses temporary USB commands and never installs firmware. The camera-only option works without USB.
 
 **Split Rows** starts two offset, color-cycling rows. A hit brightens just the pad you played. Velocity sets the strength of the single glow. Hold **KNOB BANK** to see track and mute colors.
 
 **Choose a layout.** Tap **GLOBE**, turn **K6** on MIX and read the selection on the LCD. Choose Split Rows, Together, Rainbow Glow or D1 Shimmer. Tap **GLOBE** again and tap **PATCH** to play. Leave a few seconds for the setting to save. K6 on PATCH still controls the assigned sound parameter.
 
-[Try the RC3 virtual panel](docs/build.md#rc3-panel) · [Lighting settings](docs/spec.md#pad-lighting) · [D1 diagnostics](docs/pad-diagnostics.md) · [RC3 build and hashes](docs/verification.md) · [MIDI test contribution](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22)
+[Try the RC4 virtual panel](docs/build.md#rc4-panel) · [Lighting settings](docs/spec.md#pad-lighting) · [D1 diagnostics](docs/pad-diagnostics.md) · [RC4 build and hashes](docs/verification.md) · [MIDI test contribution](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22)
 
-**Diagnostics are still included.** On PATCH ON with step mode off, hold **KNOB BANK**, tap **←** and release both. In PAD LIGHTS, tap a pad to isolate it, turn K1 to step, press FADER BANK to restart and tap ← to exit. One Pro passed the earlier D1 chase over six passes. RC3 is verified offline and awaits physical testing.
+**Diagnostics are still included.** On PATCH ON with step mode off, hold **KNOB BANK**, tap **←** and release both. In PAD LIGHTS, tap a pad to isolate it, turn K1 to step, tap → for BIT SHIFT, press FADER BANK to restart D1 and tap ← to exit. One Pro passed the earlier D1 chase over six passes. The [simulator](docs/build.md#rc4-panel) also has a Bit shift button.
 
 **Development status**
 

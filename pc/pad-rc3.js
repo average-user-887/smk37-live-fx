@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Only the embedded RC3 module renders pads, overlays, LCD and virtual storage.
+// Only the embedded RC4 module renders pads, overlays, LCD and virtual storage.
 (function () {
   "use strict";
   const host = document.getElementById("smk-pad-study");
@@ -9,7 +9,7 @@
   const source = one("#sp-source"), status = one("#sp-status");
   if (!module) {
     source.textContent = "Simulator missing";
-    status.textContent = "Use tools/bundle-rc3.py with the RC3 simulator to build this page.";
+    status.textContent = "Use tools/bundle-rc3.py with the RC4 simulator to build this page.";
     for (const el of all("button,input")) el.disabled = true;
     return;
   }
@@ -115,7 +115,7 @@
     txt(demoButton,show?"Stop demo":"Play demo");
     for (const b of [prev,next]) b.hidden = !(diag || mix);
     txt(prev,diag?"K1 −":"K6 −"); txt(next,diag?"K1 +":"K6 +");
-    auto.hidden = !diag;
+    one("#sp-bits").hidden = auto.hidden = !diag;
     bankButton.disabled = diag || mix;
     for (let i=0;i<16;i++) {
       const p=pads[i], rgb=vm.sim_live_pad_rgb(i);
@@ -173,6 +173,7 @@
   };
   prev.onclick=()=>{ cancel(); turn(page==="test"?0:5,-1); paint(); };
   next.onclick=()=>{ cancel(); turn(page==="test"?0:5,1); paint(); };
+  one("#sp-bits").onclick=()=>{ cancel(); tap(3); paint(); };
   auto.onclick=()=>{ cancel(); tap(1); paint(); };
   function restart(clear) {
     cancel();
@@ -255,6 +256,6 @@
     requestAnimationFrame(refresh);
   }
   restart(true);
-  txt(source,"RC3 · e507a7b7");
+  txt(source,"RC4 · 1bfa29e8");
   requestAnimationFrame(refresh);
 })();

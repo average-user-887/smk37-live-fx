@@ -45,7 +45,8 @@ class Candidate(unittest.TestCase):
 
     def test_diagnostic_source(self):
         for name in ("live_pad_test.h", "live_pad_lights.h", "live_labels.h",
-                     "live_text.inc", "panel.c", "scan.c"):
+                     "live_text.inc", "panel.c", "scan.c", "live_faders.inc",
+                     "Simulator.c", "WebUpdate.js", "ota.bin"):
             with self.subTest(name=name):
                 self.altered(name, lambda data: data + b" ")
 
