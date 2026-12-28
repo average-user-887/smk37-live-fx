@@ -1,6 +1,6 @@
-# Live FX RC6C · Playing the SMK-37 Pro
+# Live FX RC6D · Playing the SMK-37 Pro
 
-**RC6C a8707154** recorded drums and samples on [one Pro over USB](rc6c-hardware.md). The simulator covers the new SEQ controls. For RC6B build 84e7c864, use [the hardware notes](rc6b-hardware.md) and [the seven-page map](#on-rc6b). The last public installer is [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). See [RC5 shortcuts](#if-the-keyboard-still-runs-rc5).
+**RC6D 8832b7ec** starts on internal clock. Tap **SEQ REC** from a fresh PATCH to capture a phrase immediately, or follow the four-beat start below. These are simulator captures from the Pro build. [RC6C on hardware](rc6c-hardware.md) is the previous baseline. [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5) has a [different control map](#if-the-keyboard-still-runs-rc5).
 
 ## Record your first loop
 
@@ -23,15 +23,29 @@ A counted start preserves the pattern. A solo PLAY or REC tap takes effect when 
 
 To add a part without restarting the loop, tap **SEQ REC** alone while it plays. On the panel, a counted take follows the focused track. A computer sending on several MIDI channels can record several PROJECT tracks together.
 
+## Save and reopen a project
+
+1. **Finish the take.** Tap REC so the screen shows **NO REC**. From PATCH or SEQ tap the **right arrow →**. If you have the pinned guide open, close it with **←** first. On SOURCE, → applies the chosen engine. Tap SEQ to return before saving.
+2. **Choose a destination.** K6 or K7 selects one of 16 USER slots. The large top line shows the slot and the name already there. **EMPTY** is a free slot. K1 moves the underline below **SAVE AS**. K2 changes that letter. Keep a second version by choosing another empty slot.
+3. **Write deliberately.** Press **→** to save. If **REPLACE SLOT?** appears, check the top line, then press **→** again to replace that project. **←** backs out without writing. Moving the slot or editing the name cancels a pending confirmation. Edits stay in working memory. Wait for **SAVED**. Playback can continue. To remember the slot as well, stop playback, release keys, pads and sustain, and leave the Pro idle for three seconds before switching off.
+4. **Open it later.** Power on to a fresh A01 with the transport stopped. On PATCH, tap **←** for PRESETS. Turn **K1 left** from FACTORY to USER. The browser may still point to the previous slot if you powered down during playback. Turn K6 to find the saved name and number. When the display says **LOADED**, tap **SEQ** to edit without starting playback.
+5. **Protect a work in progress.** If the display says **EDITS KEPT**, browsing selects a candidate and leaves your current music in memory. Use **→** to save the current arrangement first. **SEQ PLAY** deliberately loads the selected project over those edits and starts playback.
+
+![Choose an empty slot, check the replacement prompt and reopen the saved loop](images/rc6-projects.png)
+
+**What comes back.** Your project contains the pattern, track lengths, tempo, PROJECT sounds, mix and shared effects. A star in the header flags unsaved edits. LIVE parts retain their separate performance role. Eight sample slots are shared across projects. Keep the original WAVs separately. Master volume, temporary controller bindings and live cutoff or drive gestures are performance settings. Record the audio externally if you want to keep a particular live sweep.
+
+**Try it in Loop Studio.** Use Save →, choose a slot and write. Press **Restart virtual Pro**, choose **← Presets**, then turn K1 left. The virtual slots survive this button only. Closing or reloading that browser tab clears them. The real keyboard stores USER projects in its own flash.
+
 ## If length or recording is stuck
 
 **Drums play but nothing records.** Check the track role. With recording stopped, select **T8 PADS** using **NOTE REPEAT**. Hold **KNOB BANK**, tap **PATCH** and release. On **SOURCE**, leave K1 alone. Turn **K2 left to PROJECT**. That change is immediate and can load the project sound in place of the temporary live sound. Tap **SEQ** to return to **1/3 PLAY**, then use **K2** for length. **←** goes to the overview.
 
-**WAIT MIDI.** For standalone playing, go to **SEQ**, turn **K5** to **3/3 SYNC** and turn **K1 left** until **CLOCK** reads **INT**. Keep MIDI selected when you want to follow a DAW or another clock source. Start that source first.
+**WAIT MIDI.** Every RC6D startup selects **INT**, even with an older saved MIDI clock. To follow a DAW for this session, tap **SEQ**, turn **K5** to **3/3 SYNC** and turn **K1 right** to **MIDI**. K4 chooses the clock input and also selects MIDI. Start the source before the counted take. Turn **K1 left** to **INT** for standalone recording. Rebooting also restores INT.
 
-![RC6C shows a LIVE length, SOURCE with K2 for the role and SYNC for the clock](images/rc6-recovery.png)
+![RC6D shows a LIVE length, SOURCE with K2 for the role and SYNC for the clock](images/rc6-recovery.png)
 
-**Try again.** A blocked record request takes you to the setting that needs attention. Resolve the role first. If you also need a clock, resolve that next. The instrument keeps both choices until you change them. Overlap **PLAY + REC** again for a new count. You can retry directly from SOURCE after choosing PROJECT. This leaves an unconfirmed K1 preview alone. Stopped STEP entry works without a running clock.
+**Try again.** A blocked record request takes you to the setting that needs attention. Resolve the role first. If you also need a clock, resolve that next. The track role is saved. The clock choice lasts until you change it or power off. Overlap **PLAY + REC** again for a new count. You can retry directly from SOURCE after choosing PROJECT. This leaves an unconfirmed K1 preview alone. Stopped STEP entry works without a running clock.
 
 ![A PROJECT track takes a new length, counts in and stores two drum parts together](images/rc6-ready.png)
 
@@ -61,7 +75,9 @@ When you start an ordinary take with REC, the keys and pads keep their own track
 
 **Tap SEQ to play.** K5 moves between **PLAY**, **RHYTHM** and **SYNC**. It stops at either end. PLAY puts the track length and sound side by side. RHYTHM sets the click and count. SYNC chooses the clock.
 
-**Still seeing 16 squares?** That is the step grid. It stays visible on all seven pages. The outline shows the selected step. Look just below the grid at the left for the page name. On PLAY, K2 says LENGTH. On RHYTHM, K2 says CLICK. On SYNC, K1 says CLOCK. Tap SEQ alone to get back from an advanced page.
+**Still seeing 16 squares?** That is the step grid. It stays visible on all seven pages. The outline shows the selected step. A K5 page change puts a large title above the grid for 1.2 seconds. Then the bar ranges return. The larger permanent name below the grid stays visible. Cyan names are the everyday pages. Amber names are advanced pages. On PLAY, K2 says LENGTH. On RHYTHM, K2 says CLICK. On SYNC, K1 says CLOCK. Tap SEQ alone to get back from an advanced page.
+
+![The same two steps before a K5 turn, during the title and after the bar ranges return](images/rc6-titles.png)
 
 ![The three everyday pages in the order you reach them with K5](images/rc6-simple.png)
 
@@ -158,10 +174,10 @@ For manual binding on PATCH, PARA or EFFECTS page 1, hold **KNOB BANK** while tu
 
 ## Keep help on the screen
 
-Hold **KNOB BANK**, tap **←**, then release both with PATCH ON. K5 or **→** changes pages. **←** exits. Holding KNOB BANK alone shows momentary help and track colors.
+Hold **KNOB BANK**, tap **←**, then release both with PATCH ON. Turn **K5** in either direction or tap **→** to cycle PLAY, FX, PADS, SEQ and SAVE. **←** exits. Holding KNOB BANK alone shows momentary help and track colors.
 
 ![Onboard PLAY and FX shortcuts](images/rc6-guide1.png)
-![Onboard PADS and SEQ shortcuts](images/rc6-guide2.png)
+![Onboard PADS, SEQ and SAVE shortcuts](images/rc6-guide2.png)
 
 Hold KNOB BANK first and tap OCTAVE − or + to transpose new pitched keys by one semitone. Hold both OCTAVE buttons with KNOB BANK to reset. Held keys keep their original release pitches. The keyboard recognizes held notes and chords independently of the most recent pad hit. A ready USB or BLE indicator describes the output route. Verify actual receipt in the receiving application.
 

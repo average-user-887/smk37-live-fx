@@ -11,7 +11,7 @@
     $("build").textContent = "Simulator unavailable";
   }
   if (!module) {
-    unavailable("Open the bundled RC6C panel or build it with tools/bundle-rc6.py.");
+    unavailable("Open the bundled RC6D panel or build it with tools/bundle-rc6.py.");
     return;
   }
   let vm;
@@ -23,7 +23,7 @@
     if (typeof vm.sim_live_panel !== "function") throw Error();
     vm._initialize();
   } catch {
-    unavailable("The RC6C simulator could not start. Check the bundle and WebAssembly support.");
+    unavailable("The RC6D simulator could not start. Check the bundle and WebAssembly support.");
     return;
   }
   const padKeys = "QWERTYUIASDFGHJK";
@@ -33,7 +33,7 @@
   const shared = [1,2,3,9,11];
   const samplePitches = [36,38,37,41,47,48,42,46];
   const digits = [12,14,16,17,19,21,23,24];
-  const pages = ["","Play","FX","Pads","SEQ"];
+  const pages = ["","Play","FX","Pads","SEQ","Save"];
   const buttons = Array.from(document.querySelectorAll("[data-mode]"));
   const ctx = $("lcd").getContext("2d", {alpha:false});
   const screen = ctx.createImageData(240,240);
@@ -258,6 +258,10 @@
   $("source").onclick=scene(()=>banked(()=>tap(12)));
   $("cancel").onclick=scene(()=>tap(15));
   $("apply").onclick=scene(()=>tap(3));
+  // Match exactly one hardware press per action, including confirmation.
+  $("leftArrow").onclick=scene(()=>tap(2));
+  $("rightArrow").onclick=scene(()=>tap(3));
+  $("editProject").onclick=scene(()=>tap(15));
   $("master").oninput=()=>{
     if(bankOn()){paint();return;}
     const v=Math.max(0,Math.min(127,Math.round(Number($("master").value))));
@@ -272,7 +276,10 @@
     const rec=!!state[4], playing=!!state[row+6], count=vm.sim_count_in();
     const flags=vm.sim_live_panel(), single=!!(flags&(1<<28)), sound=!!(flags&(1<<27));
     const guide=guidePage(), role=vm.sim_smk37_session(t)&255;
-    const page=seq?pageName():source?"SOURCE":fx?"FX · "+pageName("FX PAGE"):latched?sound?"2/2 SOUND":"1/2 BANKS":"OVERVIEW";
+    const save=state[1]===8, presets=state[1]===16, library=save||presets;
+    const info=library?vm.sim_live_library():0, slot=number(info&31), factory=!!(info&32);
+    const replace=!!(info&1024), occupied=!!(info&2048), dirty=!!(info&4096);
+    const page=save?"SAVE PROJECT":presets?"PRESETS":seq?pageName():source?"SOURCE":fx?"FX · "+pageName("FX PAGE"):latched?sound?"2/2 SOUND":"1/2 BANKS":"OVERVIEW";
     const padGrid=seq&&!!(vm.sim_smk37_state()&2), inGroup=seq&&(page.startsWith("A3/")||page.startsWith("A4/"));
     const advanced=seq&&page.startsWith("A");
     const first=seq?vm.sim_step_first():0, cursor=state[2], position=state[row+7];
@@ -289,14 +296,21 @@
     $("performance").hidden=source;
     $("patchView").disabled=source||rec;
     $("seqView").disabled=$("kitView").disabled=$("fxView").disabled=source;
-    $("home").hidden=latched||seq||source||fx||rec;
+    $("home").hidden=latched||seq||source||fx||rec||library;
+    $("leftArrow").hidden=(!library&&state[1]!==0)||!!guide;
+    $("rightArrow").hidden=source||!!guide;
+    $("editProject").hidden=!presets;
+    $("leftArrow").disabled=rec||bankedNow;
+    $("rightArrow").disabled=rec||bankedNow||!!(save&&(info&8192));
+    text($("leftArrow"),library?"← Back":"← Presets");
+    text($("rightArrow"),save?(replace?"Replace "+slot+" →":"Write "+slot+" →"):"Save →");
     text($("instrumentLine"),"T"+(t+1)+" · "+engines[state[row]]+" · "+roles[role]+(state[row+4]?" · MUTED":"")+" · "+
-      (guide?"HELP "+guide+"/4":page));
-    text($("position"),seq&&role!==0?"Length unavailable · "+roles[role]:seq?length+" steps"+(length===target?" · "+(length/16)+(length===16?" bar":" bars"):" → "+target+" next loop"):"");
+      (guide?"HELP "+guide+"/5":page));
+    text($("position"),library?(factory?"Factory ":"User ")+slot+" / 16":seq&&role!==0?"Length unavailable · "+roles[role]:seq?length+" steps"+(length===target?" · "+(length/16)+(length===16?" bar":" bars"):" → "+target+" next loop"):"");
     $("status").dataset.rec=String(rec);
     text($("status"),count?"CNT "+Math.min(4,Math.ceil(count/4)):rec?(playing?single?"● REC T"+(t+1):"● REC":"● STEP"):playing?"PLAY · NO REC":"NO REC");
     pressed($("play"),playing);pressed($("rec"),rec);
-    text($("play"),playing?"Ⅱ Pause":"▶ SEQ PLAY");
+    text($("play"),presets?(dirty?"▶ Replace edits + play":"▶ Load + play"):playing?"Ⅱ Pause":"▶ SEQ PLAY");
     text($("rec"),count?"■ Cancel":rec?"■ End take":playing?"● Overdub":state[1]===0?"● Quick REC":"● Step REC");
     $("play").disabled=$("rec").disabled=$("rewind").disabled=source;
     $("take").disabled=!!count||(source&&role!==0);
@@ -309,6 +323,12 @@
     pressed($("rhythm"),seq&&page.startsWith("2/3"));
     $("grid").disabled=rec;
     $("source").disabled=source||rec||playing;
+    if(library) {
+      $("seqView").disabled=$("kitView").disabled=$("fxView").disabled=$("patchView").disabled=true;
+      $("swap").disabled=$("source").disabled=$("rec").disabled=$("rewind").disabled=$("take").disabled=true;
+      $("play").disabled=save;
+      $("performance").hidden=true;
+    }
     $("sourceButtons").hidden=!source;
     $("apply").disabled=role===2;
     $("steps").hidden=!seq;
@@ -323,9 +343,10 @@
     });
     const knobs=new Uint8Array(vm.memory.buffer,vm.sim_knobs(),128);
     encoders.forEach(({el,name,value,buttons},i)=>{
-      el.hidden=source?i>1:guide?i!==4:fx?i===6:!(seq||latched)&&i>=4;
-      const n=source?["Engine","Track role"][i]||"":i<4?label(knobs,i*32):["Page","Track",seq?"Step":"Voice"][i-4];
-      const v=source?(i===0?"See LCD":roles[role]):guide?guide+"/4":i<4?label(knobs,i*32+16):
+      el.hidden=library?!((i===0)||(save&&i===1)||i===5||i===6):source?i>1:guide?i!==4:fx?i===6:!(seq||latched)&&i>=4;
+      const n=library?(i===0?(save?"Position":"Bank"):i===1?"Letter":"Slot"):source?["Engine","Track role"][i]||"":i<4?label(knobs,i*32):["Page","Track",seq?"Step":"Voice"][i-4];
+      const v=library?(i===0?(save?number(1+((info>>>6)&15)):factory?"Factory":"User"):i===1?"See LCD":slot):
+        source?(i===0?"See LCD":roles[role]):guide?guide+"/5":i<4?label(knobs,i*32+16):
         [fx?pageName("FX PAGE"):page.split(" ")[0],"T"+(t+1),seq?number(cursor+1):String.fromCharCode(65+(state[row+1]>>>5))+number((state[row+1]&31)+1)][i-4];
       const unused=seq&&i<4&&!n.trim();
       text(name,"K"+(i+1)+" "+(unused?"Unused":n));text(value,v||"—");
@@ -335,7 +356,13 @@
       });
     });
     const sync=seq&&page.startsWith("3/3")&&label(knobs,0)==="CLOCK";
-    text($("coach"),source?(role!==0?
+    text($("coach"),save?((info&8192)?"Read failed. Pick another slot or go back.":
+      replace?"Replace the project in slot "+slot+"? Press → again to replace it, or ← to cancel.":
+      (occupied?"Occupied. ":"Empty slot. ")+"K6 picks a slot. K1 moves the underline and K2 changes a letter. → saves in this tab only."):
+      presets?(dirty?"Changes protected. Save → keeps your work. Load + play replaces it with the chosen slot.":
+      (info&16384)?"Could not load this slot. Choose another with K6.":
+      "K1 left selects User. K6 browses slots. When LOADED appears, choose SEQ · Edit. A page reload clears the virtual slots."):
+      source?(role!==0?
       "Turn K2 left to PROJECT to record T"+(t+1)+". The role changes immediately and may load the project sound. Leave K1 alone.":
       "PROJECT is ready. Choose SEQ for length or PLAY + REC for a counted take. Apply commits K1 and changing engines can clear steps.") :
       bankedNow?"Top row selects a track. Bottom row toggles mute. Release KNOB BANK to play.":
@@ -361,7 +388,7 @@
       playing?"Tap REC to add keys and drums to the loop. PLAY + REC starts the focused track from step 01.":
       seq?"K2 sets length. K3 selects a voice or drum. K5 moves through Play, Rhythm and Sync. KNOB BANK + SEQ opens Advanced.":
       "Choose PATCH or SEQ to return to the instrument.");
-    return source?"source":fx?"fx":padGrid?(inGroup?"select":"grid"):seq?"play":"";
+    return library?(save?"save":"presets"):source?"source":fx?"fx":padGrid?(inGroup?"select":"grid"):seq?"play":"";
   }
 
   let previousBank;
@@ -372,19 +399,19 @@
     const mode = vm.sim_live_pad_mode(), instruments = vm.sim_smk37_instruments();
     const state=snapshot(), view=transport(state,latched,bankedNow);
     const first=state[1]===1?vm.sim_step_first():0;
-    const grid=view==="grid"||view==="select", source=view==="source";
+    const grid=view==="grid"||view==="select", source=view==="source", library=view==="save"||view==="presets";
     const padTrack=1+((instruments>>3)&7);
     const kit=state[8+(padTrack-1)*20]===2;
     const samples=state[8+(padTrack-1)*20]===5;
     const layout=[bankedNow,view,first,padTrack,kit,samples].join("-");
-    text($("patch"),source?"SOURCE":view==="fx"?"EFFECTS":view?"SEQ":latched?"PATCH ON":"PATCH OFF");
+    text($("patch"),library?view.toUpperCase():source?"SOURCE":view==="fx"?"EFFECTS":view?"SEQ":latched?"PATCH ON":"PATCH OFF");
     text($("track"),"KEYS T"+((instruments&7)+1)+" · PADS T"+(((instruments>>3)&7)+1));
     text($("shift"),(shift>0?"+":"")+shift+" st");
-    text($("guidePage"),guide?"Guide "+guide+"/4 · "+pages[guide]:"");
-    text($("lastPad"),grid?"Grid · "+number(first+1)+"–"+number(first+16):source?"Select an engine":samples?"Sampler · slots 01–08":!kit?"Pads · T"+padTrack:pad?"Pad "+number(pad)+" · "+names[pad-1]+(pad>11?" shares "+number(shared[pad-12]):""):"Play a pad");
-    text($("level"),!grid&&!source&&!samples&&pad?"Pitch "+note+" · Velocity "+velocity:"");
-    text($("rowName"),bankedNow?"TRACK / MUTE":source?"SOUND ENGINE":grid?(view==="select"?"SELECT STEP":"STEP GRID"):kit?"808 PADS":samples?"SAMPLES · T"+padTrack:"PADS · T"+padTrack);
-    text($("padHelp"),bankedNow?"Upper selects · Lower mutes":samples&&!source&&!grid?"Q – I · top row":"Q – I / A – K");
+    text($("guidePage"),guide?"Guide "+guide+"/5 · "+pages[guide]:"");
+    text($("lastPad"),library?"":grid?"Grid · "+number(first+1)+"–"+number(first+16):source?"Select an engine":samples?"Sampler · slots 01–08":!kit?"Pads · T"+padTrack:pad?"Pad "+number(pad)+" · "+names[pad-1]+(pad>11?" shares "+number(shared[pad-12]):""):"Play a pad");
+    text($("level"),!library&&!grid&&!source&&!samples&&pad?"Pitch "+note+" · Velocity "+velocity:"");
+    text($("rowName"),bankedNow?"TRACK / MUTE":library?(view==="save"?"SAVE PROJECT":"PRESET SLOTS"):source?"SOUND ENGINE":grid?(view==="select"?"SELECT STEP":"STEP GRID"):kit?"808 PADS":samples?"SAMPLES · T"+padTrack:"PADS · T"+padTrack);
+    text($("padHelp"),bankedNow?"Upper selects · Lower mutes":library?(view==="save"?"K6 chooses a slot":"Pads choose slots"):samples&&!source&&!grid?"Q – I · top row":"Q – I / A – K");
     text($("bankState"),owners.has("latch")?"Click again to release":bankedNow?"Held":"Hold B or click to latch");
     text($("guide"),guide?"← Exit guide":"← Pin guide");
     text($("guideHint"),!latched?"Select T1 and return to PATCH to use shortcuts.":
@@ -401,12 +428,13 @@
     pads.forEach(({node,name,note},i) => {
       illuminate(node,vm.sim_live_pad_rgb(i));
       if (previousBank===layout) return;
-      const label = bankedNow ? (i<8?"T":"M")+(i%8+1) : source?(engines[i]||"—"):grid?number(first+i+1):samples?(i<8?"S"+(i+1):"—"):kit?names[i]:"Pad "+number(i+1);
+      const label = bankedNow ? (i<8?"T":"M")+(i%8+1) : library?(view==="save"?"—":number(i+1)):source?(engines[i]||"—"):grid?number(first+i+1):samples?(i<8?"S"+(i+1):"—"):kit?names[i]:"Pad "+number(i+1);
       const detail = bankedNow ? (i<8?"Select":"Mute")+" track "+(i%8+1) :
+        library?(view==="save"?"Use K6 for slot selection":"Select slot "+number(i+1)):
         samples&&!source&&!grid?(i<8?"Sample slot "+(i+1)+" · pitch "+samplePitches[i]:"No sample assigned"):
         source||grid||!kit ? label : names[i]+" · pitch "+pitches[i]+(i>=11?" · same sound as "+number(shared[i-11]):"");
       text(name,label);
-      text(note,bankedNow||source||grid?"":samples&&i<8?String(samplePitches[i]):kit?String(pitches[i]):"");
+      text(note,bankedNow||source||grid||library?"":samples&&i<8?String(samplePitches[i]):kit?String(pitches[i]):"");
       node.title = "Pad "+number(i+1)+" · "+detail+" · "+padKeys[i];
       node.setAttribute("aria-label",node.title);
     });
@@ -480,7 +508,11 @@
     if (c==="ArrowLeft"||c==="ArrowRight") {
       if (e.target===$("velocity")||e.target===$("master")) return;
       if (c==="ArrowLeft" && (guidePage()||bankOn())) { e.preventDefault(); guide(); }
-      if (c==="ArrowRight" && guidePage()) { e.preventDefault(); nextPage(); }
+      else if (c==="ArrowRight" && guidePage()) { e.preventDefault(); nextPage(); }
+      else if(!bankOn()){
+        const arrow=$(c==="ArrowLeft"?"leftArrow":"rightArrow");
+        if(!arrow.hidden&&!arrow.disabled){ e.preventDefault(); arrow.click(); }
+      }
       return;
     }
     let control;
@@ -513,7 +545,7 @@
     requestAnimationFrame(animate);
   }
   restart(true);
-  text($("build"),"RC6C · "+module.dataset.build.slice(0,8));
+  text($("build"),"RC6D · "+module.dataset.build.slice(0,8));
   $("panel").disabled = false;
   requestAnimationFrame(animate);
 })();

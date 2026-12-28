@@ -171,7 +171,7 @@ test("onboard guide, track LEDs and semitone gestures use firmware readback", {
   sim.key(60, 85);
   assert.equal(sim.guide("pin").guidePage, 1);
   assert.equal(sim.guide("pin").guidePage, 1);
-  for (const page of start.pagedPatch ? [2, 3, 4, 1] : [2, 3, 1]) {
+  for (const page of start.guidePages === 5 ? [2, 3, 4, 5, 1] : start.pagedPatch ? [2, 3, 4, 1] : [2, 3, 1]) {
     const next = sim.guide("next");
     assert.equal(next.guidePage, page);
     assert.deepEqual(next.notes, [60]);

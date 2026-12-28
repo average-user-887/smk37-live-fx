@@ -709,8 +709,8 @@ static void verify_rc5(void)
     assert(!button_frame(2,1) && live_guide==1);
     /* Release the modifier first. No synthetic home or save. */
     assert(!button_frame(0,0) && !button_frame(2,0));
-    for(unsigned i=0; i<8; ++i) {
-        assert(!button_frame(3,1) && live_guide==(i+1)%4+1);
+    for(unsigned i=0; i<10; ++i) {
+        assert(!button_frame(3,1) && live_guide==(i+1)%5+1);
         assert(!button_frame(3,0));
     }
     assert(!button_frame(2,1) && !button_frame(2,0) && !live_guide);

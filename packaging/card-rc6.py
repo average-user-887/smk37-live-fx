@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Print the one-page Pro RC6C quick reference. No device or network access."""
+"""Print the one-page Pro RC6D quick reference. No device or network access."""
 from argparse import ArgumentParser
 from pathlib import Path
 
@@ -28,9 +28,9 @@ def build(path):
     if path.exists():
         raise FileExistsError(path)
     c = Canvas(str(path), pagesize=A4, invariant=1, pageCompression=1)
-    c.setTitle('Four beats to a loop | SMK-37 Pro Live FX RC6C')
+    c.setTitle('Four beats to a loop | SMK-37 Pro Live FX RC6D')
     c.setAuthor('Live FX contributors')
-    c.setSubject('Sequencer, drum pads, effects and controls for RC6C preview a8707154')
+    c.setSubject('Sequencer, drum pads, effects and controls for RC6D preview 8832b7ec')
 
     def label(x, y, s, size=10, color=INK, face='Helvetica', limit=None, middle=False):
         width = stringWidth(s, face, size)
@@ -59,10 +59,10 @@ def build(path):
     box(M, 23, 18, 8, TEAL, 1)
     box(M + 21, 23, 8, 8, RED, 1)
     bold(M + 37, 31, 'LIVE FX    /    SMK-37 PRO', 10)
-    build_id = 'RC6C PREVIEW    /    a8707154'
+    build_id = 'RC6D PREVIEW    /    8832b7ec'
     bold(R - stringWidth(build_id, 'Helvetica-Bold', 10), 31, build_id, 10, RED)
     bold(M, 67, 'Four beats to a loop', 29)
-    label(M, 87, 'Tap SEQ. On 1/3 PLAY, choose T1 KEYS with K6. Turn K2 down to 16 steps for one bar.', 11)
+    label(M, 87, 'Internal clock at startup. Tap SEQ. On 1/3 PLAY, check T1 KEYS. Turn K2 to 16 steps for one bar.', 11)
     box(M, 101, B, 68, INK, 6)
     bold(M + 14, 122, 'Hold SEQ PLAY and press SEQ REC. Release both.', 14, WHITE)
     for i, n in enumerate('4321'):
@@ -95,7 +95,7 @@ def build(path):
         ('PATCH   Sound', 'Algorithm', 'Feedback', 'Mono / Poly', 'Track level'),
         ('SEQ   1/3 Play', 'Track level', 'Length', 'FM voice / kit part', 'BPM'),
         ('SEQ   2/3 Rhythm', 'Swing', 'Click', 'Count-in', 'Length'),
-        ('EFFECTS   1/3', 'Reverb time', 'Delay FB', 'Return', 'Track level'),
+        ('SEQ   3/3 Sync', 'INT / MIDI', 'BPM', 'Length', 'Clock input'),
     )
     for i, row in enumerate(rows):
         if i == 0 or i % 2:
@@ -104,7 +104,7 @@ def build(path):
             fn = bold if i == 0 or j == 0 else label
             fn(M + offsets[j] + 7, 371 + i * 20, text, 10,
                WHITE if i == 0 else INK, limit=offsets[j + 1] - offsets[j] - 12)
-    label(M, 493, 'Default assignments. Press EFFECTS and turn K5 for Assigned, Shared or Delay. K8 starts at 016 / 127.', 10)
+    label(M, 493, 'EFFECTS opens the mix. F1 cutoff, F2 drive, F3 reverb send, F4 delay send. K8 starts at 016 / 127.', 10)
     label(M, 508, '4/4 only. Each PROJECT track loops at 16, 32, 48 or 64 steps. NEXT applies when that track wraps.', 10)
     rule(521)
     heading(544, 'The 808 kit', 'START AT THE LCD END OF EACH ROW')
@@ -132,26 +132,28 @@ def build(path):
     label(M + 37, 685, 'End REC. Hold KNOB BANK and tap NOTE REPEAT. K3 picks a lane. Pads toggle steps.', 10)
     label(M + 37, 700, 'OCTAVE switches 16-step groups. Repeat the shortcut to play the kit again.', 10)
     rule(713)
-    heading(737, 'Shortcuts', 'HOLD THE FIRST BUTTON, TAP THE SECOND')
+    heading(729, 'Save, reopen and play', 'K5 SHOWS EACH SEQ TITLE FOR 1.2 SECONDS')
     for i, (action, result) in enumerate((
-        ('KNOB BANK + LEFT', 'Open help on PATCH. K5 or RIGHT turns pages. LEFT exits.'),
+        ('RIGHT after REC', 'K6 slot. K1 position, K2 letter. RIGHT saves. Confirm to replace.'),
+        ('LEFT on PATCH', 'K1 left for USER. K6 slot. When LOADED appears, tap SEQ to edit.'),
+        ('KNOB BANK + LEFT', 'PATCH help. K5 or RIGHT turns pages. LEFT exits. SAVE is page 5.'),
         ('KNOB BANK + PATCH', 'For LIVE or OFF, turn K2 to PROJECT. Leave K1 alone. Tap SEQ.'),
-        ('WAIT MIDI', 'SEQ, K5 to 3/3 SYNC. K1 to INT for solo play. Retry PLAY + REC.'),
+        ('WAIT MIDI', 'SEQ, K5 to 3/3 SYNC. K1 left to INT. MIDI lasts until power off.'),
         ('KNOB BANK + SEQ', 'Advanced. K5 for MIDI TRK, MIDI OUT, STEP or LOCKS. SEQ returns.'),
         ('LEFT + SEQ PLAY', 'Panic. Stop, cut held notes and rewind the shared transport.'),
     )):
-        bold(M, 752 + i * 13, action, 10, TEAL)
-        label(M + 132, 752 + i * 13, result, 10)
-    rule(811)
-    label(M, 825, 'Use AUDIO OUT for headphones. Start with low amplifier volume. MIDI OUT carries data.', 9, MUTED)
-    bold(R - 25, 825, '1 / 1', 9, MUTED)
+        bold(M, 743 + i * 11.3, action, 9.5, TEAL)
+        label(M + 132, 743 + i * 11.3, result, 9.5)
+    rule(818)
+    label(M, 831, 'Use AUDIO OUT for headphones. Start with low amplifier volume. MIDI OUT carries data.', 9, MUTED)
+    bold(R - 25, 831, '1 / 1', 9, MUTED)
     c.showPage()
     c.save()
     doc = PdfReader(str(path))
     if len(doc.pages) != 1:
         raise ValueError('Expected one page')
     words = doc.pages[0].extract_text()
-    for word in ('a8707154', 'SEQ PLAY', 'SEQ REC', 'K8  MASTER', 'PROJECT', 'WAIT MIDI', '016 / 127', 'NOTE REPEAT', 'KNOB BANK + SEQ', 'T5 samples', '3/3 SYNC'):
+    for word in ('8832b7ec', 'SEQ PLAY', 'SEQ REC', 'K8  MASTER', 'PROJECT', 'WAIT MIDI', '016 / 127', 'NOTE REPEAT', 'KNOB BANK + SEQ', 'T5 samples', '3/3 SYNC', 'LOADED', 'SAVE is page 5'):
         if word not in words:
             raise ValueError(word)
 

@@ -46,14 +46,14 @@ const chord=()=>{for(const i of [12,16,19])send(1,i,89)};
 const off=()=>{for(const i of [12,16,19])send(1,i,0)};
 render(1050);
 snap("start");en(5);snap("sound");en(8,16);part([15]);chord();snap("played");off();
-b(0,1);tap(2);b(0,0);snap("play");tap(3);snap("helpfx");tap(3);snap("pads");tap(3);snap("seq");tap(2);
+b(0,1);tap(2);b(0,0);snap("play");tap(3);snap("helpfx");tap(3);snap("pads");tap(3);snap("seq");tap(3);snap("saveHelp");tap(2);
 tap(14);snap("fx");en(5);snap("fx2");en(5);snap("fx3");
 reset();tap(17);snap("quick");chord();off();tap(7);snap("rec-drums");part([1,2,11]);snap("take");tap(17);snap("continue");tap(16);
 reset();tap(7);tap(15);en(2,-3);render(500);snap("kit");tap(17);part([1,2,11]);part([1,10]);part([2,4,8]);part([1]);part([1,2,3,4,5,6,7,8,9,10,11]);snap("stack");tap(17);b(0,1);tap(7);b(0,0);en(3,-10);render(850);snap("grid");b(0,1);tap(7);b(0,0);tap(7);render(700);snap("basic");en(6);snap("track");en(5);en(2,1);en(3,1);en(4,-3);snap("rhythm");
 reset();tap(15);tap(17);chord();off();snap("step");tap(17);tap(12);snap("back");
 reset();tap(10);snap("mix");reset();tap(13);snap("quick-edit");reset();b(0,1);tap(12);b(0,0);snap("source");
 reset();tap(7);tap(15);en(2,-3);b(16,1);b(17,1);b(16,0);b(17,0);snap("count");render(1970);snap("record");part([1,2,11]);snap("rhythm-hit");tap(17);snap("record-out");
-for(const [id,names] of [["count-in",["count","record","record-out"]],["strip",["start","sound","played"]],["guide1",["play","helpfx"]],["guide2",["pads","seq"]],["effects",["fx","fx2","fx3"]],["sequencer",["basic","track","rhythm"]],["live",["quick","rec-drums","continue"]],["layers",["kit","stack","grid"]],["routes",["source","mix","quick-edit"]]])png(id,names.map(x=>frames[x]));
+for(const [id,names] of [["count-in",["count","record","record-out"]],["strip",["start","sound","played"]],["guide1",["play","helpfx"]],["guide2",["pads","seq","saveHelp"]],["effects",["fx","fx2","fx3"]],["sequencer",["basic","track","rhythm"]],["live",["quick","rec-drums","continue"]],["layers",["kit","stack","grid"]],["routes",["source","mix","quick-edit"]]])png(id,names.map(x=>frames[x]));
 
 // Recover a saved live-only drum part and an absent external clock.
 // K2 is the only gesture here that changes a role. Do not apply a source.
@@ -75,13 +75,22 @@ png("recovery",["locked","role","sync"].map(name=>frames[name]));
 png("ready",["unlocked","retry","success"].map(name=>frames[name]));
 
 // The UI is navigated through physical gestures in the web build.
-reset();tap(15);snap('perform');en(5);snap('rhythmMain');en(5);snap('syncMain');
-b(0,1);tap(15);b(0,0);snap('midiTrack');en(5);snap('midiOut');
-en(5);snap('stepInfo');en(5);snap('locks');tap(15);snap('returnPlay');
+reset();tap(15);snap('perform');
+en(5);snap('cueRhythm');render(460);snap('rhythmMain');
+en(5);snap('cueSync');render(460);snap('syncMain');
+b(0,1);tap(15);b(0,0);snap('midiTrack');en(5);snap('cueMidi');render(460);snap('midiOut');
+en(5);render(460);snap('stepInfo');en(5);render(460);snap('locks');tap(15);snap('returnPlay');
+reset();tap(15);en(2,-3);tap(17);chord();off();chord();off();tap(17);
+snap('firstNotes');en(5);snap('cueNotes');render(460);snap('editNotes');tap(3);en(6);snap('save');
+tap(3);render(1160);e.sim_boot(2);render(1100);
+tap(3);tap(3);snap('replace');tap(2);tap(2);en(1,-1);snap('recalled');tap(15);snap('reopened');
 reset();tap(15);tap(7);en(6,-3);snap('sampleTrack');
 part([1]);tap(13);snap('sampleEdit');
 b(13,1);render(245);b(13,0);en(5);snap('sampleMore');
 for (const [file, names] of [
+  ['titles', ['firstNotes', 'cueNotes', 'editNotes']],
+  ['cues', ['cueRhythm', 'cueSync', 'cueMidi']],
+  ['projects', ['save', 'replace', 'recalled']],
   ['simple', ['perform', 'rhythmMain', 'syncMain']],
   ['advanced', ['midiTrack', 'midiOut', 'stepInfo', 'locks']],
   ['sampler', ['sampleTrack', 'sampleEdit', 'sampleMore']]

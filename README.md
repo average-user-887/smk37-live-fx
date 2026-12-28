@@ -1,26 +1,40 @@
-# SMK-37 Pro · Live FX RC6C
+# SMK-37 Pro · Live FX RC6D
 
-**Tap SEQ.** Choose a loop length with **K2** and a sound with **K3**. Hold **SEQ PLAY** and tap **SEQ REC**. Play after the fourth click. Tap REC again to hear your loop continue.
+**Switch on and tap SEQ REC to catch an idea.** For a counted start, hold SEQ PLAY and tap SEQ REC. Play when REC appears. Tap REC again to hear the loop continue.
 
-[Player’s guide](docs/play.md) · [Knob map](docs/play.md#read-the-controls) · [Sampler](docs/play.md#play-and-load-samples) · [Layer T5 over T8](docs/play.md#layer-samples-over-drums) · [Hardware results](docs/rc6c-hardware.md) · [Build guide](docs/build.md)
+[Player’s guide](docs/play.md) · [Save and reopen](docs/play.md#save-and-reopen-a-project) · [Groovebox design](docs/groovebox.md) · [Build and test](docs/build.md) · [Qualification](docs/verification.md)
 
-![PLAY, RHYTHM and SYNC in the Live FX RC6C simulator](docs/images/rc6-simple.png)
+![A K5 turn from PLAY to RHYTHM while the same two steps stay on screen](docs/images/rc6-titles.png)
 
-**RC6C · a8707154 · tested on one Pro.** K5 now stops at the ends of three everyday pages. **KNOB BANK + SEQ** opens MIDI TRK, MIDI OUT, STEP and LOCKS. Turn K5 within this group. Tap **SEQ** to return to PLAY. In the STEP and LOCKS editors, entering GRID keeps the editor on screen so tapping a pad selects a step without changing the pattern.
+**Pro build `8832b7ec` is ready for a controlled hardware trial.** It has passed native builds and offline checks. The [most recent physical test](docs/rc6c-hardware.md) was on RC6C. RC6D has no public installer. The [published RC5 release](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5) has [different shortcuts](docs/play.md#if-the-keyboard-still-runs-rc5).
 
-**What passed on the Pro.** With T8 set to PROJECT, the recorder captured all 16 drum inputs across 11 parts and all eight T5 sample slots. A mixed take replayed keys, drums and samples from the same downbeat. External clock loss cleared REC and preserved the take. The [hardware report](docs/rc6c-hardware.md) separates the USB and camera checks from the seven-page simulator test.
+## What changed
 
-For RC6B use the [older hardware report](docs/rc6b-hardware.md) and [seven-page map](docs/play.md#on-rc6b). The [public RC5 installer](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5) has a [different control map](docs/play.md#if-the-keyboard-still-runs-rc5).
+- **Internal clock at every start.** Even an older saved external clock opens on INT. Follow another device for this session with SEQ, K5 to SYNC, K1 right to MIDI. K1 left returns to INT.
+- **Larger page names.** Each actual page change with K5 displays a large title for 1.2 seconds. A double-height label remains below the grid. Cyan marks PLAY, RHYTHM and SYNC. Hold KNOB BANK and tap SEQ for the four amber advanced pages. Tap SEQ alone to return.
+- **Project protection.** The SAVE screen shows the destination name and slot. Every occupied slot asks before replacement. Choosing a preset with unsaved edits leaves the current work in memory. A fifth help page covers saving.
+- **Practice before you flash.** The [offline kit](packaging/README.md) runs the Pro's compiled control code. Loop Studio is silent. Its 16 practice slots survive the virtual restart button and clear when the tab reloads. The separate profile editor offers optional audio and MIDI input.
 
-## If drums play but the loop stays empty
+## Build a first loop
 
-- **Length will not move.** Select T8 PADS with NOTE REPEAT. Hold KNOB BANK and tap PATCH. Leave K1 alone. Turn K2 to PROJECT and tap SEQ. K2 now sets the loop length.
-- **Waiting for MIDI.** For solo playing, turn K5 to SYNC (3/3 in RC6C or 5/7 in RC6B) and set K1 to INT. To follow external equipment, leave the setting alone and supply clock.
-- **Try again.** Hold SEQ PLAY and tap SEQ REC. Wait for REC, then play. If the external clock disappears, RC6B and RC6C turn recording off. On RC6, check REC and disarm it before playing again.
+1. Start with low amplifier volume and connect headphones to the audio output. MIDI OUT carries data. PATCH opens on A01 with master at 016 / 127.
+2. Tap **SEQ**. On **1/3 PLAY** choose **T1 KEYS**, turn **K2** down three clicks from 64 to **16**, then choose an FM program with **K3**. K4 sets the tempo.
+3. Overlap **PLAY + REC**. Let the four beats pass, play a phrase and tap **REC** again. The loop continues.
+4. Tap **NOTE REPEAT** to move to the pad track. Choose **T8 PADS** with K6 if needed. Set its length too. Tap **REC** during playback to overdub. Several drum parts can share a step. Finish with REC.
+5. Turn K6 three steps left from T8 for **T5 PADS**. Pads 01–08 trigger the installed [sample slots](docs/play.md#play-and-load-samples). Load WAVs from a computer. The Pro has no microphone or line-input recorder.
+6. Press **EFFECTS**. Cross the pickup points to use F1 cutoff, F2 drive, F3 reverb send and F4 delay send. K5 changes effect pages. FADER BANK switches to USB DAW CC20–23 and back.
 
-![The RC6C simulator shows a LIVE track, a role change and an external clock wait](docs/images/rc6-recovery.png)
+![Count in, record a drum part and leave the take playing](docs/images/rc6-count-in.png)
 
-See [length and recording help](docs/play.md#if-length-or-recording-is-stuck) for each build.
+**Hearing drums without recorded steps?** Check for LIVE or OFF beside LENGTH. End recording, select the track, hold KNOB BANK and tap PATCH. In SOURCE, leave K1 alone. Set K2 to PROJECT and tap SEQ. The role change can load the project sound. See [recording recovery](docs/play.md#if-length-or-recording-is-stuck).
+
+## Save it and come back
+
+End REC. On PATCH or SEQ tap **→**, choose a slot with **K6**, move the name cursor with K1 and change letters with K2. Tap **→** to save. On **REPLACE SLOT?**, check the existing title. Tap **→** again to replace it or **←** to back out. Wait for **SAVED**. To remember the slot for next time, stop playback, release the keys and pads and leave the Pro idle for three seconds before power-off.
+
+At the next startup, tap **←** from PATCH. Turn **K1 left** to USER, then K6 if you want another slot. On **LOADED**, tap **SEQ** to edit. If you see **EDITS KEPT**, save the current work first. **SEQ PLAY** deliberately loads the selected arrangement over edits.
+
+![Slot choice, overwrite prompt and USER recall](docs/images/rc6-projects.png)
 
 ## One layout
 
@@ -34,33 +48,9 @@ See [length and recording help](docs/play.md#if-length-or-recording-is-stuck) fo
 | EFFECTS | Open Assigned, Shared and Delay | Edit effects and return to SEQ |
 | NOTE REPEAT | Switch to the pad part | Swap keys and pads during a take |
 
-Start with the amplifier low and use the audio output. MIDI OUT carries data. A digital volume number cannot establish actual headphone loudness.
+**Onboard help.** On PATCH ON with GRID off, hold KNOB BANK, tap ← and release both. K5 or → cycles PLAY, FX, PADS, SEQ and SAVE. Use ← to close the guide. Hold KNOB BANK alone for the temporary shortcut view and track colors.
 
-## The first bar
-
-1. **SEQ** opens page 1. Set **K2** to 16. Turn **K3** on an FM track to find a voice.
-2. Hold **SEQ PLAY**, tap **SEQ REC**, then release. Reverse order works as well. Wait for REC after four beats. Play the keys.
-3. Tap **REC** to punch out. Tap **NOTE REPEAT** for T8 and set **K2** there too. Add drums with REC during playback, or overlap PLAY + REC for a counted restart.
-4. For a lane editor, end the take, hold **KNOB BANK** and tap **NOTE REPEAT**. K3 chooses a drum. A pad toggles that part at that step. Repeat the shortcut to return to playable pads.
-
-![Drum track, layered hits and the explicit grid](docs/images/rc6-layers.png)
-
-The kit can stack eleven parts on one step. The 16 physical pads include five alternate triggers. Each cell has one shared velocity. Tracks can loop over one to four bars of 4/4. The new start gesture rewinds the common transport and keeps existing steps. Pitched input can replace a chord on a step. Ordinary live REC allows keys and drums together. The counted gesture filters local attacks to the part in focus. External MIDI follows its configured routing.
-
-## Sample playback
-
-From **T8 PADS** with GRID off, turn **K6 three clicks left**. On the factory **T5 PADS** track the top row plays eight sample slots. Tap PARA to edit. The sequencer stores triggers. A phone or computer records the audio for a new WAV. Use the full Workbench to [back up the shared bank and import your own sounds](docs/play.md#bring-in-a-wav).
-
-![Sample track and both PARA pages in the RC6C simulator](docs/images/rc6-sampler.png)
-
-## Help and practice
-
-On PATCH ON, hold **KNOB BANK** and tap **←**. Turn K5 or press → to see PLAY, FX, PADS and SEQ. Press ← to exit. Open **EFFECTS** directly and turn K5 for its three pages. The four faders start on cutoff, drive, reverb send and delay send. Tap FADER BANK for USB DAW CC20–23. Manual assignments last until restart. See [profiles](docs/profiles.md).
-
-![PLAY and FX guide](docs/images/rc6-guide1.png)
-![PADS and SEQ guide](docs/images/rc6-guide2.png)
-
-The [preview kit](packaging/README.md) contains a silent Loop Studio, the profile editor and an illustrated guide. Loop Studio runs the matched WebAssembly module, including the LCD and sequencer, with no updater or Web MIDI. The editor offers optional local monitoring and MIDI access separately.
+![The three everyday pages with the permanent label under the grid](docs/images/rc6-simple.png)
 
 ## Development
 

@@ -89,7 +89,7 @@ assert.deepEqual(area(8,167,145,7),last);
 assert.equal(data()[10],t1);assert.equal(e.sim_live_effects(),initial);
 key(19,0);key(16,0);key(12,0);pad(1,0);
 bank(()=>tap(2));
-for(let i=1;i<=4;++i){
+for(let i=1;i<=5;++i){
   assert.equal(guide(),i);
   const old=area(136,42,18,7);
   const body=area(8,64,224,146);
@@ -100,8 +100,8 @@ for(let i=1;i<=4;++i){
   tap(3);
 }
 assert.equal(guide(),1);
-turn(5);assert.equal(guide(),2);turn(5,-2);assert.equal(guide(),4);
-turn(5);assert.equal(guide(),1);tap(2);bar(33);
+turn(5);assert.equal(guide(),2);turn(5,-2);assert.equal(guide(),5);
+turn(5);assert.equal(guide(),1);change(-1);tap(2);bar(33);
 assert.ok(patch() && !daw());
 turn(8,-5);assert.equal(data()[10],t1);bar(28);
 turn(8,5);turn(5);turn(4,-5);assert.equal(data()[10],t1-5);bar(33);turn(5,-1);
@@ -110,7 +110,7 @@ tap(12);bar(31);tap(15);assert.equal(data()[1],1);turn(8,-3);assert.equal(vol(),
 tap(12);bar(28);
 change(127);bar(127);e.sim_boot(0);wait(2900);assert.equal(vol(),16);
 reset();bar(16);
-console.log("PASS held chord, last pad, volume on four help pages, bare K8, PATCH return and non-erasing restart");
+console.log("PASS held chord, last pad, volume on five help pages, bare K8, PATCH return and non-erasing restart");
 // Independent instances, identical render schedule and single test key.
 // Gain stays entirely inside WASM. Compare after the native smoothing ramp.
 function probe(n){

@@ -78,7 +78,7 @@ console.log("PASS all 120 drum pairs, two release orders, three outputs, channel
 boot();
 const oct=octave(), revision=e.sim_flash_revision();
 open();tap(3);assert.equal(guide(),2);tap(3);assert.equal(guide(),3);
-tap(3);assert.equal(guide(),4);tap(3);assert.equal(guide(),1);assert.equal(state()[1],0);
+tap(3);assert.equal(guide(),4);tap(3);assert.equal(guide(),5);tap(3);assert.equal(guide(),1);assert.equal(state()[1],0);
 assert.deepEqual(events,[]);
 key(12,61);pad(15,107);tap(2);assert.equal(guide(),0);assert.ok(patch());
 pad(15,0);key(12,0);

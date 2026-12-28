@@ -192,7 +192,8 @@
       left.textContent = guidePage ? "← Exit" : "← Pin guide";
       left.title = guidePage ? "Left arrow closes the guide" : "Hold KNOB BANK, tap ←, then let go";
       byId("guide-right").disabled = !guidePage;
-      byId("guide-page").textContent = (telemetry.pagedPatch ?
+      byId("guide-page").textContent = (telemetry.guidePages === 5 ?
+        ["Guide off", "1/5 Play", "2/5 FX", "3/5 Pads", "4/5 SEQ", "5/5 Save"] : telemetry.pagedPatch ?
         ["Guide off", "1/4 Play", "2/4 FX", "3/4 Pads", "4/4 SEQ"] :
         ["Guide off", "1/3 Play", "2/3 FX", "3/3 Pads"])[guidePage];
       const semitones = (keyShift > 0 ? "+" : "") + keyShift + " st";

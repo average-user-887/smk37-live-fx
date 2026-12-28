@@ -1,6 +1,6 @@
-# Live FX RC6C · corresponding source for SMK-37 Pro
+# Live FX RC6D · corresponding source for SMK-37 Pro
 
-**Pro test build a8707154.** This archive contains the editable project and the prepared source for the native application and WebAssembly simulator. It includes no compiled firmware or vendor binary. See [the RC6C run](project/docs/rc6c-hardware.md) for recording, playback and clock tests on one Pro. Recovery was rehearsed offline. The published RC5 installer belongs to a different revision.
+**Pro test build 8832b7ec.** This archive contains the editable project and the prepared source for the native application and WebAssembly simulator. It includes no compiled firmware or vendor binary. See [RC6D verification](project/docs/verification.md) for the offline tests. The [previous RC6C](project/docs/rc6c-hardware.md) ran on a physical Pro. Recovery was rehearsed offline. The published RC5 installer belongs to a different revision.
 
 ## Structure
 

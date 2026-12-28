@@ -70,8 +70,8 @@ function setLive() {
 // Recreate the saved combination on the bench through the visible UI.
 // Reboot without clearing the simulator's saved settings.
 boot(); external(); setLive(); wait(3200); boot(0);
-assert.deepEqual([page(), role(8), data()[16]], [0, 1, 1]);
-tap(SEQ); tap(PART);
+assert.deepEqual([page(), role(8), data()[16]], [0, 1, 0], 'internal on startup, retain saved role');
+external(); tap(PART);
 const rev = e.sim_flash_revision();
 assert.equal(data()[0], 7);
 for (const [advance, col] of [[0, 1], [1, 3], [1, 2]]) {
@@ -93,7 +93,7 @@ turn(5, -2); turn(2, -3); assert.equal(length(8), 16);
 pair(); check(1, 1); assert.ok(e.sim_count_in() >= 13);
 pad(); assert.equal(mask(8), 0n); arrive();
 pad(); assert.equal(mask(8), 1n); tap(REC); check(1, 0);
-console.log('PASS saved LIVE + external clock, no settings changed on cancel, explicit PROJECT + INT, record T8 at 01');
+console.log('PASS saved LIVE + session MIDI clock, no settings changed on cancel, explicit PROJECT + INT, record T8 at 01');
 
 for (const start of ['patch', 'play-first', 'rec-first', 'stopped-step']) {
   boot(); external();

@@ -42,7 +42,7 @@ async function run(){
         await Promise.all(imgs.map(el=>{el.loading='eager';return el.decode()}));
         return imgs.filter(e=>e.naturalWidth&&e.naturalHeight).length;
       });
-      assert.equal(n,12);
+      assert.equal(n,14);
       assert.equal(await p.locator('#play-and-load-samples').count(),1);
       assert.equal(await p.locator('#layer-samples-over-drums').count(),1);
       assert.match(await p.locator('body').innerText(),/T5 PADS/);
@@ -93,11 +93,28 @@ async function run(){
       if(w===1366||w===390){await p.evaluate(()=>window.scrollTo(0,0));await shot('samples-'+w)}
       await click('patchView');await click('guide');
       for(let tick=0;tick<3;tick++)await click('next');
-      assert.match(await read('guidePage'),/4\/4/);
+      assert.match(await read('guidePage'),/4\/5.*SEQ/);
+      await click('next');
+      assert.match(await read('guidePage'),/5\/5.*Save/);
       await layout('help-'+w);
+      await click('guide'); await click('restart');
+      await click('seqView'); await click('rec');
+      await p.keyboard.press('1'); await click('rec');
+      await click('rightArrow');await turn(6);
+      assert.match(await read('position'),/User 02/);
+      await layout('save-'+w);await click('rightArrow');await click('restart');
+      await click('rightArrow');await click('rightArrow');
+      assert.match(await read('rightArrow'),/Replace 02/);
+      await layout('confirm-'+w);
+      if(w===1366||w===390){await p.evaluate(()=>window.scrollTo(0,0));await shot('confirm-'+w)}
+      await click('leftArrow');await click('leftArrow');await turn(1,false);
+      assert.match(await read('position'),/User 02/);
+      await click('editProject');assert.match(await read('instrumentLine'),/1\/3 PLAY/);
+      assert.ok(await p.locator('#steps .filled').count()>=1);
+      await layout('recall-'+w);
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS guide, three ordinary pages, advanced controls, T5 and four help pages at six widths');
+    console.log('PASS guide, three ordinary pages, advanced controls, T5, five help pages and save / restart / recall at six widths');
   } finally {await browser.close()}
 }
 run().catch(e=>{console.error(e.message.slice(0,350));process.exitCode=1;});

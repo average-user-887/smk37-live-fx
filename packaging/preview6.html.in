@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Four beats to a loop · SMK-37 Pro · Live FX RC6C</title>
+<title>Four beats to a loop · SMK-37 Pro · Live FX RC6D</title>
 <style>
 :root{color-scheme:light;--text:#142f3a;--fg:#355460;--teal:#006e62;--line:#cbdcda;--red:#a64028}
 *{box-sizing:border-box}
@@ -73,11 +73,11 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 <body id="top">
 <header>
 <div class="wrap">
-<div class="line"><span class="brand"><i aria-hidden="true"></i>Live FX &nbsp; / &nbsp; SMK-37 Pro</span><span class="build">RC6C preview &nbsp; · &nbsp; a8707154</span></div>
+<div class="line"><span class="brand"><i aria-hidden="true"></i>Live FX &nbsp; / &nbsp; SMK-37 Pro</span><span class="build">RC6D preview &nbsp; · &nbsp; 8832b7ec</span></div>
 <div class="intro">
 <div>
 <h1>Four beats to a loop</h1>
-<p class="lead">Choose a track, hold <strong>SEQ PLAY</strong> and tap <strong>SEQ REC</strong>. Release both. The count takes you to step 01. Tap REC again to hear your loop continue on the Pro.</p>
+<p class="lead">Power on to internal clock. Hold <strong>SEQ PLAY</strong> and tap <strong>SEQ REC</strong>. Play on step 01. Add drums, shape the sound and save your loop in one of 16 project slots.</p>
 <div class="actions">
 <a href="01-Loop-Studio.html">Open Loop Studio &nbsp; ↗</a>
 <a href="03-Shortcuts.pdf">Shortcut card</a>
@@ -92,11 +92,12 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 </div>
 </div>
 </header>
-<div class="note"><div class="wrap"><span><strong>Try it offline.</strong> Loop Studio is silent. This kit cannot update the keyboard.</span><a href="#on-rc6b">Playing on RC6B? See its controls ↓</a></div></div>
+<div class="note"><div class="wrap"><span><strong>Try it offline.</strong> Loop Studio is silent. This kit cannot update the keyboard.</span><a href="#save-and-reopen-a-project">Try a save and restart ↓</a></div></div>
 <main class="wrap layout">
 <nav aria-label="Guide">
 <b>Player’s guide</b>
 <a href="#record-your-first-loop">First loop</a>
+<a href="#save-and-reopen-a-project">Save and reopen</a>
 <a href="#layer-samples-over-drums">Layer T5 over T8</a>
 <a href="#if-length-or-recording-is-stuck">Length or REC stuck?</a>
 <a href="#choose-a-way-to-record">Recording choices</a>
@@ -119,6 +120,6 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 </article>
 </main>
 <footer><div class="wrap line">
-<p><b>Local RC6C preview.</b> The profile editor offers optional audio and MIDI input. RC6C recorded drums and samples on one Pro over USB. The simulator checks all seven SEQ pages.</p>
+<p><b>Local RC6D preview.</b> The profile editor offers optional audio and MIDI input. These screens come from the RC6D simulator. Hardware qualification is pending.</p>
 <a href="NOTICE.txt">Licenses and build</a></div></footer>
 </body></html>

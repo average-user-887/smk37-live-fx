@@ -84,7 +84,7 @@ function fixture(bundle) {
           // Expose only the local controls, clock and display.
           this.exports={};
           for(const name of ["_initialize","sim_block_frames","sim_render","sim_live_effects",
-              "sim_smk37_state","sim_live_panel","sim_frame_revision","sim_pixels","memory",
+              "sim_smk37_state","sim_live_panel","sim_live_library","sim_frame_revision","sim_pixels","memory",
               "sim_state","sim_count_in","sim_smk37_session","sim_step_first","sim_knobs","sim_lcd_targets","sim_lcd_count",
               "sim_live_pad_mode","sim_smk37_instruments","sim_live_pad_rgb","sim_boot"]) {
             this.exports[name]=engine[name];
@@ -112,14 +112,14 @@ function fixture(bundle) {
   return {$,window,document,key,up,tap,tick,pixelHash,engine,pads,keys,modes,colors,guide,shift,edges,pressed,timers};
 }
 
-test("RC6C unbundled source fails closed without an embedded module",()=>{
+test("RC6D unbundled source fails closed without an embedded module",()=>{
   const {$}=fixture();
   assert.ok($("panel").disabled);
   assert.equal($("warning").hidden,false);
   assert.match($("warning").textContent,/bundle-rc6/);
   assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|WebSocket|mediaDevices|AudioContext|requestMIDIAccess|sim_midi|localStorage|sessionStorage/);
 });
-built("RC6C isolated bundle renders the real LCD, two rows and 37 keys",()=>{
+built("RC6D isolated bundle renders the real LCD, two rows and 37 keys",()=>{
   assert.doesNotMatch(html,/<script src=|<link |https?:\/\/|<!-- RC6-MODULE -->/);
   assert.match(html,/default-src 'none'; script-src 'wasm-unsafe-eval' 'unsafe-inline'/);
   assert.ok(html.includes(read("pad-rc6.css")));
@@ -137,7 +137,7 @@ built("RC6C isolated bundle renders the real LCD, two rows and 37 keys",()=>{
   raw.forEach((v,i)=>data.set([(v>>11)*255/31,((v>>5)&63)*255/63,(v&31)*255/31,255],i*4));
   assert.equal(pixelHash(),hash(data));
 });
-built("RC6C reads all 16 positions, alternate 808 pitches and velocities back from firmware",()=>{
+built("RC6D reads all 16 positions, alternate 808 pitches and velocities back from firmware",()=>{
   const {$,key,up,pads,pressed,engine,colors}=fixture(html);
   const peak=p=>Math.max(...p.match(/../g).map(x=>parseInt(x,16)));
   const notes=[36,38,41,45,48,37,39,56,49,46,42,35,40,43,51,44];
@@ -163,26 +163,26 @@ built("RC6C reads all 16 positions, alternate 808 pitches and velocities back fr
     if(i>=11)assert.ok($("lastPad").textContent.endsWith(["01","02","03","09","11"][i-11]));
   }
 });
-built("RC6C guide pins, cycles all four pages, accepts pads and exits without leaving PATCH",()=>{
+built("RC6D guide pins, cycles all five pages, accepts pads and exits without leaving PATCH",()=>{
   const {$,guide,key,tap,up,tick,pixelHash,colors}=fixture(html);
   key("KeyB");
   assert.equal(colors()[0],"183030");
   tap("ArrowLeft");up("KeyB");
   const screens=new Set();
-  for(const n of [1,2,3,4]) {
+  for(const n of [1,2,3,4,5]) {
     tick(150);screens.add(pixelHash());
     assert.equal(guide(),n);
     tap("KeyK");assert.equal(guide(),n);
     tap("ArrowRight");
   }
-  assert.equal(screens.size,4);
+  assert.equal(screens.size,5);
   assert.equal(guide(),1);
   tap("ArrowLeft");assert.equal(guide(),0);
   $("guide").click();$("next").click();assert.equal(guide(),2);
   $("guide").click();assert.equal(guide(),0);
   assert.equal($("patch").textContent,"PATCH ON");
 });
-built("RC6C jointly held OCT buttons reset the semitone shift, with signed bounds and independent keys",()=>{
+built("RC6D jointly held OCT buttons reset the semitone shift, with signed bounds and independent keys",()=>{
   const {$,shift,key,tap,up,keys,pressed,edges}=fixture(html);
   for(let i=0;i<14;i++)$("minus").click();
   assert.equal(shift(),-12);
@@ -198,7 +198,7 @@ built("RC6C jointly held OCT buttons reset the semitone shift, with signed bound
   assert.equal(pressed(keys[16]),false);
   up("Digit1");assert.deepEqual(edges.at(-1),[1,12,0]);
 });
-built("RC6C supports saved lighting layouts and the return from a non-PATCH track",()=>{
+built("RC6D supports saved lighting layouts and the return from a non-PATCH track",()=>{
   const {$,modes,tap,pressed,colors}=fixture(html);
   for(const i of [1,3,2,0]) {
     modes[i].click();
@@ -216,7 +216,7 @@ built("RC6C supports saved lighting layouts and the return from a non-PATCH trac
   assert.equal($("home").hidden,true);
   $("guide").click();assert.ok(pressed($("guide")));
 });
-built("RC6C releases shared owners, lost captures, keyboard holds, hidden pages and delayed activations",()=>{
+built("RC6D releases shared owners, lost captures, keyboard holds, hidden pages and delayed activations",()=>{
   const {$,key,up,tap,window,document,pads,keys,edges,pressed,timers}=fixture(html);
   const down=(node,n)=>node.emit("pointerdown",{button:0,pointerId:n});
   key("KeyQ");
@@ -244,7 +244,7 @@ built("RC6C releases shared owners, lost captures, keyboard holds, hidden pages 
   }
 });
 
-built("RC6C master sends direct K8 detents and preserves bindings",()=>{
+built("RC6D master sends direct K8 detents and preserves bindings",()=>{
   const {$,engine,edges,key,up,tick}=fixture(html);
   const slider=$("master");
   const input=n=>{slider.value=String(n);slider.oninput();tick(100)};
@@ -260,7 +260,7 @@ built("RC6C master sends direct K8 detents and preserves bindings",()=>{
   $("restart").click();assert.equal(adc(),129);
   $("seqView").click();input(12);assert.deepEqual(edges.at(-1),[4,7,-4]);
 });
-built("RC6C sequencer controls reflect the actual engine, length, source choice and recorded tracks",()=>{
+built("RC6D sequencer controls reflect the actual engine, length, source choice and recorded tracks",()=>{
   const {$,engine,tap,tick}=fixture(html);
   const press=id=>$(id).click();
   const turn=(k,up)=>$("encoderStrip").children[k-1].children[up?3:2].click();
@@ -289,7 +289,7 @@ built("RC6C sequencer controls reflect the actual engine, length, source choice 
   assert.ok(!$("transport").hidden);assert.equal($("patch").textContent,"PATCH ON");
 });
 
-built("RC6C direct K5 pages, dedicated EFFECTS, PATCH return and master",()=>{
+built("RC6D direct K5 pages, dedicated EFFECTS, PATCH return and master",()=>{
   const {$,engine,tick}=fixture(html);
   const rotate=(k,up=true)=>$("encoderStrip").children[k-1].children[up?3:2].click();
   const field=k=>$("encoderStrip").children[k-1].children[1].textContent;
@@ -304,7 +304,7 @@ built("RC6C direct K5 pages, dedicated EFFECTS, PATCH return and master",()=>{
   assert.equal(engine.sim_smk37_state()>>>16,226);
   $("fxView").click();assert.match(title(),/BANKS/);
 });
-built("RC6C Quick REC layers and PLAY + REC gates input until step one",()=>{
+built("RC6D Quick REC layers and PLAY + REC gates input until step one",()=>{
   const {$,engine,tick,tap}=fixture(html);
   const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
   const active=t=>Array.from(state().slice(20+(t-1)*20,28+(t-1)*20)).some(Boolean);
@@ -320,7 +320,7 @@ built("RC6C Quick REC layers and PLAY + REC gates input until step one",()=>{
   $("rec").click();assert.equal(state()[4],0);assert.equal(state()[14],1);
 });
 
-built("RC6C take recovers a LIVE drum track and MIDI clock using the visible controls",()=>{
+built("RC6D take recovers a LIVE drum track and MIDI clock using the visible controls",()=>{
   const {$,engine,tick,tap}=fixture(html);
   const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
   const turn=(k,up=true)=>$("encoderStrip").children[k-1].children[up?3:2].click();
@@ -350,7 +350,7 @@ built("RC6C take recovers a LIVE drum track and MIDI clock using the visible con
   tap("KeyQ");tick(40);press("rec");assert.ok(fired());
   assert.equal(state()[4],0);assert.equal(state()[14],1);
 });
-built("RC6C makes OFF explicit, keeps K1 pending and returns to length with SEQ",()=>{
+built("RC6D makes OFF explicit, keeps K1 pending and returns to length with SEQ",()=>{
   const {$,engine}=fixture(html);
   const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
   const turn=(k,up=true)=>$("encoderStrip").children[k-1].children[up?3:2].click();
@@ -364,7 +364,7 @@ built("RC6C makes OFF explicit, keeps K1 pending and returns to length with SEQ"
   turn(2,false);assert.equal(state()[209],48);
 });
 
-built("RC6C ordinary and advanced groups use the same K5 detents as the panel",()=>{
+built("RC6D ordinary and advanced groups use the same K5 detents as the panel",()=>{
   const {$,pressed,tap,engine}=fixture(html);
   const title=match=>assert.match($("instrumentLine").textContent,match);
   const next=()=>$("encoderStrip").children[4].children[3].click();
@@ -393,7 +393,7 @@ built("RC6C ordinary and advanced groups use the same K5 detents as the panel",(
   press("grid");press("advanced");press("advanced");title(/1\/3 PLAY/);
   assert.ok(!pressed($("advanced")));
 });
-built("RC6C T5 shows the eight sample slots and tracks separate GRID and bank commands",()=>{
+built("RC6D T5 shows the eight sample slots and tracks separate GRID and bank commands",()=>{
   const {$,tap,engine,pads}=fixture(html);
   const press=id=>$(id).click();
   const t5=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225)[20+4*20];
@@ -412,4 +412,28 @@ built("RC6C T5 shows the eight sample slots and tracks separate GRID and bank co
   press("bank");assert.equal($("rowName").textContent,"SAMPLES · T5");
   for(let i=0;i<3;i++)$("encoderStrip").children[5].children[3].click();
   assert.equal($("rowName").textContent,"808 PADS");assert.equal(t5(),255);
+});
+
+built("RC6D saves through the panel, protects the slot on restart and opens USER without starting playback",()=>{
+  const {$,engine,tap,tick}=fixture(html);
+  const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
+  const turn=(k,up=true)=>$("encoderStrip").children[k-1].children[up?3:2].click();
+  const press=id=>$(id).click();
+  const page=()=>state()[1];
+  press("seqView"); press("rec");
+  assert.ok($("rightArrow").disabled);
+  tap("Digit1"); tick(120);press("rec"); assert.equal(state()[20],1);
+  press("rightArrow");assert.equal(page(),8);turn(6);
+  assert.match($("position").textContent,/User 02/);turn(2);
+  press("rightArrow");tick(2600);assert.equal(page(),1);
+  press("restart");assert.equal(page(),0);assert.equal(state()[20],0);
+  assert.equal(state()[16],0);const rev=engine.sim_flash_revision();
+  press("rightArrow");press("rightArrow");assert.equal(page(),8);
+  assert.match($("rightArrow").textContent,/Replace 02/);
+  assert.equal(rev,engine.sim_flash_revision());
+  press("leftArrow");press("leftArrow");assert.equal(page(),16);
+  turn(1,false);assert.equal(state()[20],1);
+  press("editProject");assert.equal(page(),1);
+  assert.equal(state()[14],0);assert.equal(state()[20],1);
+  assert.equal(rev,engine.sim_flash_revision());
 });

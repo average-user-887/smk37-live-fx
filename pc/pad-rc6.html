@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SMK-37 Pro · Live FX RC6C · Performance panel</title>
+<title>SMK-37 Pro · Live FX RC6D · Performance panel</title>
 <link rel="stylesheet" href="pad-rc6.css">
 </head>
 <body>
 <main id="instrument">
   <header>
-    <div><p class="eyebrow"><i aria-hidden="true"></i>SMK-37 PRO &nbsp; / &nbsp; LIVE FX RC6C</p>
+    <div><p class="eyebrow"><i aria-hidden="true"></i>SMK-37 PRO &nbsp; / &nbsp; LIVE FX RC6D</p>
       <h1>Loop studio</h1></div>
     <div class="identity"><strong>Silent simulator</strong><span id="build">Starting…</span></div>
   </header>
@@ -41,6 +41,9 @@
         <button id="rhythm" aria-pressed="false">Rhythm · 2/3</button>
         <button id="advanced" aria-pressed="false" title="Hold KNOB BANK and tap SEQ">Advanced</button>
         <button id="source" title="KNOB BANK and PATCH">Source</button>
+        <button id="leftArrow" title="From PATCH, press the left arrow for presets">← Presets</button>
+        <button id="rightArrow" title="Open the save screen on this virtual Pro">Save →</button>
+        <button id="editProject" hidden>SEQ · Edit</button>
       </div>
       <span id="status" role="status">NO REC</span>
       <div class="line"><strong id="instrumentLine"></strong><small id="position"></small></div>
@@ -124,6 +127,14 @@
     </div>
   </details>
   <details>
+    <summary>Save and reopen a loop</summary>
+    <div class="tips">
+      <div><h2>Save a take</h2><p>End REC. Press <b>Save →</b> and choose a slot with K6. Use K1 to move the underline and K2 to change the letter. Press → to write. An occupied slot asks once more. Press ← to back out.</p></div>
+      <div><h2>Return to your session</h2><p>Restart the virtual Pro. On PATCH, select <b>← Presets</b> and turn K1 left to USER. K6 browses slots. When LOADED appears, choose <b>SEQ · Edit</b>. Browsing protects unsaved edits. SEQ PLAY replaces them.</p></div>
+      <div><h2>Where it lives</h2><p>The virtual Pro keeps 16 slots across its own Restart button. Reloading or closing the tab clears them. The real Pro stores its slots on the keyboard. Its samples are shared across projects.</p></div>
+    </div>
+  </details>
+  <details>
     <summary>Pages and sample slots</summary>
     <div class="tips">
       <div><h2>Everyday controls</h2><p>Press SEQ. K5 moves between Play, Rhythm and Sync. The four values on each screen belong to K1–K4. K6 selects a track. K8 stays on master volume.</p></div>
@@ -140,7 +151,7 @@
       </div>
       <div><h2>Control</h2>
         <p>Hold <kbd>B</kbd> or click <b>KNOB BANK</b>. The upper pads select tracks. The lower pads toggle mute. Release the bank to play. If a track leaves PATCH, use <b>Return to T1</b>.</p>
-        <p>While on PATCH, hold <kbd>B</kbd> and tap <kbd>←</kbd> to pin the guide. Tap <kbd>→</kbd> to cycle Play, FX, Pads and SEQ. Tap <kbd>←</kbd> to exit. You can play with the guide open.</p>
+        <p>While on PATCH, hold <kbd>B</kbd> and tap <kbd>←</kbd> to pin the guide. Tap <kbd>→</kbd> to cycle Play, FX, Pads, SEQ and Save. Tap <kbd>←</kbd> to exit. You can play with the guide open.</p>
       </div>
       <div><h2>Adjust</h2>
         <p>Hold <kbd>B</kbd> and tap <kbd>−</kbd> or <kbd>=</kbd> to shift one semitone, up to 12 in either direction. Hold both with <kbd>B</kbd> to reset.</p>

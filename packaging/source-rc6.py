@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build a local RC6C corresponding-source ZIP from a clean Git checkout."""
+"""Build a local RC6D corresponding-source ZIP from a clean Git checkout."""
 from argparse import ArgumentParser
 from hashlib import sha256
 from io import BytesIO
@@ -16,8 +16,8 @@ sys.path.insert(0, str(PROJECT / 'tools'))
 from check_candidate import BUILD, verify
 from prepare import read_kit, UPSTREAM
 
-PREFIX = 'SMK37-Live-FX-RC6C/'
-ARCHIVE = 'SMK37-Live-FX-RC6C-corresponding-source.zip'
+PREFIX = 'SMK37-Live-FX-RC6D/'
+ARCHIVE = 'SMK37-Live-FX-RC6D-corresponding-source.zip'
 
 
 def ensure(condition, reason):
@@ -75,7 +75,7 @@ def main():
     ensure(all(inputs.get(k) == v for k, v in upstream.items() if k.startswith('sdk/')),
            'The SDK must match OPEN exactly')
     manifest = {}
-    changes = ['Live FX RC6C for SMK-37 Pro, 28 December 2026', 'Revision ' + revision,
+    changes = ['Live FX RC6D for SMK-37 Pro, 28 December 2026', 'Revision ' + revision,
                'Prepared build ' + BUILD, 'M-VAVE OPEN base ' + UPSTREAM, '']
     for name, data in sorted(inputs.items()):
         binary = b'\0' in data

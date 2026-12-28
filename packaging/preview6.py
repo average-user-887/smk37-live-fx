@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build a local SMK-37 Pro RC6C practice kit. No device or network access."""
+"""Build a local SMK-37 Pro RC6D practice kit. No device or network access."""
 from argparse import ArgumentParser
 from base64 import b64encode
 from hashlib import sha256
@@ -75,7 +75,7 @@ def reference():
             result.append(f'<h{n} id="{slug}">{inline(title)}</h{n}>')
         elif s.startswith('!['):
             image = re.fullmatch(r'!\[(.+)\]\(images/(rc6-[a-z0-9-]+\.png)\)', s)
-            ensure(image, 'Only local RC6C LCD strips are expected')
+            ensure(image, 'Only local RC6D LCD strips are expected')
             alt, filename = image.groups()
             png = (DOCS / 'images' / filename).read_bytes()
             ensure(png.startswith(b'\x89PNG\r\n\x1a\n'), 'Invalid LCD strip')
@@ -109,7 +109,7 @@ def reference():
             result.append(f'</{kind}>')
         else:
             result.append('<p>' + inline(s) + '</p>')
-    ensure(figures == 12, 'Expected twelve real LCD captures')
+    ensure(figures == 14, 'Expected fourteen real LCD captures')
     template = contents(HERE / 'preview6.html.in')
     ensure(template.count('<!-- REFERENCE -->') == 1, 'Invalid guide template')
     return template.replace('<!-- REFERENCE -->', '\n'.join(result))
@@ -159,22 +159,22 @@ def archive_kit(dest, archive):
     write(dest / 'SHA256SUMS.txt', entries['SHA256SUMS.txt'])
     with ZipFile(archive, 'x') as out:
         for name, data in sorted(entries.items()):
-            z = ZipInfo('SMK37-Live-FX-RC6C-Preview/' + name, (2026, 12, 28, 0, 0, 0))
+            z = ZipInfo('SMK37-Live-FX-RC6D-Preview/' + name, (2026, 12, 28, 0, 0, 0))
             out.writestr(z, data, compress_type=ZIP_DEFLATED, compresslevel=9)
     with ZipFile(archive) as check:
         ensure(len(check.namelist()) == len(entries) and check.testzip() is None, 'Invalid ZIP')
         for k, data in entries.items():
-            ensure(check.read('SMK37-Live-FX-RC6C-Preview/' + k) == data, 'ZIP mismatch ' + k)
+            ensure(check.read('SMK37-Live-FX-RC6D-Preview/' + k) == data, 'ZIP mismatch ' + k)
     print(f'{archive.name}  {len(entries)} entries  SHA-256 {sha256(archive.read_bytes()).hexdigest()}')
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('tree', type=Path, help='Prepared RC6C directory with the reference build')
+    parser.add_argument('tree', type=Path, help='Prepared RC6D directory with the reference build')
     parser.add_argument('dest', type=Path, help='Fresh practice folder outside the prepared tree')
     args = parser.parse_args()
     tree, dest = args.tree.resolve(), args.dest.resolve()
-    archive = dest.with_name('SMK37-Live-FX-RC6C-Preview.zip')
+    archive = dest.with_name('SMK37-Live-FX-RC6D-Preview.zip')
     if dest.exists() or archive.exists() or dest.is_relative_to(tree) or not tree.is_dir():
         parser.error('Choose a prepared directory and a fresh destination outside it with room for a new ZIP.')
     run(TOOL / 'check_candidate.py', tree)
@@ -190,16 +190,16 @@ def main():
         file = 'profiles/' + name + '.json'
         write(dest / file, (PROJECT / 'pc' / file).read_bytes())
     write(dest / 'NOTICE.txt',
-          'SMK-37 Pro Live FX RC6C preview a8707154\n'
+          'SMK-37 Pro Live FX RC6D preview 8832b7ec\n'
           'Open 00-Start-here.html after extraction. No firmware image or installer is included.\n'
           'Loop Studio uses local simulation. The profile editor has optional audio and MIDI input.\n'
-          'RC6C USB recording was tested on one Pro. This practice kit runs on a computer.\n\n'
+          'RC6D is an offline-tested candidate. Hardware qualification is pending.\n\n'
           'Simulator SHA-256  ' + sha256(wasm.read_bytes()).hexdigest() + '\n'
           'Prepared from the M-VAVE OPEN application, revision 931d8c0b8c07b0f8ab7a3b4904553a34575e18db.\n'
           'Live FX independent code is MIT. The OPEN application and adapter are GPLv3 with the\n'
           'manufacturer linking permission. SDK and third-party components keep their own terms.\n'
           'See the licenses folder. Keep the matching source archive with this local preview.\n'
-          'Source archive  SMK37-Live-FX-RC6C-corresponding-source.zip\n')
+          'Source archive  SMK37-Live-FX-RC6D-corresponding-source.zip\n')
     verify_guide(guide, dest)
     write(dest / HOME, guide)
     archive_kit(dest, archive)

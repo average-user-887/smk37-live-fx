@@ -219,7 +219,7 @@
         screen: "", program: null, daw: false, latched: false, patchAvailable: false,
         portsAvailable: typeof vm?.sim_midi_ports === "function", shiftHeld,
         panelAvailable: typeof vm?.sim_live_panel === "function",
-        pagedPatch, soundPage: false, master: null, guidePage: 0, keyShift: 0, lastPad: null, padColors: [],
+        pagedPatch, guidePages: vm?.sim_live_guide_pages?.() || (pagedPatch ? 4 : 3), soundPage: false, master: null, guidePage: 0, keyShift: 0, lastPad: null, padColors: [],
         heldPads: Array.from(heldPads).sort((a, b) => a - b),
         usb: !!vm && !!(portMask & 2), ble: !!vm && !!(portMask & 4)
       };
@@ -250,7 +250,7 @@
           state.padColors = Array.from({ length: 16 }, (_, i) => vm.sim_live_pad_rgb(i) & 0xffffff);
         }
       }
-      state.screen = state.guidePage ? "GUIDE " + state.guidePage + (pagedPatch ? "/4" : "/3") :
+      state.screen = state.guidePage ? "GUIDE " + state.guidePage + "/" + state.guidePages :
         shiftHeld ? "SHORTCUTS" : patch ? "PATCH" : page === "quick" ? "DX7 QUICK EDIT" : "TRACK FX";
       state.pickup = state.pickup.map((_, i) => !!(mask & (1 << i)));
       const slots = patch ? [...profile.fx.slice(0, 4), ...profile.quick.slice(4)] : profile[page];
