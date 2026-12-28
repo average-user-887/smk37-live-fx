@@ -9,7 +9,7 @@
 3. For standalone use turn K5 four clicks right to **5/7 SYNC/LOOP** and set K1 to **INT**. For external MIDI clock keep MIDI and start its source first. Return to PLAY. Overlap **SEQ PLAY + SEQ REC**, release both and enter on REC after four beats. Tap REC to finish with playback still running.
 4. For samples, start at T8 PADS. Turn K6 three clicks left to **T5 PADS** on the factory project. Play 01–08 on the upper row. [Sampler controls and WAV instructions](play.md#play-and-load-samples) apply to RC6B as well.
 
-RC6B still uses [seven SEQ pages](play.md#on-rc6b). For a step selection enable GRID before going to STEP INFO or LOCKS. Enabling GRID in the editor on RC6B can return to PLAY where a pad toggles a note.
+RC6B still uses [seven SEQ pages](https://github.com/average-user-887/smk37-live-fx/blob/5023dbf1a241bf7ecdfa8e493878ad90b7294911/docs/play.md#on-rc6b). For a step selection enable GRID before going to STEP INFO or LOCKS. Enabling GRID in the editor on RC6B can return to PLAY where a pad toggles a note.
 
 ## Evidence from one Pro
 

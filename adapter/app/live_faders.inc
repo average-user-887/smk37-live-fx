@@ -16,7 +16,13 @@ static const uint8_t compiled_bindings[16] = LIVE_MAPPING_DEFAULTS;
 static uint8_t bindings[16];
 static live_pickup live_slots[4];
 static unsigned live_owner, live_pending;
-unsigned live_latched, live_daw, live_sound, live_single;
+unsigned live_latched, live_daw, live_sound, live_single, live_map;
+static unsigned binding_row(void)
+{
+    /* PATCH faders, PATCH sound knobs, PARA faders, assigned FX knobs. */
+    static const uint8_t rows[] = {8,4,0,12};
+    return rows[live_map-1];
+}
 static live_daw_state live_cc;
 static unsigned live_usb;
 
@@ -27,7 +33,8 @@ static unsigned live_base(unsigned mode, unsigned slot)
 
 unsigned live_binding(unsigned slot)
 {
-    return bindings[live_base(smk37_live_page(), slot) + slot];
+    return live_map ? bindings[binding_row() + (slot & 3U)] :
+        bindings[live_base(smk37_live_page(), slot) + slot];
 }
 
 static void live_clear(void)
@@ -85,15 +92,14 @@ const char *live_target_label(unsigned index)
     return index < sizeof labels / sizeof labels[0] ? labels[index] : "";
 }
 
-/* USB-only volatile profile import. The caller checks source and any active
- * file transfer. Require a physical two-button hold for every change. */
+/* A volatile USB import needs a deliberate physical hold on an assignment
+ * screen. The panel captures this hold so it cannot change the DAW route. */
 int live_profile(const uint8_t *input, unsigned n, uint8_t *out, unsigned *length)
 {
     static const uint8_t tag[4] = {'L','F','X',1};
     if (n) {
-        unsigned current_page = smk37_live_page();
-        if (n != 20 || memcmp(input, tag, 4) || physical_buttons != 3 ||
-            !current_page || current_page > LIVE_PLAY) return -1;
+        if (n != 20 || memcmp(input, tag, 4) || physical_buttons != 2 ||
+            !live_map || live_guide || smk37_live_page() != LIVE_AUX) return -1;
         for (unsigned i = 4; i < n; ++i) if (input[i] >= LIVE_PARAMETER_COUNT) return -1;
         memcpy(bindings, input + 4, 16);
         live_clear();
@@ -104,6 +110,12 @@ int live_profile(const uint8_t *input, unsigned n, uint8_t *out, unsigned *lengt
     return 0;
 }
 
+unsigned live_chord_size;
+unsigned live_hold(unsigned *elapsed)
+{
+    *elapsed = fm1_millis() - hold_since;
+    return single_button ? single_button - 1U : 0U;
+}
 const char *live_keys(void)
 {
     static char display[36];
@@ -111,8 +123,9 @@ const char *live_keys(void)
     unsigned count = 0;
     for (unsigned i = 0; i < 37; ++i)
         if (held_notes[i].note < 128) notes[count++] = held_notes[i].note;
+    live_chord_size = 0;
     if (!count) return NULL;
-    live_notes_text(display, notes, count);
+    live_chord_size = live_notes_format(display, notes, count);
     return display;
 }
 
@@ -163,33 +176,25 @@ static int live_handle(unsigned slot, int value)
 {
     const unsigned mode = live_sync();
     const unsigned rotary = slot >= 4;
-    if (rotary && (!mode || mode == LIVE_AUX || mode == LIVE_MENU ||
-        (mode == LIVE_PLAY && !live_latched && !(physical_buttons & 1U)))) return 0;
-    if (mode == LIVE_MENU) return 1;
-    /* Navigation and physical controls arrive in the same scan. The screen
-     * applies SELECT/PAGE/PRESET only after reading this batch. */
-    if (!mode && physical_buttons == (1U << 10) && !live_pending && !panel.keys)
-        return 0; /* The held MIX overlay owns its faders after navigation. */
-    if (live_pending || (physical_buttons & ~3U) || panel.keys) {
+    if (live_guide) return 1;
+    if (live_pending || physical_buttons || panel.keys) {
         live_clear();
         return 1;
     }
-    if (!mode) return 0;
-    unsigned base = live_base(mode, slot);
-    if (physical_buttons & 1U) {
-        if (mode == LIVE_AUX) { live_clear(); return 1; }
+    if (live_map) {
         if (rotary && value) {
-            /* SHIFT chooses the corresponding fader. Hold BANK as well
-             * to choose the encoder. Rebinding alone never edits a sound. */
-            unsigned dest = (physical_buttons & 2U) ? slot : slot - 4;
-            base = live_base(mode, dest);
-            unsigned next = live_rebind(bindings[base + dest], value);
-            bindings[base + dest] = (uint8_t)next;
-            live_notice(dest, (unsigned)next, 0, 0, 3);
+            unsigned dest = binding_row() + slot - 4;
+            bindings[dest] = (uint8_t)live_rebind(bindings[dest], value);
+            live_notice(dest & 7U,bindings[dest],0,0,3);
         }
         live_clear();
         return 1;
     }
+    if (rotary && (!mode || mode == LIVE_AUX || mode == LIVE_MENU ||
+        (mode == LIVE_PLAY && !live_latched))) return 0;
+    if (mode == LIVE_MENU) return 1;
+    if (!mode) return 0;
+    unsigned base = live_base(mode, slot);
     const unsigned t = smk37_screen_track();
     if (!rotary && live_daw) {
         if (!live_usb) return 1;
@@ -207,6 +212,12 @@ static int live_handle(unsigned slot, int value)
         !groove_midi_setting(t, 3)) goto blocked;
     groove_get_view(t, 0, &v);
     if (mode == LIVE_QUICK && !live_latched && v.type != GROOVE_DX7) goto blocked;
+    /* A drum lock can temporarily replace the engine's LEVEL. Keep absolute
+     * pickup blocked for it. The relative encoder edits the unlocked base. */
+    if (field==3 && v.type==GROOVE_808 && v.ready && rotary) {
+        groove_control_edit(t,0,value,0);
+        return 1;
+    }
     current = (unsigned)live_read_value(field, t, &v, NULL);
     if (current > maximum) goto blocked;
     int delta;
@@ -267,14 +278,13 @@ static void live_voice(unsigned id, int value)
 /* Coalesce only sound-shaping controls. Do not delay key / pad releases,
  * transport, navigation, master volume or either wheel. */
 static struct {
-    unsigned active, changed, mask, bank_down;
+    unsigned active, changed, mask;
     int data[8];
 } live_batch;
 
 void live_begin_scan(void)
 {
     live_batch.mask = live_batch.changed = 0;
-    live_batch.bank_down = physical_buttons & 1U;
     live_batch.active = 1;
 }
 
@@ -289,7 +299,7 @@ static int live_queue(unsigned kind, unsigned id, int value)
         value = value < -32767 ? -32767 : value > 32767 ? 32767 : value;
     } else {
         if (kind == SMK37_BUTTON || (kind == SMK37_ENCODER && id < 7 && value) ||
-            (kind == SMK37_PAD && (physical_buttons & 1U))) live_batch.changed = 1;
+            (kind == SMK37_PAD && (physical_buttons & (1U<<10)))) live_batch.changed = 1;
         return 0;
     }
     live_batch.data[slot] = value;

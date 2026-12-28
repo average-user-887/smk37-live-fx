@@ -20,7 +20,6 @@ function event(kind, key, value, ms) {
 }
 const button = (n, v) => event(0, n, v);
 const tap = n => { button(n, 1); button(n, 0); };
-const bank = n => { button(0, 1); tap(n); button(0, 0); };
 const turn = (n, ticks) => event(4, n - 1, ticks, 78);
 const key = () => { event(1, 12, 44); event(1, 12, 0); };
 const pad = () => { event(3, 0, 45); event(3, 0, 0); };
@@ -33,11 +32,11 @@ function check(play, rec) {
   const view = data();
   assert.deepEqual([view[14], view[4]], [play, rec], 'transport / record');
 }
-function pair(first = PLAY) {
-  button(first, 1); tap(PLAY + REC - first); button(first, 0);
-}
+const GLOBE=10;
+function open(){ tap(GLOBE); assert.equal(page(),6); tap(LEFT); assert.equal(page(),16); }
+function save(){ tap(GLOBE); assert.equal(page(),6); tap(RIGHT); assert.equal(page(),8); }
 function external() {
-  tap(SEQ); turn(5, 2); turn(1, 1); turn(5, -2);
+  button(GLOBE,1);event(1,16,56);event(1,16,0);button(GLOBE,0);
   assert.equal(data()[16], 1);
 }
 function arrive() {
@@ -69,10 +68,10 @@ function afterPowerOn() {
   assert.ok(e.sim_live_effects() & 65536);
 }
 function stored(slotNo) {
-  tap(LEFT); assert.equal(page(),16); turn(1,-1);
+  open();
   assert.equal(info() & 32,0); assert.equal(slot(),slotNo);
   assert.ok(info() & 2048);
-  tap(SEQ); assert.equal(page(),1);
+  tap(GLOBE); assert.equal(page(),1);
 }
 boot(); afterPowerOn();
 const first = flash();
@@ -81,22 +80,22 @@ equal(flash(),first,'clock only wrote storage');
 assert.equal(data()[16],1);
 tap(PATCH); tap(14); tap(SEQ); assert.equal(data()[16],1);
 boot(2); afterPowerOn(); equal(flash(),first,'restart wrote storage');
-tap(REC); check(1,1); key(); tap(REC); check(1,0); tap(PLAY);
+tap(REC); check(1,1); arrive(); key(); tap(REC); check(1,0); tap(PLAY);
 assert.notEqual(mask(1),0n);
-console.log('PASS clock stays MIDI in session, reboots INT without writing, immediate Quick REC');
+console.log('PASS clock stays MIDI in session, reboots INT without writing, one-tap REC');
 for (const part of [1,5,8]) {
   boot(); tap(SEQ);
   if (part!==1) { tap(PART); if(part===5) turn(6,-3); }
   assert.equal(data()[0],part-1); assert.equal(role(part),0);
   const hit=part===1?key:pad;
-  turn(2,-3); pair(); check(1,1); assert.ok(e.sim_count_in()>=13);
+  turn(2,-4); tap(REC); check(1,1); assert.ok(e.sim_count_in()>=13);
   hit(); assert.equal(mask(part),0n);
   arrive(); hit(); assert.equal(mask(part),1n);
-  tap(RIGHT); assert.equal(page(),1); check(1,1);
+  tap(GLOBE); tap(RIGHT); assert.equal(page(),6); check(1,1);
   tap(REC); tap(PLAY); check(0,0);
-  tap(REC); tap(RIGHT); assert.equal(page(),1); check(0,1); tap(REC);
-  tap(RIGHT); assert.equal(page(),8); turn(6,part-1);
-  const bytes=project(); tap(RIGHT); wait(3500);
+  tap(SEQ); tap(LEFT); tap(REC); tap(GLOBE); tap(RIGHT); assert.equal(page(),6); check(0,1); tap(REC);
+  tap(RIGHT); assert.equal(page(),8); if (part>1) turn(4,part-1);
+  const bytes=project(); tap(GLOBE); wait(3500);
   assert.equal(page(),1); const snapshot=flash(); boot(2); afterPowerOn();
   stored(part); equal(project(),bytes,'T'+part+' through power cycle');
   assert.equal(mask(part),1n);
@@ -112,23 +111,23 @@ for(let i=1;i<=16;i++) {
   tap(SEQ); if(data()[0]) tap(PART);
   assert.equal(data()[0],0); turn(2,-4); assert.equal(length(1),16);
   turn(3,1); turn(4,1);
-  tap(14); turn(3,2); turn(4,3); turn(5,1); turn(1,-1);turn(3,2);
-  tap(SEQ); tap(REC); key(); tap(REC);
+  tap(14); turn(3,2); turn(4,3); tap(RIGHT); turn(1,-1);turn(3,2);
+  tap(SEQ); tap(REC); arrive(); key(); tap(REC);
   tap(PART); if (data()[0]===7) turn(6,-3);
   assert.equal(data()[0],4);tap(REC); pad(); tap(REC);
   turn(6,3); assert.equal(data()[0],7);
-  tap(REC); pad(); tap(REC);
-  tap(RIGHT);assert.equal(page(),8);
-  if(i>1)turn(6,1);
+  tap(REC); pad(); tap(REC); tap(PLAY);
+  save();
+  if(i>1)turn(4,1);
   assert.equal(slot(),i); assert.equal(info()&2048,0);
   turn(1,1); turn(2,1);
   saved[i]=project(); assert.equal(saved[i][3852],4);
   if(i>1)assert.ok(!saved[i-1].equals(saved[i]));
-  tap(RIGHT); wait(3050); assert.equal(page(),1);assert.equal(dirty(),false);
+  tap(GLOBE); wait(3050); assert.equal(page(),1);assert.equal(dirty(),false);
   const image=flash(); boot(2); afterPowerOn(); assert.equal(mask(1),0n);
-  tap(RIGHT);assert.equal(slot(),i); tap(RIGHT);
+  save();assert.equal(slot(),i); tap(GLOBE);
   assert.equal(page(),8); assert.ok(warning());
-  tap(LEFT); assert.equal(page(),0); assert.ok(!warning());
+  tap(PATCH); assert.equal(page(),0); assert.ok(!warning());
   equal(flash(),image,'cancel changed slot '+i);
   stored(i); equal(project(),saved[i],'recall slot '+i);
   equal(flash(),image,'load current slot '+i);
@@ -136,52 +135,53 @@ for(let i=1;i<=16;i++) {
 }
 console.log('PASS 16 named slots, recorded tracks, sound and FX, reboot, cancel and recall, all 4264 bytes each');
 boot(2); stored(16);
-tap(RIGHT); const before=flash();
-for(const [knob,delta] of [[6,-1],[7,1],[1,1],[2,1]]) {
-  tap(RIGHT); assert.ok(warning()); turn(knob,delta);
+save(); const before=flash();
+for(const [knob,delta] of [[4,-1],[4,1],[1,1],[2,1]]) {
+  tap(GLOBE); assert.ok(warning()); turn(knob,delta);
   assert.ok(!warning()); assert.equal(page(),8);
 }
-tap(RIGHT);assert.ok(warning());
+tap(GLOBE);assert.ok(warning());
 equal(flash(),before,'destination or name edit bypassed confirmation');
-tap(LEFT);assert.ok(dirty());
-tap(LEFT);assert.equal(page(),16);
-const edited=project();turn(6,-1);assert.equal(slot(),15);
+tap(PATCH);assert.ok(dirty());
+open();
+const edited=project();turn(4,-1);assert.equal(slot(),15);
 assert.ok(dirty());equal(project(),edited,'preset scrolling discarded edits');
+tap(GLOBE);assert.ok(warning());equal(project(),edited,'dirty open skipped its warning');
 tap(SEQ);equal(project(),edited,'SEQ ignored pending edits');
-tap(RIGHT);assert.equal(slot(),16);tap(RIGHT);assert.ok(warning());
-tap(RIGHT);wait(3120);
+save();assert.equal(slot(),16);tap(GLOBE);assert.ok(warning());
+tap(GLOBE);wait(3120);
 assert.equal(page(),1);assert.equal(dirty(),false);
 assert.ok(!edited.equals(saved[16]));saved[16]=edited;
 boot(2);stored(16);equal(project(),edited,'explicit replace did not persist');
-tap(LEFT);tap(LEFT);assert.equal(page(),16);
 for(let i=15;i>=1;--i) {
-  turn(6,-1);assert.equal(slot(),i);equal(project(),saved[i],'neighbor changed '+i);
+  open();turn(4,-1);assert.equal(slot(),i);tap(GLOBE);
+  assert.equal(page(),1);equal(project(),saved[i],'neighbor changed '+i);
 }
-console.log('PASS K1, K2, K6 and K7 disarm replacement, dirty browse keeps edits, explicit replace leaves 15 neighbors intact');
+console.log('PASS K1, K2, K4 disarm replacement, dirty browse keeps edits, explicit replace leaves 15 neighbors intact');
 
 // The project and the browser's last-slot preference have different lifetimes.
 // Simulate a restart after a completed save, never a power cut during a write.
 for (const mode of ['playing', 'stopped', 'stop-after-save']) {
   for (const delay of [0, 100, 3050]) {
     boot(); afterPowerOn();
-    tap(SEQ); turn(2, -3); tap(PATCH); tap(REC); key(); tap(REC);
+    tap(SEQ); turn(2, -4); tap(PATCH); tap(REC); arrive(); key(); tap(REC);
     check(1, 0); assert.notEqual(mask(1), 0n);
     if (mode === 'stopped') tap(PLAY);
-    tap(RIGHT); assert.equal(page(), 8); turn(6, 1);
+    save(); turn(4, 1);
     assert.equal(slot(), 2); turn(1, 1); turn(2, 1);
     const bytes = project();
-    tap(RIGHT); assert.equal(page(), 1); assert.equal(dirty(), false);
+    tap(GLOBE); assert.equal(page(), 1); assert.equal(dirty(), false);
     check(mode === 'stopped' ? 0 : 1, 0);
     if (mode === 'stop-after-save') tap(PLAY);
     wait(delay);
     const snapshot = flash();
     boot(2); afterPowerOn();
     equal(flash(), snapshot, 'restart changed user data');
-    tap(LEFT); turn(1, -1);
+    open();
     const remembered = mode !== 'playing' && delay === 3050;
     assert.equal(slot(), remembered ? 2 : 1, 'last slot ' + mode + ' ' + delay);
-    if (!remembered) turn(6, 1);
-    assert.equal(slot(), 2);
+    if (!remembered) turn(4, 1);
+    assert.equal(slot(), 2); tap(GLOBE); assert.equal(page(),1);
     equal(project(), bytes, 'slot 02 ' + mode + ' ' + delay);
   }
 }

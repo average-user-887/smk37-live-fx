@@ -14,16 +14,32 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "931d8c0b8c07b0f8ab7a3b4904553a34575e18db"
 TREE = "a14b65ee81ef9064d8d047f5c6caf4ea6360fa0acbab8822d56117924fc544c2"
+PANEL = (
+    "panel_state.inc",
+    "panel_canvas.inc",
+    "panel_layout.inc",
+    "panel_steps.inc",
+    "panel_mix.inc",
+    "panel_sound.inc",
+    "panel_radio.inc",
+    "panel_display.inc",
+    "panel_instruments.inc",
+    "panel_projects.inc",
+    "panel_values.inc",
+    "panel_controls.inc",
+    "panel_web.inc",
+)
 PATCHED = {
     "app/audio_output.c": "9fc919138db3ca3b80810c4b6178197bf2469767b6eb0a2de00965c224bda266",
     "app/board/panel.c": "55ba9d786a63f7bc2743370cbe04f656a153ccaf0ba0037c34a7ddaff7721673",
-    "app/board/wheel.inc": "33a86dda7cef49b2937e4962e733c4e26410bbd9ea2cff967531c03ddf01701e",
+    "app/board/wheel.inc": "c49758a56d1b20b55d75658fef7159fcbe91760c0d646aa24bbd5e4a21aee8ea",
     "app/midi_router.c": "214f83e2fd88c556dd1fb0ef73646bd494fdbf851a9ee3f818c56f0a82a91e86",
-    "app/project.c": "fafeae7bbed5f8eb0be6e96ccce6fd9811ff5782ae0cd28c6f9482a7c9640706",
-    "app/screen.c": "848416e7c6fad41935b2c28675deda8503e13cae77b211e3c4be6fd04dd0f9c8",
-    "app/smk37_controls.c": "1739d4c9789f73e124f72deb6045dfce2c4c5e8338de4a5ce5ae90382eb9d1f4",
+    "app/project.c": "3924e8b351c23b1d745c0d233815366456cc8e529e71b50581bc96f82bdfee2a",
+    "app/screen.c": "f402d896c746b129aed0e1db24258424a0327114d6108489cd34aeb324d38718",
+    "app/smk37_controls.c": "663834bdb19b892b18439cf40c0e2c2f60313acde7d0ca9b784c7800fef18592",
     "app/transfer.c": "989d1cc54141110857496777bc851951a69420665777e1a1649aeed5772aea4f",
-    "web/engine/Simulator.c": "dc64461facf11c05cbd2f3379441d0d0d7fc4e91d00d9b0960ae6bd4c6b29650"
+    "web/engine/sequencer.c": "2791e4081e1e0d481224e5cf3208dc1ce729c165f5c3951c450bd2eda5c26c01",
+    "web/engine/Simulator.c": "d3e26069733a59e54b42fa7f9d2f012a9a583ca9223ac1562d71319bc46e2e0b"
 }
 
 
@@ -64,6 +80,10 @@ def prepare(archive, output, profile=None, voices=128):
     for options in (["--check"], []):
         subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "apply",
                         "--no-index", *options, str(patch)], cwd=output, check=True)
+    # Compile one standalone Pro panel translation unit. Check its complete
+    # bytes with the other inputs before packing the display captions.
+    sources = (ROOT / "adapter" / "app" / f for f in PANEL)
+    (output / "app/screen.c").write_bytes(b"\n".join(f.read_bytes() for f in sources))
     for name, expected in PATCHED.items():
         if hashlib.sha256((output / name).read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected bytes in {name} after {patch.name}")

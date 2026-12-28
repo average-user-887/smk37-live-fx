@@ -8,15 +8,6 @@ const z = require("node:zlib");
 const assert = require("node:assert/strict");
 const d = path.resolve(process.argv[3]);
 fs.mkdirSync(d, {recursive:false});
-const bytes = fs.readFileSync(process.argv[2]);
-const mod = new WebAssembly.Module(bytes);
-assert.deepEqual(WebAssembly.Module.imports(mod), []);
-const e = new WebAssembly.Instance(mod,{}).exports;
-e._initialize();
-e.sim_boot(3);
-e.sim_midi_capture(1);
-const render = (n=64) => { while (n--) { e.sim_render(); while(e.sim_midi_output()){} } };
-const send = (k,i,v) => { assert.equal(e.sim_smk37(k,i,v),0); render(30) };
 const u32 = n => {const a=Buffer.alloc(4);a.writeUInt32BE(n>>>0,0);return a};
 const chunk = (id,data) => {
  const b=Buffer.concat([Buffer.from(id),data]); let crc=-1;
@@ -34,65 +25,95 @@ function png(filename,list,scale=2) {
  }
  fs.writeFileSync(path.join(d,filename+".png"),Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",Buffer.concat([u32(W),u32(H),Buffer.from([8,2,0,0,0])])),chunk("IDAT",z.deflateSync(out)),chunk("IEND",Buffer.alloc(0))]));
 }
-const pixels=()=>new Uint16Array(e.memory.buffer,e.sim_pixels(),57600).slice();
-const frames={};
-const snap=name=>{render(95);const pic=pixels();frames[name]=pic;png(name,[pic]);};
-const b=(i,v)=>send(0,i,v), tap=i=>{b(i,1);b(i,0)};
 
-const en=(k,v=1)=>send(4,k-1,v);
-const reset=()=>{e.sim_boot(3);render(1100)};
-const part=(ids)=>{for(const i of ids)send(3,i-1,102);for(const i of ids)send(3,i-1,0)};
-const chord=()=>{for(const i of [12,16,19])send(1,i,89)};
-const off=()=>{for(const i of [12,16,19])send(1,i,0)};
-render(1050);
-snap("start");en(5);snap("sound");en(8,16);part([15]);chord();snap("played");off();
-b(0,1);tap(2);b(0,0);snap("play");tap(3);snap("helpfx");tap(3);snap("pads");tap(3);snap("seq");tap(3);snap("saveHelp");tap(2);
-tap(14);snap("fx");en(5);snap("fx2");en(5);snap("fx3");
-reset();tap(17);snap("quick");chord();off();tap(7);snap("rec-drums");part([1,2,11]);snap("take");tap(17);snap("continue");tap(16);
-reset();tap(7);tap(15);en(2,-3);render(500);snap("kit");tap(17);part([1,2,11]);part([1,10]);part([2,4,8]);part([1]);part([1,2,3,4,5,6,7,8,9,10,11]);snap("stack");tap(17);b(0,1);tap(7);b(0,0);en(3,-10);render(850);snap("grid");b(0,1);tap(7);b(0,0);tap(7);render(700);snap("basic");en(6);snap("track");en(5);en(2,1);en(3,1);en(4,-3);snap("rhythm");
-reset();tap(15);tap(17);chord();off();snap("step");tap(17);tap(12);snap("back");
-reset();tap(10);snap("mix");reset();tap(13);snap("quick-edit");reset();b(0,1);tap(12);b(0,0);snap("source");
-reset();tap(7);tap(15);en(2,-3);b(16,1);b(17,1);b(16,0);b(17,0);snap("count");render(1970);snap("record");part([1,2,11]);snap("rhythm-hit");tap(17);snap("record-out");
-for(const [id,names] of [["count-in",["count","record","record-out"]],["strip",["start","sound","played"]],["guide1",["play","helpfx"]],["guide2",["pads","seq","saveHelp"]],["effects",["fx","fx2","fx3"]],["sequencer",["basic","track","rhythm"]],["live",["quick","rec-drums","continue"]],["layers",["kit","stack","grid"]],["routes",["source","mix","quick-edit"]]])png(id,names.map(x=>frames[x]));
-
-// Recover a saved live-only drum part and an absent external clock.
-// K2 is the only gesture here that changes a role. Do not apply a source.
-reset();tap(15);en(5,2);en(1,1);en(5,-2);tap(7);b(0,1);tap(12);b(0,0);
-en(2,1);tap(15);render(500);snap("locked");
-const both=()=>{b(16,1);tap(17);b(16,0)};
-both();snap("role");
-en(2,-1);tap(15);both();snap("sync");
-en(1,-1);en(5,-2);en(2,-3);render(720);snap("unlocked");
-both();snap("retry");
-for (let i=0; i<1040 && e.sim_count_in(); i++) render(1);
-assert.equal(e.sim_count_in(),0);
-for (const v of [75,0]) {
-  for (const id of [0,1]) assert.equal(e.sim_smk37(3,id,v),0);
-  render(8);
+const {panel}=require('./panel-rig.cjs');
+const {e,labels,data,stats,boot,tap,wait,hold,key,pad,hit,turn,step,arrows,setup,
+   save,source,user,press,release,playing,writing,steps,project}=panel();
+const screens={};
+function snap(id,ms=120){
+  wait(ms);
+  assert.equal(stats(0),0);
+  assert.ok(!(id in screens));
+  screens[id]=new Uint16Array(e.memory.buffer,e.sim_pixels(),57600).slice();
+  console.log(id,labels().filter(x=>x.trim()).slice(0,8).join(' '));
 }
-snap("success");
-png("recovery",["locked","role","sync"].map(name=>frames[name]));
-png("ready",["unlocked","retry","success"].map(name=>frames[name]));
-
-// The UI is navigated through physical gestures in the web build.
-reset();tap(15);snap('perform');
-en(5);snap('cueRhythm');render(460);snap('rhythmMain');
-en(5);snap('cueSync');render(460);snap('syncMain');
-b(0,1);tap(15);b(0,0);snap('midiTrack');en(5);snap('cueMidi');render(460);snap('midiOut');
-en(5);render(460);snap('stepInfo');en(5);render(460);snap('locks');tap(15);snap('returnPlay');
-reset();tap(15);en(2,-3);tap(17);chord();off();chord();off();tap(17);
-snap('firstNotes');en(5);snap('cueNotes');render(460);snap('editNotes');tap(3);en(6);snap('save');
-tap(3);render(1160);e.sim_boot(2);render(1100);
-tap(3);tap(3);snap('replace');tap(2);tap(2);en(1,-1);snap('recalled');tap(15);snap('reopened');
-reset();tap(15);tap(7);en(6,-3);snap('sampleTrack');
-part([1]);tap(13);snap('sampleEdit');
-b(13,1);render(245);b(13,0);en(5);snap('sampleMore');
-for (const [file, names] of [
-  ['titles', ['firstNotes', 'cueNotes', 'editNotes']],
-  ['cues', ['cueRhythm', 'cueSync', 'cueMidi']],
-  ['projects', ['save', 'replace', 'recalled']],
-  ['simple', ['perform', 'rhythmMain', 'syncMain']],
-  ['advanced', ['midiTrack', 'midiOut', 'stepInfo', 'locks']],
-  ['sampler', ['sampleTrack', 'sampleEdit', 'sampleMore']]
-]) png(file, names.map(k=>frames[k]));
-console.log("LCD renders",Object.keys(frames));
+function tones(ids,vel=80,percussion=false){
+  const down=percussion?pad:key;
+  for(const id of ids)down(id,vel);
+  for(const id of ids)down(id,0);
+}
+function notes(){
+  step();tap(17);
+  tones([12],43);tones([15],83);tones([12,16,19],104);tones([6],54);
+  turn(7,1);tones([20],87);tones([19],29);turn(7,4);tones([16],94);tones([13],58);
+  tap(17);tap(15);
+}
+function kit(){
+  tap(7);step();turn(7,-20);tap(17);
+  for(const [ids,vel] of [[[1,6],85],[[1],120],[[6],55],[[],0],[[2,5,1],94],[[],0],[[],0],
+      [[6],50],[[4],102],[[],0],[[],0],[[5,4],62],[[1,2,3,4,5],95],[[],0],[[1],100]]){
+    if(ids.length)tones(ids,vel,true);else turn(7);
+  }
+  tap(17);tap(15);
+}
+snap('home');
+for(const i of [12,16,19])key(i);
+snap('chord');tap(3);snap('sound');
+for(const i of [12,16,19])key(i,0);
+tap(12);hit(16);snap('velocity',260);
+tap(7);hit(1);snap('pads',1540);hit(2);snap('snare',720);
+boot();tap(17);snap('count4',90);snap('count1',1480);snap('recording',390);
+assert.ok(playing() && writing());
+boot();tap(15);snap('empty');notes();snap('melody',1600);
+assert.ok(steps(1));arrows(1);snap('bigRhythm');snap('rhythm',1380);
+arrows(1);snap('bigSync');snap('internal',1320);arrows(1);snap('bigTrk');
+setup(13);snap('channels',1610);
+turn(3,-1);snap('ports');arrows(1);snap('status',1500);
+arrows(1);snap('locks',1420);arrows(1);turn(7,-11);snap('step',1410);
+tap(15);kit();snap('kit',1450);
+assert.ok(steps(8));
+hold(7);snap('padGrid',1440);arrows(-1);hit(13);snap('stack',1440);
+hold(7);tap(15);turn(6,-3);assert.equal(data()[0],4);
+turn(7,-18);arrows(-1);tap(17);tones([1],109,true);turn(7);tones([3],64,true);
+turn(7,4);tones([5,2],96,true);tap(17);tap(15);snap('samples',1480);
+assert.ok(steps(5));tap(7);tap(10);hit(2);hit(14);snap('mix',1600);
+hit(2);hit(14);tap(3);turn(4);const name="NIGHT RUN   ", base="UNTITLED    ";
+for(let i=0;i<name.length;++i){
+  if(i)turn(1);
+  const delta=(name[i]===" "?64:name.charCodeAt(i))-(base[i]===" "?64:base.charCodeAt(i));
+  if(delta)turn(2,delta);
+}
+turn(1,-11);snap('save',1400);assert.ok(labels().includes(name));
+const before=project();tap(10);snap('saved',265);wait(2300);
+save();tap(10);snap('replace');tap(12);boot(2);
+user();snap('open');tap(10);snap('reloaded',320);
+assert.deepEqual(project(),before);
+boot();tap(7);turn(6,-3);hit(1);snap('slots',1460);tap(13);snap('sampleEdit');
+hold(13);arrows(1);snap('sampleMore');
+boot();tap(14);snap('effects');arrows(1);snap('shared');arrows(1);snap('delay');
+arrows(1);snap('mapF');arrows(1);snap('mapK');arrows(2);snap('mapFx');
+tap(12);hold(13);hit(2);snap('operator');tap(9);snap('envelope');arrows(1);snap('lfo');
+boot();tap(7);source();turn(2,1);tap(15);tap(17);snap('role');
+turn(2,-1);snap('fixed');tap(15);setup();wait(2350);tap(17);snap('wait');
+boot();tap(0);for(let n=1;n<=9;++n){assert.equal(stats(7),n);snap('guide'+n);tap(3);}
+for(const [file,ids] of Object.entries({
+  ready:'home chord sound',
+  'count-in':'count4 count1 recording',
+  sequencer:'empty melody kit',
+  layers:'melody kit samples',
+  simple:'melody rhythm internal',
+  titles:'bigRhythm bigSync bigTrk',
+  advanced:'channels ports status',
+  grid:'padGrid stack step',
+  projects:'save replace open',
+  memories:'mix saved reloaded',
+  sampler:'slots sampleEdit sampleMore',
+  recovery:'role fixed wait',
+  strip:'velocity pads snare',
+  effects:'effects shared delay',
+  assignments:'mapF mapK mapFx',
+  tone:'operator envelope lfo',
+  guide1:'guide1 guide2 guide3',
+  guide2:'guide4 guide5 guide6',
+  guide3:'guide7 guide8 guide9'
+})) png(file,ids.split(' ').map(k=>screens[k]));

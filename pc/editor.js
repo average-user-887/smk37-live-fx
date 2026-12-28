@@ -122,7 +122,7 @@
       }
       shiftButton.disabled = !telemetry.latched && !telemetry.panelAvailable;
       shiftButton.setAttribute("aria-pressed", String(telemetry.shiftHeld));
-      shiftButton.title = !shiftButton.disabled ? "Hold for onboard shortcuts and track colors (Space or Enter)" :
+      shiftButton.title = !shiftButton.disabled ? "Hold for track colors (Space or Enter)" :
         "Select PATCH for onboard shortcuts";
       if (!telemetry.shiftHeld) forgetShift();
     }
@@ -182,20 +182,21 @@
       const { latched, guidePage, keyShift, lastPad, shiftHeld, padColors, heldPads } = telemetry;
       const patchButton = byId("panel-patch");
       patchButton.setAttribute("aria-pressed", String(latched));
-      patchButton.textContent = latched ? "PATCH on" : "PATCH off";
+      const modern=telemetry.guidePages===9;
+      patchButton.textContent = latched ? "PATCH" : "Go to PATCH";
       byId("panel-hint").textContent = shiftHeld ?
-        "Track colors show T1–T8 for tracks and M1–M8 for mutes. Release KNOB BANK to return." : latched ?
-        "Pin and OCT hold KNOB BANK for you. Hold KNOB BANK alone for help and track colors." :
-        "Turn PATCH on for the guide and semitone controls. Hold KNOB BANK alone for help and track colors.";
+        "Track colors show T1–T8 above their mute states. Release KNOB BANK to return." : latched ?
+        modern ? "Tap KNOB BANK for Help. Hold for track colors. K5 sets semitones." :
+        "Use the guide and pitch controls for this build." : "Choose PATCH for Help and semitone controls.";
       const left = byId("guide-left");
       left.disabled = !latched;
-      left.textContent = guidePage ? "← Exit" : "← Pin guide";
-      left.title = guidePage ? "Left arrow closes the guide" : "Hold KNOB BANK, tap ←, then let go";
+      left.textContent = guidePage ? "Close" : "Help";
+      left.title = modern ? "Tap KNOB BANK" : "Toggle the virtual guide";
       byId("guide-right").disabled = !guidePage;
-      byId("guide-page").textContent = (telemetry.guidePages === 5 ?
-        ["Guide off", "1/5 Play", "2/5 FX", "3/5 Pads", "4/5 SEQ", "5/5 Save"] : telemetry.pagedPatch ?
-        ["Guide off", "1/4 Play", "2/4 FX", "3/4 Pads", "4/4 SEQ"] :
-        ["Guide off", "1/3 Play", "2/3 FX", "3/3 Pads"])[guidePage];
+      const names=modern ? ["Play","Rec","Pads","FX","Save","MIDI","Grid","Tone","Mix"] :
+        ["Play","FX","Pads","SEQ","Save","MIDI"];
+      byId("guide-page").textContent = guidePage ?
+        guidePage + "/" + telemetry.guidePages + " " + names[guidePage-1] : "Guide off";
       const semitones = (keyShift > 0 ? "+" : "") + keyShift + " st";
       byId("oct-value").textContent = semitones;
       byId("oct-reset").setAttribute("aria-label", semitones + " · Reset semitones to zero");
@@ -241,7 +242,10 @@
       byId("panel-guide").addEventListener("keydown", event => {
         if (!["ArrowLeft", "ArrowRight"].includes(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
-        if (!event.repeat) byId(event.code === "ArrowLeft" ? "guide-left" : "guide-right").click();
+        if (event.repeat) return;
+        if (event.code==="ArrowLeft" && telemetry.guidePages===9) {
+          if (telemetry.guidePage) sendVirtual(sim=>sim.guide("prev"));
+        } else byId(event.code==="ArrowLeft"?"guide-left":"guide-right").click();
       });
       for (const [id, step] of [["oct-minus", -1], ["oct-reset", 0], ["oct-plus", 1]]) {
         byId(id).addEventListener("click", () => {
@@ -476,7 +480,6 @@
 
     const banks = [];
     let previewProgram = 0;
-    let previousPage = "quick";
     const currentProgram = () => virtual ? telemetry?.program : previewProgram;
     const activeSlots = () => page === "patch" ? [...strips, ...banks] : strips;
     function controlIndex(slot) {
@@ -946,9 +949,7 @@
         setStatus("The current simulator supports DX7 Quick and Track FX only.", true);
         return;
       }
-      if (next === "patch" && page === next) next = previousPage;
-      if (next === page) return;
-      if (next === "patch") previousPage = page;
+      if (next === page && next !== "patch") return;
       releasePads();
       page = next;
       learning = null;
@@ -980,7 +981,7 @@
       const note = byId("surface-note");
       note.classList.toggle("learning", learning !== null);
       const patchHint = virtual && !telemetry.pagedPatch ? "Choose a bank with K1–K4. Cross the gold marks for pickup." :
-        "K5 switches Banks and Sound. Both use K1–K4. K8 is master. Cross the gold marks for pickup.";
+        "← and → switch Banks and Sound. Both use K1–K4. K8 is master. Cross the gold marks for pickup.";
       const hint = page === "patch" ? patchHint : virtual ? virtualHint : normalHint;
       note.textContent = learning === null ? hint :
         "Move a MIDI control for " + learnLabel(learning) + ". Esc cancels.";

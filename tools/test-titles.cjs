@@ -1,115 +1,70 @@
 // SPDX-License-Identifier: MIT
-// Drive the compiled keyboard through ordinary panel events. Input is local
-// to this WebAssembly instance. No firmware communication or host persistence.
 'use strict';
-const fs = require('node:fs');
-const assert = require('node:assert/strict');
-const mod = new WebAssembly.Module(fs.readFileSync(process.argv[2]));
-assert.deepEqual(WebAssembly.Module.imports(mod), []);
-const e = new WebAssembly.Instance(mod, {}).exports;
-e._initialize();
-const data = () => Buffer.from(new Uint8Array(e.memory.buffer, e.sim_state(), 225));
-function wait(ms = 46) {
-  const count = Math.ceil(44.1 * ms / e.sim_block_frames());
-  for (let b = count; b > 0; --b) e.sim_render();
-}
-const boot = (mode = 3) => { e.sim_boot(mode); wait(2680); };
-function event(kind, key, value, ms) {
-  assert.equal(e.sim_smk37(kind, key, value), 0);
-  wait(ms);
-}
-const button = (n, v) => event(0, n, v);
-const tap = n => { button(n, 1); button(n, 0); };
-const bank = n => { button(0, 1); tap(n); button(0, 0); };
-const turn = (n, ticks) => event(4, n - 1, ticks, 78);
-
-const lcd = () => new Uint16Array(e.memory.buffer,e.sim_pixels(),57600).slice();
-const area = (frame, from, to) => frame.slice(240 * from, 240 * to);
-const same = (left,right,why) => {
-  const pos = left.findIndex((v,i)=>v!==right[i]);
-  assert.equal(pos,-1,why+' at '+(pos%240)+','+Math.floor(pos/240));
-};
-const name = () => {
-  const d=Buffer.from(new Uint8Array(e.memory.buffer,e.sim_lcd_targets(),e.sim_lcd_count()*64));
-  const read=(i)=>d.subarray(i,i+16).toString('ascii').split('\0')[0];
-  for(let i=0;i<d.length;i+=64) if(read(i+32)==='SEQ PAGE') {
-    assert.deepEqual([0,4,8,12].map(j=>d.readInt32LE(i+j)),[6,178,228,17]);
-    return read(i+48);
-  }
-  assert.fail('missing SEQ title hit area');
-};
-const main=['1/3 PLAY','2/3 RHYTHM','3/3 SYNC'];
-const advanced=['A1/4 MIDI TRK','A2/4 MIDI OUT','A3/4 STEP','A4/4 LOCKS'];
-const seq=15;
-const fillA=0x07ff,fillB=0xfd20;
-function title(text) {
-  assert.equal(name(),text);
-  const a=lcd(), color=text.startsWith('A')?fillB:fillA;
-  const w=text.length*6, start=120-9*text.length;
-  assert.ok(start>=0&&6+w*2<167);
-  const at=(x,y)=>a[y*240+x];
+const {assert,panel}=require('./panel-rig.cjs');
+const {e,data,turn,press,release,tap,wait,hold,key,pad,hit,play,steps,step,arrows,boot,status,labels,has,stats,box,guide,patch}=panel();
+const ranks=[0,2,4,5,6,3,1];
+const titles=['PLAY','RHYTHM','SYNC','MIDI TRK','MIDI OUT','LOCKS','STEP'];
+const lcd=()=>new Uint16Array(e.memory.buffer,e.sim_pixels(),57600).slice();
+function check(rank) {
+  const title=titles[rank];
+  assert.equal(stats(6),ranks[rank]+1);assert.equal(stats(3),ranks[rank]);
+  has(title,'< '+(rank+1)+'/7 >');
+  const big=lcd();
+  wait(955);assert.equal(stats(6),ranks[rank]+1);
+  wait(300);assert.equal(stats(6),0);has('SEQ  '+title);
+  const settled=lcd();
+  assert.deepEqual(settled.slice(0,20*240),big.slice(0,20*240));
+  assert.deepEqual(settled.slice(50*240),big.slice(50*240));
   let marks=0;
-  for(let y=0;y<7;++y)for(let x=0;x<w;++x) {
-    const ink=at(6+x*2,179+y*2);
-    assert.ok(ink===0||ink===color);
-    if(ink)++marks;
+  for(let y=0;y<7;y++)for(let x=0;x<title.length*6;x++){
+    const ink=settled[(28+y*2)*240+67+x*2];
+    assert.ok(ink===0xff9a||ink===0x0841);
+    if(ink===0xff9a)marks++;
     for(let i=0;i<2;++i)for(let j=0;j<2;++j)
-      assert.equal(at(6+x*2+i,179+y*2+j),ink,'persistent type');
+      assert.equal(settled[(28+y*2+j)*240+67+x*2+i],ink);
     for(let i=0;i<3;++i)for(let j=0;j<3;++j)
-      assert.equal(at(start+x*3+i,44+y*3+j),ink?0:color,'inverted title '+text);
+      assert.equal(big[(24+y*3+j)*240+7+x*3+i],ink===0xff9a?0xfd64:0x0841,title);
   }
-  assert.ok(marks>40);
-  for(const x of [0,239])for(let y=43;y<66;++y)assert.equal(at(x,y),color);
+  assert.ok(marks>28);
 }
-for (const list of [main,advanced]) {
-  boot(); tap(seq); if(list===advanced)bank(seq); wait(200);
-  assert.equal(name(),list[0]);
-  const base=lcd(), rev=e.sim_flash_revision();
-  for(let p=1;p<list.length*2-1;++p) {
-    const index=p<list.length?p:2*list.length-2-p;
-    turn(5,p<list.length?1:-1);wait(90); title(list[index]); const active=lcd();
-    same(area(base,0,43),area(active,0,43),'transport or track changed');
-    same(area(base,66,178),area(active,66,178),'steps changed');
-    wait(920);title(list[index]);
-    wait(310);
-    const settled=lcd();
-    same(area(settled,43,66),area(base,43,66),'restore bar range');
-    same(area(active,178,240),area(settled,178,240),'footer moves on expiry');
-    if(!index)same(settled,base,'round trip');
+tap(15);const revision=e.sim_flash_revision();
+for(const direction of [1,-1])for(let n=1;n<=7;n++){
+  arrows(direction);check((7+direction*n)%7);
+}
+assert.equal(e.sim_flash_revision(),revision);
+tap(3,5);assert.equal(stats(6),4);turn(1);assert.equal(stats(6),0);
+tap(2);tap(14);assert.equal(stats(6),0);has('FX  LIVE');
+tap(15);tap(2);tap(17);status(0,1);play(12);tap(17);status(0,0);
+tap(15);tap(16);tap(3);assert.equal(stats(6),3);tap(17);status(1,1);
+arrows(3);status(1,1);play(13);tap(17);status(1,0);tap(16);
+assert.ok(steps(1)>1n);
+console.log('PASS all seven 3x titles via both arrows, 2x steady titles, timeout, transport and recording');
+boot();tap(15);turn(2,3);step();tap(17);play(12);turn(7,4);play(13);tap(17);
+tap(15);wait(1500);has('C4','C#4');
+const masks=[0o75557,0o26227,0o71747,0o71717,0o55711,0o74717,0o74757,0o71111,0o75757,0o75717];
+for(let band=0;band<4;band++){
+  if(band)tap(5);
+  for(let i=0;i<16;++i){
+    const x=6+29*(i%8),y=i<8?80:120, n=band*16+i+1;
+    const bg=box(x+1,y+1,1,1)[0];
+    for(const [j,c] of [...String(n)].entries()){
+      const ink=box(x+3+4*j,y+3,3,5).reduce((a,v)=>2*a+Number(v!==bg),0);
+      assert.equal(ink,masks[+c],'corner digit in step '+n);
+    }
+    const marks=new Set(box(x+1,y+11,23,20));
+    if(n===1 || n===6){
+      assert.ok(marks.size>=2);
+      assert.notEqual(box(x+3,y+29,1,1)[0],bg);
+    }else assert.deepEqual([...marks],[bg],'empty center of step '+n);
   }
-  turn(5,-9);wait(160);same(lcd(),base,'clamped turn should not flash');
-  turn(5,1);wait(900);turn(5,1);wait(530);title(list[2]);
-  turn(5,-1);turn(5,-1);title(list[0]);
-  tap(15); wait(180);assert.equal(name(),main[0]);
-  const returned=lcd();wait(1600); same(lcd(),returned,'page banner leaked');
-  assert.equal(e.sim_flash_revision(),rev);
 }
-console.log('PASS all seven persistent titles, 3x cue glyphs, strip boundaries, clamping, rapid changes and timeout');
-boot();tap(seq);turn(5,1);turn(2,1);wait(220);
-assert.notEqual(lcd()[43*240],fillA,'parameter change leaves banner visible');
-turn(5,1);tap(14);wait(190);const fx=lcd(); wait(1400);same(lcd(),fx,'SEQ cue leaked into FX');
-boot();tap(seq);tap(17);event(1,12,63);event(1,12,0);
-const before=area(lcd(),72,178);
-turn(5,1);wait(190);title(main[1]);same(area(lcd(),72,178),before,'recorded grid changed');
-assert.equal(data()[4],1);
-event(1,14,54);event(1,14,0);assert.equal(data()[20],3);
-tap(17);tap(16);tap(17);assert.equal(name(),main[0],'overdub opens PLAY');
-turn(5,1);wait(170);title(main[1]);assert.equal(data()[4],1);
-const step=data()[15];wait(1350);assert.notEqual(data()[15],step);
-assert.deepEqual([data()[14],data()[4]],[1,1]);
-tap(17);tap(16);
-console.log('PASS control dismissal, FX departure, step entry, running transport and live overdub during the cue');
-
-boot();bank(2);
-const guide=()=> (e.sim_live_panel()&3)|((e.sim_live_panel()>>>24)&4);
-assert.equal(e.sim_live_guide_pages(),5);
-const first=lcd();let target=1;
-for(const step of [1,1,1,1,1,-1,-5,2,-3,4,7,-8,2]) {
-  turn(5,step); target=1+(((target-1+step)%5)+5)%5;
-  assert.equal(guide(),target);assert.equal(data()[1],0);
+console.log('PASS 64 tiny corner addresses, empty centers, natural and sharp pitches, velocity strips');
+boot();tap(0);assert.equal(e.sim_live_guide_pages(),9);
+const guides=['PLAY','REC','PADS','FX','SAVE','MIDI','GRID','TONE','MIX'];
+for(let i=0;i<9;++i){
+  has('HELP  '+guides[i],'< '+(i+1)+'/9 >');
+  assert.equal(guide(),i+1);turn(5,127);assert.equal(guide(),i+1);tap(3);
 }
-for(let i=0;i<5&&guide()!==1;i++)tap(3);
-assert.equal(guide(),1);
-same(lcd(),first,'guide wrap');
-tap(2);assert.equal(guide(),0);
-console.log('PASS five guide pages, signed K5 travel, wrap and return to PATCH');
+assert.equal(guide(),1);tap(2);assert.equal(guide(),9);tap(0);
+assert.ok(patch());hold(0);assert.equal(guide(),0);
+console.log('PASS arrow-only HELP wrap and return, KNOB BANK hold leaves help closed');

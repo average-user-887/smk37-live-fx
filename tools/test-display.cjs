@@ -1,184 +1,68 @@
 // SPDX-License-Identifier: MIT
-// Read pixels from the real OPEN band renderer. No display, MIDI or audio device.
-"use strict";
-const fs = require("node:fs");
-const assert = require("node:assert/strict");
-const mod = new WebAssembly.Module(fs.readFileSync(process.argv[2]));
-assert.equal(WebAssembly.Module.imports(mod).length, 0);
-const e = new WebAssembly.Instance(mod, {}).exports;
-e._initialize();
-
-const green=0x07e0, dim=0x738e, amber=0xfd20, cyan=0x07ff, white=0xef5d;
-let events=[];
-function tick(n=56) {
-  while (n--) {
-    e.sim_render();
-    let msg;
-    while ((msg=e.sim_midi_output())) {
-      const bytes=new Uint8Array(e.memory.buffer,e.sim_file(),msg&255);
-      if (bytes[0]!==0xf8) events.push([msg>>>8, ...bytes]);
-    }
-  }
-}
-function boot() {
-  e.sim_boot(3);
-  e.sim_midi_capture(1);
-  tick(900);
-  events=[];
-}
-function send(kind,id,value) {
-  assert.equal(e.sim_smk37(kind,id,value),0);
-  tick();
-}
-function tap(id) { send(0,id,1); send(0,id,0); }
-function port(mask,busy=0) { e.sim_midi_ports(mask,busy); tick(); }
-function edit(param,delta,expected) {
-  e.sim_midi_edit(0,param,delta);
-  tick();
-  assert.equal(e.sim_midi_setting(0,param),expected);
-}
-function crop(x,y,width,height=7) {
-  const panel=new Uint16Array(e.memory.buffer,e.sim_pixels(),240*240);
-  const bytes=new Uint16Array(width*height);
-  for(let i=0;i<height;++i)
-    bytes.set(panel.subarray(240*(y+i)+x,240*(y+i)+x+width),width*i);
-  return bytes;
-}
-function ink(data,color) {
-  assert.deepEqual([...new Set(data)].sort(),[0,color].sort(),"Expected visible glyphs in the correct color");
-}
-const usb=()=>crop(32,132,30);
-const ble=()=>crop(100,132,30);
-const status=(onU,colorU,onB,colorB)=>{
-  ink(crop(8,132,18),onU ? cyan : dim);
-  ink(usb(),colorU);
-  ink(crop(76,132,18),onB ? cyan : dim);
-  ink(ble(),colorB);
+'use strict';
+const {assert,panel}=require('./panel-rig.cjs');
+const {e,events,data,turn,press,release,tap,wait,key,pad,hit,play,steps,boot,status,labels,has,stats,box,guide,patch,setup,user,save,project,arrive}=panel(true);
+const port=(mask,busy=0)=>{e.sim_midi_ports(mask,busy);wait(140)};
+const edit=(param,delta,expected)=>{
+  e.sim_midi_edit(0,param,delta);wait(140);assert.equal(e.sim_midi_setting(0,param),expected);
 };
-const channel=()=>crop(212,39,12);
-const queue=()=>crop(152,132,18);
-const main=()=>crop(0,32,240,198);
-boot();
-status(true,green,true,green);
-assert.deepEqual(usb(),ble());
-const ready=usb(), start=main(), ch1=channel(), zero=queue();
-ink(crop(212,59,6),white);
-port(5);
-status(false,dim,true,green);
-const waiting=usb();
-assert.deepEqual(ble(),ready);
-port(3);
-status(true,green,false,dim);
-assert.deepEqual(usb(),ready);
-const advertising=ble();
-assert.notDeepEqual(advertising,waiting);
-port(1);
-status(false,dim,false,dim);
-assert.deepEqual(usb(),waiting);
-assert.deepEqual(ble(),advertising);
-port(7);
-assert.deepEqual(main(),start,"A port change alone must repaint without a key press");
-// OPEN may send Stop and controller resets to a port that is returning.
-assert.deepEqual(events.filter(([p,s])=>p===0 || (s & 224)===128),[],
-  "Link changes must not panic the unaffected DIN output or invent notes");
-
-edit(4,-1,0);
-status(true,amber,true,amber);
-assert.deepEqual(usb(),ble());
-const muted=usb();
-port(1);
-status(false,amber,false,amber);
-assert.deepEqual(usb(),muted);
-port(7);
-edit(4,1,1);
-edit(2,-4,3);
-status(true,green,true,amber);
-assert.deepEqual(ble(),muted);
-edit(2,4,7);
-edit(1,2,2);
-assert.notDeepEqual(channel(),ch1);
-edit(1,-2,0);
-assert.deepEqual(channel(),ch1);
-status(true,green,true,green);
-for(const bit of [2,4]) {
-  port(7,bit);
-  send(1,12,99);
-  status(true,bit===2 ? amber : green,true,bit===4 ? amber : green);
-  assert.notDeepEqual(bit===2 ? usb() : ble(),muted,"A recovering port is busy, not muted");
-  send(1,12,0);
-  port(7);
-  status(true,green,true,green);
+const links=(usb,ble)=>{
+  const words=labels();
+  for(const [name,state,x] of [['USB',usb,7],['BLE',ble,85]]){
+    assert.equal(words[words.indexOf(name)+1],state,name+' route indication');
+    const ink=new Set(box(x+24,144,30,7));
+    assert.deepEqual(ink,new Set([0x0841,state==='READY'?0xfd64:0xb596]));
+  }
+};
+const screen=()=>box(0,0,240,240);
+links('READY','READY');
+const ready=screen();
+port(5);links('WAIT','READY');port(3);links('READY','ADV');
+port(1);links('WAIT','ADV');port(7);links('READY','READY');
+assert.deepEqual(screen(),ready);
+assert.deepEqual(events.filter(([p,s])=>p===0||(s&224)===128),[]);
+edit(4,-1,0);links('MUTE','MUTE');port(1);links('MUTE','MUTE');
+port(7);edit(4,1,1);edit(2,-4,3);links('READY','MUTE');edit(2,4,7);
+const channel=()=>box(55,120,12,7);const ch1=channel();
+setup(2);assert.notDeepEqual(channel(),ch1);setup(0);assert.deepEqual(channel(),ch1);
+for(const bit of [2,4]){
+  port(7,bit);key(12,99);links(bit===2?'BUSY':'READY',bit===4?'BUSY':'READY');
+  key(12,0);port(7);links('READY','READY');
 }
-console.log("PASS independent virtual USB / BLE, routing, busy recovery, channel and idle LCD refresh");
-
+console.log('PASS USB, BLE, clock routing, transient busy, idle LCD repaint and channel text');
 boot();
-const prompt=crop(8,150,224,14);
-ink(prompt,dim);
-ink(crop(8,8,144,14),cyan);
-for(const id of [12,16,19]) send(1,id,91);
-const held=main(), pitches=crop(8,150,224,14);
-ink(pitches,white);
-assert.notDeepEqual(queue(),zero);
-assert.equal(events.length,9);
-const before=e.sim_live_effects();
-events=[];
-send(0,0,1);
-ink(crop(8,39,96,14),cyan); // RC6 HELP
-ink(crop(112,42,18),dim); // VOL
-ink(crop(136,42,18),cyan); // 3 digits
-ink(crop(166,42,24),dim); // SEMI
-ink(crop(202,42,18),cyan); // current shift
-ink(crop(8,64,200,7),white);
-const patchHelp=main();
-assert.notDeepEqual(patchHelp,held);
-send(0,0,0);
-assert.deepEqual(main(),held,"KNOB BANK release restores held pitches, faders, values and labels");
-assert.equal(e.sim_live_effects(),before);
-assert.deepEqual(events,[],"Reading help changed external voices");
-send(0,0,1);
-port(5);
-send(0,0,0);
-status(false,dim,true,green);
-assert.deepEqual(crop(8,150,224,14),pitches);
-for(const id of [12,16,19]) send(1,id,0);
-assert.deepEqual(crop(8,150,224,14),prompt,"Release must restore the note prompt");
-for (const id of [13,14]) {
-  boot();
-  tap(id);
-  tick(820);
-  const surface=main();
-  if(id===13)status(true,green,true,green);
-  else ink(crop(8,40,84,14),cyan);
-  send(0,0,1);
-  assert.deepEqual(crop(0,58,240,154),patchHelp.slice(240*26,240*180));
-  assert.notDeepEqual(main(),patchHelp,"Binding hint must match the active surface");
-  send(0,0,0);
-  assert.deepEqual(main(),surface);
+key(12);key(16);key(19);has('C MAJ','C4 E4 G4');
+tap(0);has('HELP  PLAY');tap(3,5);has('HELP  MIDI','SYNC KEY','PRE 1');
+tap(0);has('C MAJ','C4 E4 G4');
+tap(13);has('PARA','C MAJ','C4 E4 G4');
+key(12,0);key(16,0);key(19,0);has('PLAY A NOTE OR CHORD');
+hit(16);has('PAD    MIDI      VEL','16','044','098');
+tap(11);has('BLUETOOTH','BONDS','KEEP');tap(3);has('BT  HOST','SCAN');
+tap(2);has('BLUETOOTH','KEEP');tap(12);
+const old=e.sim_flash_revision();
+tap(14);has('FX  LIVE','CUTOFF','DRIVE');
+const fxNames=['FX  LIVE','FX  SHARED','FX  DELAY'];
+for(let i=0;i<3;i++){
+  if(i)tap(3);has(fxNames[i]);
+  key(12);key(16);key(19);turn(8,1);has('VOL 0'+(17+i));
+  key(12,0);key(16,0);key(19,0);hit(i+1);has(fxNames[i]);
 }
-boot();
-tap(11);
-ink(crop(8,39,220),green);
-port(3);
-ink(crop(8,39,220),amber);
-port(7);
-ink(crop(8,39,220),green);
-console.log("PASS shortcut overlay, held chord, KNOB BANK release, Quick and FX hints, Bluetooth page");
-
-boot();
-for (const id of [12,16,19]) send(1,id,86);
-send(3,0,96);send(3,0,0);
-const playingStrip=()=>crop(8,150,224,30);
-const refStrip=playingStrip();
-tap(14);
-for (let i=0;i<3;i++) {
-  if(i)send(4,4,1);
-  tick(125);
-  assert.deepEqual(playingStrip(),refStrip,"FX page "+(i+1)+" lost held chord, last pad or master");
-  send(4,7,2);tick(100);
-  assert.notDeepEqual(playingStrip(),refStrip,"K8 did not update on page "+(i+1));
-  send(4,7,-2);tick(100);
-}
-for (const id of [12,16,19]) send(1,id,0);
-tick(125);
-assert.deepEqual(crop(8,150,224,14),prompt);
-console.log("PASS held chord, release, last pad and K8 level across all three EFFECTS pages");
+tap(12);has('PAD    MIDI      VEL','03','041','098');
+assert.equal(e.sim_flash_revision(),old);
+console.log('PASS help, chord return, pad and velocity, PARA, BT, master and notes across three FX pages');
+boot();tap(17);arrive();play(12);tap(17);tap(16);
+tap(7);tap(15);turn(2,1);tap(2);tap(17);tap(5);hit(1);tap(17);
+const snapshot=project();save();tap(10);tap(12);user();
+has('OPEN','120','BPM','PREVIEW');
+const pattern=(t,j)=>box(7+16*(t-1),105+9*j,12,6);
+assert.ok(pattern(1,0).every(v=>v===0xfd64));assert.ok(pattern(8,0).every(v=>v===0x39c8));
+assert.ok(pattern(8,1).every(v=>v===0xfd64));assert.ok(pattern(1,1).every(v=>v===0x0841));
+turn(4,1);has('EMPTY','NO PREVIEW');turn(4,-1);has('120','BPM');
+assert.deepEqual(project(),snapshot);status(0,0);
+tap(3);has('MIX','FM','808');
+const volume=box(6,75,16,48),silence=box(24,75,7,48);
+key(12);assert.notDeepEqual(box(24,75,7,48),silence);
+assert.deepEqual(box(6,75,16,48),volume);key(12,0);
+turn(1,-80);assert.notDeepEqual(box(6,75,16,48),volume);
+tap(1);has('T5','T6','T7','T8');
+console.log('PASS tempo and bar preview, blank slot, unchanged project, separate level and fader on MIX');

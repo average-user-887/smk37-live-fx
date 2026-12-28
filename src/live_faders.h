@@ -31,8 +31,14 @@ void live_retire_routes(uint32_t mask);
 int live_midi_local(const uint8_t *m, size_t n, uint32_t *routes);
 const char *live_target_label(unsigned index);
 const char *live_keys(void);
+extern unsigned live_chord_size;
+unsigned live_hold(unsigned *elapsed);
+enum { LIVE_HELP_PAGES = 9 };
 extern unsigned live_latched, live_daw, live_sound, live_single;
-extern uint8_t live_light_mode, live_guide, live_pad_id, live_pad_velocity, live_pad_note;
+/* 1..4 select a group of four binding slots in FX. Zero means play. */
+extern unsigned live_map;
+extern uint8_t live_light_mode, live_guide, live_pad_id, live_pad_velocity, live_pad_note, live_pad_track;
+unsigned live_pad_pitch(unsigned track, unsigned id);
 extern int8_t live_key_shift;
 void live_daw_send(unsigned track, unsigned cc, unsigned value);
 unsigned live_binding(unsigned slot);

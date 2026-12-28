@@ -9,11 +9,11 @@ const path = require("node:path");
 test("the shortcut sheet lists the hardware guide, transpose limits and 808 sound pairs", () => {
   const markup = require("node:fs").readFileSync(path.join(__dirname, "../index.html"), "utf8");
   const text = markup.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-  assert.match(text, /KNOB BANK alone for help and track colors/);
-  assert.match(text, /Hold KNOB BANK first, tap ← , then let go.*→ to cycle.*← to exit/);
-  assert.match(text, /KNOB BANK \+ OCT − \/ OCT \+ .*one semitone/);
-  assert.match(text, /KNOB BANK \+ both OCT Reset to zero/);
-  assert.match(text, /new pitched keyboard notes in PATCH only \(±12 semitones\)/);
+  assert.match(text, /Tap KNOB BANK for Help/);
+  assert.match(text, /Hold KNOB BANK for track colors/);
+  assert.match(text, /K5 · K8 Semitones on PATCH/);
+  assert.match(text, /Hold GLOBE Tap SYNC above PRE 1/);
+  assert.match(text, /new pitched keyboard notes \(±12 semitones\)/);
   assert.match(text, /Pad 12 13 14 15 16 MIDI 35 40 43 51 44 Sound 01 02 03 09 11/);
   assert.match(text, /last pad, MIDI note and velocity/);
   const ids = Array.from(markup.matchAll(/\sid="([^"]+)"/g), match => match[1]);
@@ -67,8 +67,8 @@ test("Live FX single-file editor", {
     await click("#help");
     assert.equal(await guide.isVisible(), true);
     const hardware = guide.locator(".sheet-panel.hardware");
-    assert.match(await hardware.locator(".sheet-tip").innerText(), /KNOB BANK first, tap ←, then let go/);
-    assert.ok(await hardware.locator("dt kbd").filter({hasText: /^KNOB BANK$/}).count() >= 8);
+    assert.match(await hardware.locator(".sheet-tip").innerText(),/Tap KNOB BANK for Help/);
+    assert.equal(await hardware.locator("dt kbd").filter({hasText: /^GLOBE$/}).count(),3);
     assert.equal(await hardware.locator("dt kbd").filter({hasText: /^SHIFT$/}).count(), 0);
     assert.equal(await page.textContent("#guide-input"), "No input selected");
     await page.keyboard.press("Tab");
@@ -224,6 +224,10 @@ test("Live FX single-file editor", {
           assert.equal((await state()).guidePage, 2);
           await click("#guide-right");
           assert.equal((await state()).guidePage, 3);
+          if ((await state()).guidePages===9) {
+            await page.keyboard.press("ArrowLeft");
+            assert.equal((await state()).guidePage,2);
+          }
           await click("#guide-left");
           assert.equal((await state()).guidePage, 0);
           await click("#oct-plus");
@@ -244,8 +248,8 @@ test("Live FX single-file editor", {
           await click("#oct-reset");
           assert.equal((await state()).keyShift, 0);
           await click("#panel-patch");
-          assert.equal(await page.locator("#oct-plus").isDisabled(), true);
-          assert.equal(await page.locator("#guide-left").isDisabled(), true);
+          assert.equal(await page.locator("#oct-plus").isDisabled(),false);
+          assert.equal(await page.locator("#guide-left").isDisabled(),false);
           await click("#panel-patch");
           assert.equal((await state()).latched, true);
           assert.equal((await state()).audible, false);
@@ -297,7 +301,9 @@ test("Live FX single-file editor", {
         assert.deepEqual((await state()).notes, []);
         assert.equal((await state()).latched, true);
         await click("[data-page=patch]");
-        assert.equal((await state()).page, "fx");
+        assert.equal((await state()).page,"patch");
+        await click("[data-page=fx]");
+        assert.equal((await state()).page,"fx");
       }
     }
     for (const width of [1366, 1024, 768, 390, 320]) {

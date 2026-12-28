@@ -36,11 +36,13 @@ int groove_factory_build(unsigned index, struct groove_project *p)
     p->effects[2] = 48;
     p->effects[3] = 100;
     groove_sequence_defaults(&p->sequence);
+    p->sequence.count_in = 1;
     groove_project_arp_defaults(p);
 
     /* Small, muted expansion tracks. No sampler allocation or bank dependency. */
     for (unsigned t = 0; t < GROOVE_TRACKS; ++t) {
         struct groove_preset *v = &p->preset[t];
+        v->sequence_pages = 1; /* A fresh one-bar loop. Saved arrangements keep their length. */
         v->controls.envelope[2] = 100;
         v->volume = 100;
         if (t && t < 7) {

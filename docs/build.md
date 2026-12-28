@@ -18,7 +18,7 @@ Preparation checks the uncompressed names and bytes of the entire release, inclu
 
 For a custom map use `python tools/prepare.py ../open-v01.zip ../pro-custom --profile pc/profiles/operator-mix.json`. To preserve factory fallback voices outside the board, run `python tools/factory.py ../open-v01.zip ../original-voices`. The latter exports four 32-voice banks with notices. It cannot read a user's keyboard or back up user data.
 
-RC6D uses checked backward copies as well as a shared Huffman table for immutable LCD labels. The [caption packer](../tools/pack_labels.py) runs after the screen source passes its digest check. It compacts constant text into a prefix table, verifies every reference, and leaves writable and fixed-width text arrays alone. The prepared application expands the table at screen initialization and reconstructs 336 menu pointers in static RAM to conserve Pro application space. All 314 direct captions and all menu strings are compared with the source. The C caption test compares every expanded byte with its source across two starts.
+RC6D uses checked backward copies as well as a shared Huffman table for immutable LCD labels. The [caption packer](../tools/pack_labels.py) runs after the screen source passes its digest check. It compacts constant text into a prefix table, verifies every reference, and leaves writable and fixed-width text arrays alone. The prepared application expands the table at screen initialization and reconstructs 332 menu pointers in static RAM to conserve Pro application space. All direct captions and all menu strings are compared with the source. The C caption test compares every expanded byte with its source across two starts.
 
 The normal build keeps 128 unique ROM voices. The original OPEN factory resource is repacked losslessly and validated before the build. The replacement decoder receives only the pinned data. Each of the 65 delta records refers to one of 63 complete records. Decoding takes at most two passes with one 128-byte working array. Sixteen empty performance templates replace the original demo projects. The advanced `--voices` size experiment can deliberately repeat a smaller number of fallback voices if you need more space for development. It never shrinks the 128 saved slots. Use the default 128 for the acceptance tests.
 
@@ -70,6 +70,9 @@ node tools/test-sequencer.cjs $env:LIVE_FX_WASM
 node tools/test-simple.cjs $env:LIVE_FX_WASM
 node tools/test-titles.cjs $env:LIVE_FX_WASM
 node tools/test-session.cjs $env:LIVE_FX_WASM
+node tools/test-focus.cjs $env:LIVE_FX_WASM
+node tools/test-routes.cjs $env:LIVE_FX_WASM
+node tools/test-extremes.cjs $env:LIVE_FX_WASM
 node packaging/test-startup.cjs $env:LIVE_FX_WASM
 node tools/test-pages.cjs $env:LIVE_FX_WASM
 node tools/render-rc6.cjs $env:LIVE_FX_WASM ../rc6-frames
@@ -90,13 +93,13 @@ Use the default mapping for the performance test. It verifies the embedded modul
 
 ### Independent LCD comparison
 
-Prepare a separate test directory using the same inputs. In that copy only, insert `saved_cache.shown_page = ~0U;` at the start of `draw()` in `app/screen.c`. Build **only the Web preview** there. This forces a full repaint on every draw. Pass the unchanged simulator first and that independent variant second.
+Prepare a separate test directory using the same inputs. In that copy only, insert `refresh = 1;` at the start of `draw()` in `app/screen.c`. Build **only the Web preview** there. This forces a full repaint on every draw. Pass the unchanged simulator first and that independent variant second.
 
 ~~~powershell
 node tools/test-repaint.cjs $env:LIVE_FX_WASM ../full-redraw/build/web/simulator.wasm
 ~~~
 
-For an extra input-routing check, build another Web-only copy with the conditional immediately above `#define FM1_VIRTUAL_KEYS` in that file set to `#if 0`. Run the same 16 panel suites against the resulting simulator. This tests the Pro path with the generic FM1 virtual key translator excluded. Neither test fixture is an updater input.
+For an extra input-routing check, build another Web-only copy with the conditional immediately above `#define FM1_VIRTUAL_KEYS` in that file set to `#if 0`. Run the same 19 panel suites against the resulting simulator. This tests the Pro path with the generic FM1 virtual key translator excluded. Neither test fixture is an updater input.
 
 ### Long recording test
 
@@ -111,7 +114,7 @@ The runner alternates normal exits, clock loss during count or record, Stop with
 
 ### RC6D performance panel
 
-Use the exact RC6D WebAssembly file to build the silent practice panel. The module digest is pinned to the local RC6D candidate. The panel runs the real control logic, LCD frames and virtual RGB values. Only the on-screen lighting diffusion is illustrative. It requires no keyboard, MIDI permissions, audio or camera. Reloading starts a new virtual session.
+Use the exact RC6D WebAssembly file to build the silent practice panel. The module digest is pinned to the local RC6D candidate. The panel runs the real control logic, LCD frames and virtual RGB values. Only the on-screen lighting diffusion is illustrative. It requires no keyboard, MIDI permissions, audio or camera. Export .fm1 before reloading. The Restart button keeps virtual slots within this tab. The [file compatibility test](../packaging/test-loop-project.cjs) uses the upstream WebUpdate.js project reader with mocked storage and no hardware.
 
 ```powershell
 python tools/bundle-rc6.py $env:LIVE_FX_WASM ../RC6D-panel.html

@@ -29,27 +29,27 @@ class Element {
   getAttribute(name){return this.attrs.get(name);}
   addEventListener(name,fn){(this.handlers[name] ||= []).push(fn);}
   emit(name,props={}){
-    const event={target:this,preventDefault(){this.defaultPrevented=true;},...props};
+    const event={target:this,type:name,preventDefault(){this.defaultPrevented=true;},stopPropagation(){},...props};
     for(const fn of this.handlers[name]||[])fn(event);
   }
   focus(){}
   setPointerCapture(n){this.captured=n;}
-  click(){if(!this.disabled)this.onclick();}
+  click(){if(!this.disabled)this.emit("click",{detail:0});}
 }
 function fixture(bundle) {
   const elements=new Map(Array.from(template.matchAll(/\bid="([^"]+)"/g),m=>[m[1],new Element()]));
   const $=id=>elements.get(id);
-  const modes=Array.from(template.matchAll(/data-mode="(\d+)"/g),m=>{
-    const button=new Element();
-    button.dataset.mode=m[1];
+  const buttons=Array.from(template.matchAll(/data-control="(\d+)" id="([^"]+)"/g),m=>{
+    const button=$(m[2]);
+    button.dataset.control=m[1];
     return button;
   });
+  assert.equal(buttons.length,18);
   const window=new Element(),document=new Element();
   document.createElement=()=>new Element();
   document.getElementById=$;
   document.querySelectorAll=selector=>{
-    assert.equal(selector,"[data-mode]");
-    return modes;
+    assert.equal(selector,"[data-control]");return buttons;
   };
   $("velocity").value="96";
   $("panel").disabled=true;
@@ -81,15 +81,8 @@ function fixture(bundle) {
       Instance:class {
         constructor(binary,imports) {
           engine=new WebAssembly.Instance(binary,imports).exports;
-          // Expose only the local controls, clock and display.
-          this.exports={};
-          for(const name of ["_initialize","sim_block_frames","sim_render","sim_live_effects",
-              "sim_smk37_state","sim_live_panel","sim_live_library","sim_frame_revision","sim_pixels","memory",
-              "sim_state","sim_count_in","sim_smk37_session","sim_step_first","sim_knobs","sim_lcd_targets","sim_lcd_count",
-              "sim_live_pad_mode","sim_smk37_instruments","sim_live_pad_rgb","sim_boot"]) {
-            this.exports[name]=engine[name];
-          }
-          this.exports.sim_smk37=(...args)=>{edges.push(args);return engine.sim_smk37(...args);};
+          // Observe physical dispatch and keep the module private.
+          this.exports={...engine,sim_smk37:(...args)=>{edges.push(args);return engine.sim_smk37(...args);}};
         }
       }
     }
@@ -106,10 +99,20 @@ function fixture(bundle) {
   const pixelHash=()=>hash(lcd);
   const pads=$("pads").children,keys=$("piano").children;
   const colors=()=>pads.map(p=>p.dataset.rgb);
-  const guide=()=>(engine.sim_live_panel()&3)|((engine.sim_live_panel()>>>24)&4);
+  const guide=()=>engine.sim_panel_stat(7);
   const shift=()=>((engine.sim_live_panel()>>2)&31)-12;
   const pressed=node=>node.getAttribute("aria-pressed")==="true";
-  return {$,window,document,key,up,tap,tick,pixelHash,engine,pads,keys,modes,colors,guide,shift,edges,pressed,timers};
+  const hit=id=>{buttons[id].click();tick(60)};
+  const hold=(id,ms=670)=>{buttons[id].emit('pointerdown',{button:0,pointerId:22});tick(ms);buttons[id].emit('pointerup',{pointerId:22});tick(60)};
+  const turn=(k,n=1)=>{
+    const dial=$('encoderStrip').children[k-1].children[1];
+    for(let i=0;i<Math.abs(n);i++)dial.emit('wheel',{deltaY:-Math.sign(n)});
+    tick(80);
+  };
+  const mask=t=>Buffer.from(new Uint8Array(engine.memory.buffer,engine.sim_state()+20+(t-1)*20,8)).readBigUInt64LE();
+  const values=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
+  const channel=t=>(engine.sim_smk37_session(t-1)>>8)+1;
+  return {$,window,document,key,up,tap,tick,pixelHash,engine,pads,keys,buttons,colors,guide,shift,edges,pressed,timers,turn,hit,hold,mask,values,channel};
 }
 
 test("RC6D unbundled source fails closed without an embedded module",()=>{
@@ -126,7 +129,7 @@ built("RC6D isolated bundle renders the real LCD, two rows and 37 keys",()=>{
   const {$,pads,keys,colors,engine,pixelHash,tap,tick}=fixture(html);
   assert.equal(pads.length,16);
   assert.equal(keys.length,37);
-  assert.equal($("patch").textContent,"PATCH ON");
+  assert.equal($("position").textContent,"PATCH");
   assert.equal(new Set(colors()).size,2);
   assert.deepEqual(colors(),pads.map((_,i)=>engine.sim_live_pad_rgb(i).toString(16).padStart(6,"0")));
   const before=pixelHash();
@@ -147,78 +150,26 @@ built("RC6D reads all 16 positions, alternate 808 pitches and velocities back fr
     const code="Key"+"QWERTYUIASDFGHJK"[i];
     for(const velocity of [1,64,127]) {
       $("velocity").value=String(velocity);
-      $("velocity").oninput();
+      $("velocity").emit("input");
       key(code);
       assert.ok(pressed(pads[i]));
       const value=engine.sim_live_panel();
       assert.equal((value>>7)&31,i+1);
       assert.equal((value>>12)&127,notes[i]);
+      assert.equal($("lastPad").textContent,"PAD "+String(i+1).padStart(2,"0")+" · MIDI "+notes[i]+" · VEL "+velocity);
       assert.equal((value>>19)&127,velocity);
-      assert.equal($("level").textContent,"Pitch "+notes[i]+" · Velocity "+velocity);
       powers.push(peak(colors()[i]));
       up(code);
       assert.equal(pressed(pads[i]),false);
     }
-    assert.ok(powers[0]<powers[1]&&powers[1]<powers[2]);
-    if(i>=11)assert.ok($("lastPad").textContent.endsWith(["01","02","03","09","11"][i-11]));
+    if(i>=11)assert.ok(pads[i].children[1].textContent.endsWith("′"));
+    assert.ok(powers[0]<powers[1] && powers[1]<powers[2]);
   }
-});
-built("RC6D guide pins, cycles all five pages, accepts pads and exits without leaving PATCH",()=>{
-  const {$,guide,key,tap,up,tick,pixelHash,colors}=fixture(html);
-  key("KeyB");
-  assert.equal(colors()[0],"183030");
-  tap("ArrowLeft");up("KeyB");
-  const screens=new Set();
-  for(const n of [1,2,3,4,5]) {
-    tick(150);screens.add(pixelHash());
-    assert.equal(guide(),n);
-    tap("KeyK");assert.equal(guide(),n);
-    tap("ArrowRight");
-  }
-  assert.equal(screens.size,5);
-  assert.equal(guide(),1);
-  tap("ArrowLeft");assert.equal(guide(),0);
-  $("guide").click();$("next").click();assert.equal(guide(),2);
-  $("guide").click();assert.equal(guide(),0);
-  assert.equal($("patch").textContent,"PATCH ON");
-});
-built("RC6D jointly held OCT buttons reset the semitone shift, with signed bounds and independent keys",()=>{
-  const {$,shift,key,tap,up,keys,pressed,edges}=fixture(html);
-  for(let i=0;i<14;i++)$("minus").click();
-  assert.equal(shift(),-12);
-  for(let i=0;i<28;i++)$("plus").click();
-  assert.equal(shift(),12);
-  key("KeyB");key("Minus");assert.equal(shift(),11);
-  key("Equal");assert.equal(shift(),0);
-  up("KeyB");up("Equal");up("Minus");
-  $("minus").click();assert.equal(shift(),-1);
-  $("zero").click();assert.equal(shift(),0);
-  key("Digit1");tap("Digit3");
-  assert.ok(pressed(keys[12]));
-  assert.equal(pressed(keys[16]),false);
-  up("Digit1");assert.deepEqual(edges.at(-1),[1,12,0]);
-});
-built("RC6D supports saved lighting layouts and the return from a non-PATCH track",()=>{
-  const {$,modes,tap,pressed,colors}=fixture(html);
-  for(const i of [1,3,2,0]) {
-    modes[i].click();
-    assert.ok(pressed(modes[i]));
-    $("restart").click();
-    assert.ok(pressed(modes[i]));
-    assert.equal(new Set(colors()).size,[2,1,8,8][i]);
-  }
-  $("bank").click();tap("KeyI");$("bank").click();
-  assert.equal($("patch").textContent,"PATCH OFF");
-  assert.ok($("guide").disabled&&$("plus").disabled&&modes.every(b=>b.disabled));
-  assert.equal($("home").hidden,false);
-  $("home").click();
-  assert.equal($("patch").textContent,"PATCH ON");
-  assert.equal($("home").hidden,true);
-  $("guide").click();assert.ok(pressed($("guide")));
 });
 built("RC6D releases shared owners, lost captures, keyboard holds, hidden pages and delayed activations",()=>{
   const {$,key,up,tap,window,document,pads,keys,edges,pressed,timers}=fixture(html);
   const down=(node,n)=>node.emit("pointerdown",{button:0,pointerId:n});
+  assert.deepEqual(edges.splice(0),[0,1,2,3].map(i=>[7,i,0])); // fader pickup
   key("KeyQ");
   down(pads[0],8);
   assert.equal(edges.length,1);
@@ -234,206 +185,104 @@ built("RC6D releases shared owners, lost captures, keyboard holds, hidden pages 
   pads[2].emit("keydown",{key:" ",code:"Space"});
   assert.ok(pressed(pads[2]));up("Space");assert.equal(pressed(pads[2]),false);
   for(const cause of ["blur","hidden","pagehide","Escape"]) {
-    key("KeyA");key("Digit4");$("bank").click();
-    pads[6].emit("click",{detail:0});assert.equal(timers.size,1);
+    key("KeyA");key("Digit4");key("KeyB");
+    pads[6].emit("click",{detail:0});assert.equal(timers.size,0);
     if(cause==="hidden"){document.hidden=true;document.emit("visibilitychange");document.hidden=false;}
     else if(cause==="Escape")tap(cause);
     else window.emit(cause);
     assert.equal(timers.size,0);
-    assert.ok([...pads,...keys,$("bank")].every(node=>!pressed(node)));
+    assert.ok([...pads,...keys,$("guide")].every(node=>!pressed(node)));
   }
 });
 
-built("RC6D master sends direct K8 detents and preserves bindings",()=>{
-  const {$,engine,edges,key,up,tick}=fixture(html);
-  const slider=$("master");
-  const input=n=>{slider.value=String(n);slider.oninput();tick(100)};
-  const adc=()=>engine.sim_smk37_state()>>>16;
-  const before=engine.sim_live_effects();
-  assert.equal(adc(),129);assert.equal($("volume").textContent,"016 / 127");
-  input(32);assert.deepEqual(edges.at(-1),[4,7,16]);
-  assert.equal(adc(),258);assert.equal($("volume").textContent,"032 / 127");
-  assert.equal(engine.sim_live_effects(),before);
-  input(0);assert.equal(adc(),0);
-  key("KeyB");assert.ok(slider.disabled);input(127);assert.equal(adc(),0);up("KeyB");
-  input(127);assert.equal(adc(),1023);
-  $("restart").click();assert.equal(adc(),129);
-  $("seqView").click();input(12);assert.deepEqual(edges.at(-1),[4,7,-4]);
-});
-built("RC6D sequencer controls reflect the actual engine, length, source choice and recorded tracks",()=>{
-  const {$,engine,tap,tick}=fixture(html);
-  const press=id=>$(id).click();
-  const turn=(k,up)=>$("encoderStrip").children[k-1].children[up?3:2].click();
-  const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
-  const filled=t=>Array.from(state().slice(20+(t-1)*20,28+(t-1)*20)).some(Boolean);
-  assert.ok(!$("transport").hidden);press("seqView");assert.ok(!$("transport").hidden);
-  assert.match($("instrumentLine").textContent,/T1 .*1\/3 PLAY/);
-  turn(6,true);assert.match($("instrumentLine").textContent,/T2 .*303/);
-  press("source");assert.equal(state()[1],11);turn(1,true);press("cancel");
-  assert.equal(state()[1],1);assert.equal(state()[28],1);
-  press("source");turn(1,true);press("apply");assert.equal(state()[28],2);
-  turn(6,false);press("rhythm");assert.match($("instrumentLine").textContent,/RHYTHM/);
-  for(let i=0;i<3;i++)turn(4,false);
-  assert.equal(state()[209],16);assert.equal(state()[216],64);
-  assert.equal($("encoderStrip").children[3].children[1].textContent,"16");
-  turn(3,true);turn(2,true);press("rewind");press("rec");press("play");
-  assert.match($("status").textContent,/CNT/);tick(2050);
-  tap("Digit1");tick(120);tap("KeyQ");tick(160);
-  assert.ok(filled(1)&&filled(8));
-  press("rec");assert.equal(state()[4],0);assert.equal(state()[14],1);
-  press("play");assert.equal(state()[14],0);press("kitView");assert.equal(state()[0],7);
-  assert.match($("rowName").textContent,/808 PADS/);
-  press("grid");assert.match($("rowName").textContent,/GRID/);
-  press("rec");tap("KeyW");tick(170);press("rec");assert.ok(filled(8));
-  press("seqView");assert.equal(state()[0],0);press("patchView");
-  assert.ok(!$("transport").hidden);assert.equal($("patch").textContent,"PATCH ON");
-});
-
-built("RC6D direct K5 pages, dedicated EFFECTS, PATCH return and master",()=>{
-  const {$,engine,tick}=fixture(html);
-  const rotate=(k,up=true)=>$("encoderStrip").children[k-1].children[up?3:2].click();
-  const field=k=>$("encoderStrip").children[k-1].children[1].textContent;
-  const title=()=> $("instrumentLine").textContent;
-  assert.equal(field(1),"A01");assert.match(title(),/BANKS/);
-  rotate(5);assert.match(title(),/SOUND/);
-  const start=+field(1);rotate(1);assert.equal(+field(1),start+1);
-  $("fxView").click();assert.match(title(),/ASSIGNED/);
-  assert.equal($("patch").textContent,"EFFECTS");
-  rotate(5);assert.match(title(),/SHARED/);rotate(5);assert.match(title(),/DELAY/);
-  $("master").value="28";$("master").oninput();tick(100);
-  assert.equal(engine.sim_smk37_state()>>>16,226);
-  $("fxView").click();assert.match(title(),/BANKS/);
-});
-built("RC6D Quick REC layers and PLAY + REC gates input until step one",()=>{
-  const {$,engine,tick,tap}=fixture(html);
-  const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
-  const active=t=>Array.from(state().slice(20+(t-1)*20,28+(t-1)*20)).some(Boolean);
-  $("rec").click();assert.equal(state()[4],1);assert.equal(state()[14],1);
-  tap("Digit1");tick(100);$("swap").click();assert.equal(state()[0],7);
-  tap("KeyQ");tick(150);assert.ok(active(1)&&active(8));$("rec").click();
-  $("play").click();$("kitView").click();$("take").click();
-  assert.match($("status").textContent,/CNT/);assert.equal($("steps").dataset.count,"true");
-  tick(2200);assert.equal($("status").textContent,"● REC T8");
-  assert.equal($("steps").dataset.count,"false");assert.equal($("grid").disabled,true);
-  tap("KeyW");tick(150);$("swap").click();assert.equal(state()[0],0);
-  assert.equal($("status").textContent,"● REC T1");
-  $("rec").click();assert.equal(state()[4],0);assert.equal(state()[14],1);
-});
-
-built("RC6D take recovers a LIVE drum track and MIDI clock using the visible controls",()=>{
-  const {$,engine,tick,tap}=fixture(html);
-  const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
-  const turn=(k,up=true)=>$("encoderStrip").children[k-1].children[up?3:2].click();
-  const field=k=>$("encoderStrip").children[k-1].children[1].textContent;
-  const press=id=>$(id).click();
-  const fired=()=>state()[20+7*20];
-  const idle=()=>assert.deepEqual([state()[4],state()[14],fired()],[0,0,0]);
-  press("kitView");
-  for(let i=0;i<2;i++)turn(5);
-  turn(1);assert.equal(field(1),"MIDI");
-  press("source");turn(2);press("cancel");
-  assert.equal(state()[0],7);assert.equal(field(2),"LIVE");
-  assert.match($("position").textContent,/Length unavailable/);
-  idle();press("take");idle();assert.equal(state()[1],11);
-  assert.match($("coach").textContent,/K2 left to PROJECT/);assert.ok($("take").disabled);
-  turn(1);turn(2,false);assert.equal(field(2),"PROJECT");
-  assert.equal($("take").disabled,false);press("take");idle();
-  assert.equal(state()[8+7*20],2,"unconfirmed engine change must not be applied");
-  assert.equal(field(1),"MIDI");assert.match($("coach").textContent,/K1 left to INT/);
-  turn(1,false);assert.equal(field(1),"INT");
-  assert.match($("coach").textContent,/Internal clock is ready/);
-  for(let i=0;i<2;i++)turn(5,false);
-  for(let i=0;i<3;i++)turn(2,false);
-  assert.equal(field(2),"16");press("take");assert.ok($("take").disabled);
-  tap("KeyQ");assert.equal(fired(),0);
-  tick(2080);assert.equal($("status").textContent,"● REC T8");
-  tap("KeyQ");tick(40);press("rec");assert.ok(fired());
-  assert.equal(state()[4],0);assert.equal(state()[14],1);
-});
-built("RC6D makes OFF explicit, keeps K1 pending and returns to length with SEQ",()=>{
-  const {$,engine}=fixture(html);
-  const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
-  const turn=(k,up=true)=>$("encoderStrip").children[k-1].children[up?3:2].click();
-  const press=id=>$(id).click();
-  press("seqView");press("source");turn(2);turn(2);press("cancel");
-  assert.match($("position").textContent,/unavailable .*OFF/);
-  press("take");assert.equal(state()[1],11);assert.ok($("apply").disabled);
-  assert.ok($("take").disabled);turn(1);turn(2,false);turn(2,false);press("cancel");
-  assert.equal(state()[8],0);assert.equal(state()[1],1);assert.equal(state()[4],0);
-  assert.match($("instrumentLine").textContent,/PROJECT .*1\/3 PLAY/);
-  turn(2,false);assert.equal(state()[209],48);
-});
-
-built("RC6D ordinary and advanced groups use the same K5 detents as the panel",()=>{
-  const {$,pressed,tap,engine}=fixture(html);
-  const title=match=>assert.match($("instrumentLine").textContent,match);
-  const next=()=>$("encoderStrip").children[4].children[3].click();
-  const press=id=>$(id).click();
-  const stepMask=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225)[20];
-  assert.ok($("advanced").hidden);
-  press("seqView");title(/1\/3 PLAY/);assert.ok(!$("advanced").hidden);
-  next();title(/2\/3 RHYTHM/);assert.ok(pressed($("rhythm")));
-  next();next();title(/3\/3 SYNC/);
-  press("advanced");title(/A1\/4 MIDI TRK/);assert.ok(pressed($("advanced")));
-  assert.match($("coach").textContent,/input channel/);
-  next();title(/A2\/4 MIDI OUT/);
-  for(const k of [3,4]) {
-    const field=$("encoderStrip").children[k-1];
-    assert.ok(field.children[2].disabled&&field.children[3].disabled);
-    assert.match(field.children[0].textContent,/Unused/);
+built("arrow-only page rings, K5 semitones, nine help pages and a separate track hold",()=>{
+  const {$,guide,turn,hit,shift,hold,values,tap,engine}=fixture(html);
+  turn(5,-16);assert.equal(shift(),-12);
+  turn(5,32);assert.equal(shift(),12);
+  hit(3);assert.ok(engine.sim_live_panel()&1<<27);hit(12);
+  assert.equal(engine.sim_live_panel()&(1<<27),0);
+  hold(0);assert.equal(guide(),0);
+  hit(0);for(let n=1;n<=9;n++){
+    assert.equal(guide(),n);turn(5);assert.equal(shift(),12);
+    tap("ArrowRight");
   }
-  next();title(/A3\/4 STEP/);assert.match($("coach").textContent,/K7 picks/);
-  assert.ok(!$("encoderStrip").children[3].children[3].disabled);
-  press("grid");assert.match($("coach").textContent,/Pads select a step/);tap("KeyW");title(/A3\/4 STEP/);assert.equal(stepMask(),0);
-  assert.equal($("rowName").textContent,"SELECT STEP");
-  next();next();title(/A4\/4 LOCKS/);tap("KeyE");assert.equal(stepMask(),0);
-  press("rhythm");title(/2\/3 RHYTHM/);assert.equal($("rowName").textContent,"STEP GRID");
-  tap("KeyQ");assert.equal(stepMask(),1);
-  next();title(/3\/3 SYNC/);assert.match($("coach").textContent,/Pads toggle steps/);
-  press("grid");press("advanced");press("advanced");title(/1\/3 PLAY/);
-  assert.ok(!pressed($("advanced")));
+  assert.equal(guide(),1);hit(2);assert.equal(guide(),9);hit(0);
+  hit(15);
+  for(const name of ["PLAY","RHYTHM","SYNC","MIDI TRK","MIDI OUT","LOCKS","STEP"]){
+    turn(5);assert.equal($("position").textContent,"SEQ · "+name);
+    assert.equal(values()[1],1);tap("ArrowRight");
+  }
+  assert.equal(engine.sim_panel_stat(3),0);
+  hit(14);for(let i=0;i<7;++i){turn(5);assert.equal(engine.sim_panel_stat(4),i);hit(3);}
+  hit(12);assert.equal(values()[1],0);
 });
-built("RC6D T5 shows the eight sample slots and tracks separate GRID and bank commands",()=>{
-  const {$,tap,engine,pads}=fixture(html);
-  const press=id=>$(id).click();
-  const t5=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225)[20+4*20];
-  press("kitView");
-  for(let i=0;i<3;i++)$("encoderStrip").children[5].children[2].click();
-  assert.equal($("rowName").textContent,"SAMPLES · T5");
-  assert.equal($("kitView").textContent,"Samples · T5");
-  assert.match($("coach").textContent,/eight sample slots/);
-  for(const [i,n] of [36,38,37,41,47,48,42,46].entries())assert.ok(pads[i].title.includes("Sample slot "+(i+1)+" · pitch "+n));
-  for(let i=8;i<16;++i)assert.match(pads[i].title,/No sample assigned/);
-  press("rec");
-  for(const c of "QWERTYUI")tap("Key"+c);
-  press("rec");assert.equal(t5(),255);
-  press("grid");assert.equal($("rowName").textContent,"STEP GRID");
-  press("grid");press("bank");assert.equal($("rowName").textContent,"TRACK / MUTE");
-  press("bank");assert.equal($("rowName").textContent,"SAMPLES · T5");
-  for(let i=0;i<3;i++)$("encoderStrip").children[5].children[3].click();
-  assert.equal($("rowName").textContent,"808 PADS");assert.equal(t5(),255);
+built("all printed channel settings, SYNC above PRE 1 and silent key ownership",()=>{
+  const {keys,pads,engine,values,key,up,channel,hit}=fixture(html);
+  hit(5);
+  for(let i=0;i<16;++i){
+    key("KeyZ");keys[i].click();up("KeyZ");
+    assert.equal(channel(1),i+1);
+    key("KeyZ");pads[i].click();up("KeyZ");
+    assert.equal(channel(8),i+1);
+    assert.equal(values()[1],0);assert.equal((engine.sim_live_panel()>>7)&31,0);
+  }
+  assert.equal(keys[16].children[0].textContent,"SYNC");
+  assert.equal(keys[16].children[1].textContent,"PRE 1");
+  key("KeyZ");keys[16].click();up("KeyZ");assert.equal(values()[16],1);
+  key("KeyZ");keys[17].click();up("KeyZ");assert.equal(values()[16],1);
+  key("KeyZ");keys[16].click();up("KeyZ");assert.equal(values()[16],0);
 });
-
-built("RC6D saves through the panel, protects the slot on restart and opens USER without starting playback",()=>{
-  const {$,engine,tap,tick}=fixture(html);
-  const state=()=>new Uint8Array(engine.memory.buffer,engine.sim_state(),225);
-  const turn=(k,up=true)=>$("encoderStrip").children[k-1].children[up?3:2].click();
-  const press=id=>$(id).click();
-  const page=()=>state()[1];
-  press("seqView"); press("rec");
-  assert.ok($("rightArrow").disabled);
-  tap("Digit1"); tick(120);press("rec"); assert.equal(state()[20],1);
-  press("rightArrow");assert.equal(page(),8);turn(6);
-  assert.match($("position").textContent,/User 02/);turn(2);
-  press("rightArrow");tick(2600);assert.equal(page(),1);
-  press("restart");assert.equal(page(),0);assert.equal(state()[20],0);
-  assert.equal(state()[16],0);const rev=engine.sim_flash_revision();
-  press("rightArrow");press("rightArrow");assert.equal(page(),8);
-  assert.match($("rightArrow").textContent,/Replace 02/);
-  assert.equal(rev,engine.sim_flash_revision());
-  press("leftArrow");press("leftArrow");assert.equal(page(),16);
-  turn(1,false);assert.equal(state()[20],1);
-  press("editProject");assert.equal(page(),1);
-  assert.equal(state()[14],0);assert.equal(state()[20],1);
-  assert.equal(rev,engine.sim_flash_revision());
+built("record a counted take, overdub the kit and leave the loop running",()=>{
+  const {hit,tick,tap,engine,mask,values,hold}=fixture(html);
+  hit(17);assert.ok(engine.sim_count_in());tap("Digit1");assert.equal(mask(1),0n);
+  tick(2200);tap("Digit1");tick(50);assert.ok(mask(1));hit(17);
+  assert.equal(values()[4],0);assert.equal(values()[14],1);
+  hit(7);assert.equal(values()[0],7);hit(17);tap("KeyQ");tap("KeyW");tick(120);
+  assert.ok(mask(8));hit(17);assert.equal(values()[14],1);
+  hold(16);assert.equal(values()[14],0);assert.equal(values()[4],0);
+});
+built("16-step pages on three instruments and independent sample slots",()=>{
+  const {$,hit,tap,mask,values,turn,hold,engine,pads,tick}=fixture(html);
+  for(const [t,pitch] of [[1,"Digit1"],[8,"KeyQ"],[5,"KeyE"]]){
+    if(t===8)hit(7);
+    if(t===5)turn(6,-3);
+    hit(15);assert.equal(values()[0],t-1);
+    assert.equal(values()[208+t],16);turn(2,3);
+    assert.equal(values()[208+t],64);
+    if(t===5){
+      assert.match($("rowName").textContent,/SAMPLES/);
+      assert.equal(pads[7].children[1].textContent,"S8");
+      assert.equal(pads[8].children[1].textContent,"—");
+    }
+    hit(2);turn(7,-24);assert.equal(values()[2],0);hit(17);tap(pitch);tick(120);hit(17);assert.equal(mask(t),1n);
+    hit(15);hold(7);tap("KeyR");assert.equal(mask(t),9n);
+    hit(5);assert.equal(engine.sim_step_first(),16);tap("KeyW");
+    assert.equal(mask(t),9n|(1n<<17n));
+    hit(2);tap("KeyI");assert.equal(values()[2],23);hold(7);
+  }
+});
+built("guarded Save, lost GLOBE press, browser and persistent slots",()=>{
+  const {$,engine,turn,hit,buttons,window,tick,values}=fixture(html);
+  hit(10);hit(3);turn(4);turn(2);hit(10);tick(500);
+  assert.equal(engine.sim_project_dirty(),0);$("restart").click();
+  hit(10);hit(3);hit(10);assert.ok(engine.sim_live_library()&1024);
+  const old=engine.sim_flash_revision();
+  buttons[10].emit("pointerdown",{button:0,pointerId:6});window.emit("blur");tick(160);
+  assert.equal(engine.sim_flash_revision(),old);assert.equal(values()[1],8);
+  hit(12);hit(10);hit(2);assert.equal($("guidePage").textContent,"User 02");
+  hit(10);assert.equal(values()[1],1);assert.equal(values()[14],0);
+});
+built("separate track role repair, internal clock, master and saved light settings",()=>{
+  const {$,hit,key,keys,up,turn,values,engine,tick}=fixture(html);
+  hit(7);hit(10);hit(3);hit(3);turn(2);
+  assert.equal(engine.sim_smk37_session(7)&255,1);
+  hit(15);hit(17);assert.equal(values()[1],11);assert.equal(values()[4],0);
+  turn(2,-1);assert.equal(engine.sim_smk37_session(7)&255,0);
+  hit(15);
+  const master=()=>Math.round((engine.sim_smk37_state()>>>16)*127/1023);
+  assert.equal(master(),16);turn(8,-18);assert.equal(master(),0);turn(8,21);assert.equal(master(),21);
+  key("KeyZ");keys[16].click();up("KeyZ");assert.equal(values()[16],1);
+  hit(10);
+  for(let i=1;i<=3;i++){turn(7);assert.equal(engine.sim_live_pad_mode(),i);}
+  tick(5200);$("restart").click();assert.equal(values()[16],0);assert.equal(master(),16);assert.equal(engine.sim_live_pad_mode(),3);
 });

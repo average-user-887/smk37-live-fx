@@ -66,7 +66,7 @@ function select(target) {
   assert.equal(mode(),target);
   assert.equal(revision(),before);
   tap(10);
-  assert.ok(!mixer() && !patchOn());
+  assert.ok(!mixer() && patchOn());
   tap(12);
   assert.ok(patchOn());
   tick(2400);
@@ -116,11 +116,11 @@ for (const target of [0,1,2,3,0]) {
   assert.notEqual(frame()[0],0x183030);
   hit(3,0); hit(4,0); tick(340);
   messages.length = 0;
-  button(0,1); tap(2); button(0,0);
+  // KNOB BANK already opened help when the track colors appeared.
   assert.equal(e.sim_live_panel() & 3, 1);
   tap(3); assert.equal(e.sim_live_panel() & 3, 2);
   tap(3); assert.equal(e.sim_live_panel() & 3, 3);
-  tap(2); tick(360);
+  tap(0); tick(360);
   assert.ok(patchOn());
   assert.equal(mode(),target);
   assert.equal(revision(),before);

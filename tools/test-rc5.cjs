@@ -36,13 +36,13 @@ const pad=(id,v)=>{send(3,id,v);tick(5)};
 const key=(id,v)=>{send(1,id,v);tick(5)};
 const read=()=>e.sim_live_panel();
 const offset=()=>((read()>>>2)&31)-12;
-const guide=()=>(read()&3) | ((read()>>>24)&4);
+const guide=()=>e.sim_panel_stat(7);
 const octave=()=>(e.sim_smk37_instruments()>>>14)&7;
 const patch=()=>!!(e.sim_live_effects() & (1<<16));
 const state=()=>new Uint8Array(e.memory.buffer,e.sim_state(),168);
 const notes=(p=1)=>events.filter(([port,s])=>port===p&&(s&224)===128).map(m=>m.slice(1));
 const clear=()=>{events=[]};
-const open=()=>{b(0,1);b(2,1);b(0,0);b(2,0);assert.equal(guide(),1)};
+const open=()=>{tap(0);assert.equal(guide(),1)};
 boot();
 assert.equal(e.sim_smk37_pad_notes(),65535);
 const labels=new Uint8Array(e.memory.buffer,e.sim_smk37_pad_labels(),128);
@@ -77,36 +77,33 @@ for(const port of [0,1,2]) assert.deepEqual(events.filter(x=>x[0]===port&&x[1]==
 console.log("PASS all 120 drum pairs, two release orders, three outputs, channel pressure returns to zero");
 boot();
 const oct=octave(), revision=e.sim_flash_revision();
-open();tap(3);assert.equal(guide(),2);tap(3);assert.equal(guide(),3);
-tap(3);assert.equal(guide(),4);tap(3);assert.equal(guide(),5);tap(3);assert.equal(guide(),1);assert.equal(state()[1],0);
-assert.deepEqual(events,[]);
-key(12,61);pad(15,107);tap(2);assert.equal(guide(),0);assert.ok(patch());
-pad(15,0);key(12,0);
+open();
+for(let i=1;i<=9;i++){assert.equal(guide(),i);tap(3)}
+assert.equal(guide(),1);assert.equal(state()[1],0);assert.deepEqual(events,[]);
+pad(15,107);tap(0);assert.equal(guide(),0);assert.ok(patch());pad(15,0);
+assert.deepEqual(notes(),[]);key(12,61);pad(15,107);pad(15,0);key(12,0);
 assert.deepEqual(notes(),[[144,60,61],[153,44,107],[137,44,0],[128,60,0]]);
-clear();key(12,91);b(0,1);
-for(let i=1;i<=15;i++){tap(5);assert.equal(offset(),Math.min(12,i))}
-b(0,0);key(12,0);key(12,78);key(12,0);
+clear();key(12,91);
+const fine=d=>{send(4,4,d);tick()};
+for(let i=1;i<=15;i++){fine(1);assert.equal(offset(),Math.min(12,i))}
+key(12,0);key(12,78);key(12,0);
 assert.deepEqual(notes(),[[144,60,91],[128,60,0],[144,72,78],[128,72,0]]);
-clear();b(0,1);
-for(let i=1;i<=27;i++){tap(4);assert.equal(offset(),Math.max(-12,12-i))}
-b(0,0);
+clear();
+for(let i=1;i<=27;i++){fine(-1);assert.equal(offset(),Math.max(-12,12-i))}
 for(const id of [0,36]){key(id,76);key(id,0)}
 pad(11,99);pad(11,0);
 assert.deepEqual(notes(),[[144,36,76],[128,36,0],[144,72,76],[128,72,0],[153,35,99],[137,35,0]]);
-clear();tap(12);assert.ok(!patch());key(0,73);key(0,0);tap(12);
+clear();tap(15);assert.ok(!patch());fine(4);key(0,73);key(0,0);tap(12);
 assert.ok(patch());assert.equal(offset(),-12);key(0,73);key(0,0);
-assert.deepEqual(notes(),[[144,48,73],[128,48,0],[144,36,73],[128,36,0]]);
-for(const [a,c] of [[4,5],[5,4]]) {
-  b(0,1);b(a,1);b(c,1);b(0,0);b(c,0);b(a,0);
-  assert.equal(offset(),0);assert.equal(octave(),oct);
-}
+assert.deepEqual(notes(),[[144,36,73],[128,36,0],[144,36,73],[128,36,0]]);
+fine(12);assert.equal(offset(),0);assert.equal(octave(),oct);
 tick(470);
 assert.equal(e.sim_flash_revision(),revision);
-console.log("PASS guide pages, modifier-first release, held notes, transpose limits and bypass, no saves");
-open();b(2,1);assert.equal(guide(),0);b(16,1);b(16,0);b(2,0);
+console.log("PASS guide pages, held notes, transpose limits and return, no saves");
+open();b(2,1);assert.equal(guide(),9);b(16,1);b(16,0);b(2,0);tap(0);
 tick(42);assert.equal(state()[14],0);assert.equal(state()[12],0);
 assert.equal(state()[1],0);
-console.log("PASS LEFT + SEQ PLAY while exiting guide stays stopped");
+console.log("PASS overlapping arrow and SEQ PLAY in help stay stopped");
 boot();
 function usb(arr,port=1){
   clear();new Uint8Array(e.memory.buffer,e.sim_file(),arr.length).set(arr);

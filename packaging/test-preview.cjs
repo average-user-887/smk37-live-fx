@@ -42,79 +42,84 @@ async function run(){
         await Promise.all(imgs.map(el=>{el.loading='eager';return el.decode()}));
         return imgs.filter(e=>e.naturalWidth&&e.naturalHeight).length;
       });
-      assert.equal(n,14);
-      assert.equal(await p.locator('#play-and-load-samples').count(),1);
-      assert.equal(await p.locator('#layer-samples-over-drums').count(),1);
-      assert.match(await p.locator('body').innerText(),/T5 PADS/);
-      assert.equal(await p.locator('a[href="#layer-samples-over-drums"]').count(),1);
-      assert.match(await p.locator('article').innerText(),/Still seeing 16 squares/);
+      assert.equal(n,19);
+      const body=await p.locator('article').innerText();
+      for(const token of ['PRE 1','K8','WAIT MIDI','T5 PADS','01–08','09–16','K2','T8 PADS','FX','0.6 seconds','GRID'])
+        assert.ok(body.includes(token),token);
+      for(const id of ['play-and-load-samples','set-midi-and-sync','read-the-grid','mix-save-and-reopen'])
+        assert.equal(await p.locator('a[href="#'+id+'"]').count(),1);
+      assert.equal(await p.locator('script,object,iframe').count(),0);
+      assert.doesNotMatch(body,/KNOB BANK \+|PLAY \+ REC|K5 for pages|K5 right/);
       await layout('guide-'+w);
       if(w===1366||w===390)await shot('guide-'+w);
       await open('01-Loop-Studio.html');
       await p.waitForSelector('#panel:enabled');
-      await click('seqView');
+      const check=async (id,expected)=>{
+        await p.waitForFunction(([id,value])=>document.getElementById(id).textContent.includes(value),
+          [id,expected],{timeout:1700}).catch(async()=>assert.fail(id+' expected '+expected+' got '+await read(id)));
+      };
+      const where=txt=>check('position',txt);
+      const knob=async(n,what)=>{
+        const el=p.locator('#encoderStrip>div').nth(n-1);
+        await el.getByText(what,{exact:true}).waitFor({timeout:2000});
+      };
+      const home=()=>p.evaluate(()=>window.scrollTo(0,0));
+      await where('PATCH');
+      await check('build','c3204b03');
+      assert.equal(await p.locator('#piano>button').count(),37);
+      assert.equal(await p.locator('#pads>button').count(),16);
+      await turn(5);
+      await knob(5,'Semi +1');
+      assert.equal(await read('position'),'PATCH');
+      await turn(5,false);
+      await click('rightArrow');await where('PATCH · SOUND');
+      await click('seqView');await where('SEQ · PLAY');
       await layout('play-'+w);
-      await turn(5);
-      assert.match(await read('instrumentLine'),/2\/3 RHYTHM/);
-      await turn(5);
-      assert.match(await read('instrumentLine'),/3\/3 SYNC/);
-      await layout('sync-'+w);
-      await click('advanced');
-      assert.match(await read('instrumentLine'),/A1\/4 MIDI TRK/);
-      await turn(5);
-      assert.match(await read('instrumentLine'),/A2\/4 MIDI OUT/);
-      await turn(5);
-      await click('grid');
-      assert.match(await read('instrumentLine'),/A3\/4 STEP/);
-      assert.equal(await read('rowName'),'SELECT STEP');
-      await layout('step-'+w);
-      if(w===1366||w===390){await p.evaluate(()=>window.scrollTo(0,0));await shot('step-'+w)}
-      await turn(5);
-      assert.match(await read('instrumentLine'),/A4\/4 LOCKS/);
-      assert.equal(await read('rowName'),'SELECT STEP');
-      await click('grid');await click('advanced');
-      assert.match(await read('instrumentLine'),/1\/3 PLAY/);
-      await click('kitView');
-      if(w===1366||w===390){
-        await turn(5);await turn(5);await turn(1);
-        await click('source');await turn(2);await click('cancel');
-        assert.match(await read('position'),/unavailable .*LIVE/);
-        await click('take');assert.match(await read('coach'),/K2 left to PROJECT/);
-        await turn(2,false);await click('take');
-        assert.match(await read('coach'),/K1 left to INT/);
-        await turn(1,false);assert.match(await read('coach'),/Internal clock is ready/);
-        await turn(5,false);await turn(5,false);
-        assert.match(await read('instrumentLine'),/T8 .*PROJECT.*1\/3 PLAY/);
+      for(const name of ['RHYTHM','SYNC','MIDI TRK','MIDI OUT','LOCKS','STEP','PLAY']){
+        await click('rightArrow');await where('SEQ · '+name);
       }
+      await turn(5);assert.equal(await read('position'),'SEQ · PLAY');
+      await click('leftArrow');await where('SEQ · STEP');
+      await click('rec');await check('guidePage','STEP IN');
+      await p.keyboard.press('1');await click('rec');
+      await click('seqView');await click('noteRepeat');
+      await check('instrumentLine','T8 PADS');
+      await layout('drums-'+w);
       for(let j=0;j<3;j++)await turn(6,false);
-      assert.equal(await read('rowName'),'SAMPLES · T5');
-      assert.match(await read('coach'),/eight sample slots/);
-      await layout('samples-'+w);
-      if(w===1366||w===390){await p.evaluate(()=>window.scrollTo(0,0));await shot('samples-'+w)}
-      await click('patchView');await click('guide');
-      for(let tick=0;tick<3;tick++)await click('next');
-      assert.match(await read('guidePage'),/4\/5.*SEQ/);
-      await click('next');
-      assert.match(await read('guidePage'),/5\/5.*Save/);
+      await check('instrumentLine','T5 PADS');await check('rowName','SAMPLES');
+      await p.keyboard.press('q');await check('lastPad','PAD 01');
+      await layout('sample-'+w);
+      await click('fx');
+      for(const name of ['LIVE','SHARED','DELAY','PATCH F','SOUND K','PARA F','FX K']){
+        if(name!=='LIVE')await click('rightArrow');
+        await where('FX · '+name);
+      }
+      await click('guide');
+      for(const [idx,name] of ['Play','Rec','Pads','FX','Save','MIDI','Grid','Tone','Mix'].entries()){
+        if(idx)await click('rightArrow');
+        await where('HELP · '+name);
+        assert.equal(await read('guidePage'),(idx+1)+'/9');
+      }
       await layout('help-'+w);
-      await click('guide'); await click('restart');
-      await click('seqView'); await click('rec');
-      await p.keyboard.press('1'); await click('rec');
-      await click('rightArrow');await turn(6);
-      assert.match(await read('position'),/User 02/);
-      await layout('save-'+w);await click('rightArrow');await click('restart');
-      await click('rightArrow');await click('rightArrow');
-      assert.match(await read('rightArrow'),/Replace 02/);
+      await click('guide');await where('FX · FX K');
+      await click('patchView');await click('globe');await where('MIX');
+      await click('rightArrow');await where('SAVE');await turn(4);
+      await check('guidePage','User 02');await layout('save-'+w);
+      await click('globe');await where('PATCH');
+      await click('restart');await where('PATCH');
+      await click('globe');await click('rightArrow');await where('SAVE');
+      await check('guidePage','User 02');
+      await click('globe');await check('coach','Replace this saved slot');
       await layout('confirm-'+w);
-      if(w===1366||w===390){await p.evaluate(()=>window.scrollTo(0,0));await shot('confirm-'+w)}
-      await click('leftArrow');await click('leftArrow');await turn(1,false);
-      assert.match(await read('position'),/User 02/);
-      await click('editProject');assert.match(await read('instrumentLine'),/1\/3 PLAY/);
-      assert.ok(await p.locator('#steps .filled').count()>=1);
+      await click('patchView');await click('globe');await click('leftArrow');await where('OPEN');
+      await check('guidePage','User 02');
+      await click('globe');await where('SEQ · PLAY');
       await layout('recall-'+w);
+      await click('more');await layout('tips-'+w);await click('more');
+      if(w===1366||w===390){await home();await shot('recall-'+w)}
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS guide, three ordinary pages, advanced controls, T5, five help pages and save / restart / recall at six widths');
+    console.log('PASS all 19 strips, arrow rings, K5 pitch, drum and sample focus, all FX and help pages, save, restart, cancel and recall at six widths');
   } finally {await browser.close()}
 }
-run().catch(e=>{console.error(e.message.slice(0,350));process.exitCode=1;});
+run().catch(e=>{console.error(e.message.slice(0,430));process.exitCode=1;});

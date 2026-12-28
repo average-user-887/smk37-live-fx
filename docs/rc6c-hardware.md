@@ -1,6 +1,6 @@
 # RC6C on one SMK-37 Pro
 
-**28 December 2026 · a8707154** · [Build record](verification.md) · [Player’s guide](play.md) · [Layer T5 over T8](play.md#layer-samples-over-drums)
+**28 December 2026 · a8707154** · [Build record](https://github.com/average-user-887/smk37-live-fx/blob/5023dbf1a241bf7ecdfa8e493878ad90b7294911/docs/verification.md) · [Player’s guide](https://github.com/average-user-887/smk37-live-fx/blob/5023dbf1a241bf7ecdfa8e493878ad90b7294911/docs/play.md) · [Layer T5 over T8](https://github.com/average-user-887/smk37-live-fx/blob/5023dbf1a241bf7ecdfa8e493878ad90b7294911/docs/play.md#layer-samples-over-drums)
 
 The Pro recorded drums on **T8** and triggered samples on **T5**. It also played back both tracks with T1 keys on the same downbeat. The clock timeout worked during count-in and recording. The hardware ran external MIDI clock, T8 had already been set to PROJECT and the master read 016.
 
@@ -17,7 +17,7 @@ These results describe a single Pro. The hardware inputs came from USB MIDI. Pre
 | Other tracks | A separate sweep on sixteen input channels left cells on all eight tracks. Recording a note and hearing an unmuted part are separate checks. |
 | Overdub | Punching out kept playback running. Inputs after punch-out did not edit the loop. A later pass added a drum part to the existing step. |
 
-The five alternate T8 triggers map back to their kit part on playback. For example, pad 16 sends 44 and the kit returns 42 for closed hat. The [mapping](play.md#play-all-16-pads) explains the distinction. T5 records slot triggers and dynamics. The audio itself lives in the sample bank. [Loading a WAV](play.md#bring-in-a-wav) is a separate operation. No samples were imported in this run.
+The five alternate T8 triggers map back to their kit part on playback. For example, pad 16 sends 44 and the kit returns 42 for closed hat. The [mapping](https://github.com/average-user-887/smk37-live-fx/blob/5023dbf1a241bf7ecdfa8e493878ad90b7294911/docs/play.md#play-all-16-pads) explains the distinction. T5 records slot triggers and dynamics. The audio itself lives in the sample bank. [Loading a WAV](https://github.com/average-user-887/smk37-live-fx/blob/5023dbf1a241bf7ecdfa8e493878ad90b7294911/docs/play.md#bring-in-a-wav) is a separate operation. No samples were imported in this run.
 
 ## Timing and recovery
 

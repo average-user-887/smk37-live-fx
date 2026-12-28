@@ -37,24 +37,24 @@ const reset=()=>{e.sim_boot(3);wait(2650)};
 // Real 240x240 framebuffer, never Web MIDI or an audio sink.
 const vol = () => Math.floor(((e.sim_smk37_state()>>>16)*127+511)/1023);
 const daw = () => !!(e.sim_live_effects() & (1<<25));
-const guide = () => (e.sim_live_panel() & 3) | ((e.sim_live_panel()>>>24)&4);
+const guide=()=>e.sim_panel_stat(7);
 const px = () => new Uint16Array(e.memory.buffer,e.sim_pixels(),57600);
 const area = (x,y,w,h) => {
   const panel = px(), a = [];
   for(let i=0;i<h;i++) a.push(...panel.slice(240*(y+i)+x,240*(y+i)+x+w));
   return a;
 };
-const digits = () => area(195,167,18,7);
+const digits=()=>area(144,6,18,7);
 const bar = (n) => {
   assert.equal(vol(),n);
-  for (let y=177; y<=179; ++y) {
-    const row=area(168,y,64,1);
-    for(let i=0;i<64;i++)
-      assert.equal(row[i],i*2<n?0x07ff:0x18e3,'Bar at level '+n+' x '+i+' row '+y);
+  for(let y=16;y<=17;++y) {
+    const row=area(120,y,41,1);
+    for(let i=0;i<41;++i)
+      assert.equal(row[i],i<Math.floor((41*n+63)/127)?0xfd64:0x39c8,'Meter at level '+n+' x '+i);
   }
-  assert.deepEqual([...new Set(digits())].sort(),[0,0x07ff].sort());
+  assert.deepEqual([...new Set(digits())].sort(),[0x2966,n?0xb596:0xfa49].sort());
 };
-const change = n => {press(1);turn(8,n);release(1);wait(90)};
+const change=n=>{turn(8,n);wait(90)};
 reset();bar(16);
 const first = digits(), revision=e.sim_flash_revision();
 assert.ok(patch()&&!daw());
@@ -82,35 +82,34 @@ assert.equal(e.sim_live_effects(),initial);assert.equal(e.sim_flash_revision(),r
 assert.equal(e.sim_midi_output(),0);e.sim_midi_capture(0);
 console.log("PASS cold boot, master 000..127 in FX and DAW, exact meter pixels, normal tap, no extra MIDI or flash writes");
 key(12);key(16);key(19);pad(1);
-const notes = area(8,150,224,14), last = area(8,167,145,7);
+const notes=area(7,86,227,29),last=area(7,120,145,7);
 change(13);bar(29);
-assert.deepEqual(area(8,150,224,14),notes);
-assert.deepEqual(area(8,167,145,7),last);
+assert.deepEqual(area(7,86,227,29),notes);assert.deepEqual(area(7,120,145,7),last);
 assert.equal(data()[10],t1);assert.equal(e.sim_live_effects(),initial);
 key(19,0);key(16,0);key(12,0);pad(1,0);
-bank(()=>tap(2));
-for(let i=1;i<=5;++i){
+tap(0);
+for(let i=1;i<=9;++i){
   assert.equal(guide(),i);
-  const old=area(136,42,18,7);
+  const old=digits();
   const body=area(8,64,224,146);
   change(1);
   assert.equal(guide(),i);assert.equal(vol(),29+i);
-  assert.notDeepEqual(area(136,42,18,7),old);
+  assert.notDeepEqual(digits(),old);
   assert.deepEqual(area(8,64,224,146),body);
   tap(3);
 }
 assert.equal(guide(),1);
-turn(5);assert.equal(guide(),2);turn(5,-2);assert.equal(guide(),5);
-turn(5);assert.equal(guide(),1);change(-1);tap(2);bar(33);
-assert.ok(patch() && !daw());
+turn(5);assert.equal(guide(),1);turn(5,-2);assert.equal(guide(),1);
+change(-5);tap(0);bar(33);
+assert.ok(patch()&&!daw());
 turn(8,-5);assert.equal(data()[10],t1);bar(28);
-turn(8,5);turn(5);turn(4,-5);assert.equal(data()[10],t1-5);bar(33);turn(5,-1);
-tap(12);assert.ok(!patch());turn(8,-2);assert.equal(vol(),31);
+turn(8,5);tap(3);turn(4,-5);assert.equal(data()[10],t1-5);bar(33);tap(2);
+tap(14);assert.ok(!patch());turn(8,-2);assert.equal(vol(),31);
 tap(12);bar(31);tap(15);assert.equal(data()[1],1);turn(8,-3);assert.equal(vol(),28);
 tap(12);bar(28);
 change(127);bar(127);e.sim_boot(0);wait(2900);assert.equal(vol(),16);
 reset();bar(16);
-console.log("PASS held chord, last pad, volume on five help pages, bare K8, PATCH return and non-erasing restart");
+console.log("PASS held chord, last pad, volume on nine help pages, bare K8, PATCH return and non-erasing restart");
 // Independent instances, identical render schedule and single test key.
 // Gain stays entirely inside WASM. Compare after the native smoothing ramp.
 function probe(n){

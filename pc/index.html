@@ -96,7 +96,7 @@
     <section class="instrument" aria-label="SMK-37 Pro control surface">
       <div class="bank-bar">
         <div class="segmented" role="group" aria-label="Binding page">
-          <button type="button" data-page="patch" aria-pressed="true" title="Toggle the performance layout (P)"><span class="light"></span>PATCH</button>
+          <button type="button" data-page="patch" aria-pressed="true" title="Return to PATCH (P)"><span class="light"></span>PATCH</button>
           <button type="button" data-page="quick" aria-pressed="false"><span class="light"></span>DX7 Quick</button>
           <button type="button" data-page="fx" aria-pressed="false"><span class="light"></span>Track FX</button>
         </div>
@@ -136,22 +136,22 @@
               <section id="pro-controls" aria-labelledby="panel-title" hidden>
                 <div class="panel-top">
                   <h3 id="panel-title">Performance</h3>
-                  <button type="button" id="panel-patch" aria-pressed="false" title="Toggle performance mode (P)">PATCH off</button>
+                  <button type="button" id="panel-patch" aria-pressed="false" title="Return to PATCH (P)">PATCH off</button>
                 </div>
-                <p id="panel-hint">Pin and OCT hold KNOB BANK for you. Hold KNOB BANK alone for help and track colors.</p>
+                <p id="panel-hint">Tap KNOB BANK for Help. Hold it for track colors. K5 sets semitones on PATCH.</p>
                 <div id="panel-guide" class="panel-row" role="group" aria-label="Onboard guide">
-                  <button type="button" id="guide-left">← Pin guide</button>
+                  <button type="button" id="guide-left">Help</button>
                   <output id="guide-page" aria-label="Guide page">Guide off</output>
                   <button type="button" id="guide-right" disabled>Next →</button>
                 </div>
                 <div class="panel-row" role="group" aria-label="Pitch of new PATCH keyboard notes">
-                  <button type="button" id="oct-minus" aria-label="Down one semitone" title="KNOB BANK + OCT −">OCT −</button>
-                  <button type="button" id="oct-reset" title="KNOB BANK + both OCT buttons">
+                  <button type="button" id="oct-minus" aria-label="Down one semitone" title="K5 left on PATCH">K5 −</button>
+                  <button type="button" id="oct-reset" title="Return K5 to zero">
                     <span id="oct-value">0 st</span> <span>Reset</span>
                   </button>
-                  <button type="button" id="oct-plus" aria-label="Up one semitone" title="KNOB BANK + OCT +">OCT +</button>
+                  <button type="button" id="oct-plus" aria-label="Up one semitone" title="K5 right on PATCH">K5 +</button>
                 </div>
-                <p class="panel-key-note">±12 semitones for new pitched keys in PATCH. Held notes, pads and drum or sample keys stay unchanged.</p>
+                <p class="panel-key-note">K5 on PATCH shifts new pitched notes by up to 12 semitones. Held notes, pads and sample keys stay unchanged.</p>
                 <div class="panel-top pad-heading">
                   <h3>808 pads</h3>
                   <output id="last-pad" aria-label="Last pad">Play a pad</output>
@@ -170,11 +170,11 @@
             <div id="sim-switches" role="group" aria-label="Simulated links and onboard help">
               <button type="button" id="sim-usb" aria-pressed="true" aria-label="Simulated USB link">USB</button>
               <button type="button" id="sim-ble" aria-pressed="true" aria-label="Simulated Bluetooth LE link">BLE</button>
-              <button type="button" id="sim-shift" aria-pressed="false" aria-label="Hold KNOB BANK for onboard shortcuts and track colors">KNOB BANK<span aria-hidden="true">?</span></button>
+              <button type="button" id="sim-shift" aria-pressed="false" aria-label="Hold KNOB BANK for track colors">KNOB BANK<span aria-hidden="true">?</span></button>
             </div>
             <div id="sim-caption" class="sim-caption">Pickup targets</div>
             <div id="sim-targets" aria-label="Fader pickup targets"></div>
-            <p>Hold KNOB BANK for help in PATCH.</p>
+            <p>Hold for track colors. Open the LCD for Help.</p>
           </div>
         </section>
         <div class="strip-group rotaries">
@@ -316,29 +316,26 @@
             </svg>
             SMK-37 Pro <span>Hardware</span>
           </h3>
-          <p class="sheet-tip">Hold <kbd>KNOB BANK</kbd> alone for help and track colors. Release to return.
-            <strong>Pin the guide with PATCH on</strong>
-            Hold <kbd>KNOB BANK</kbd> first, tap <kbd>←</kbd>, then let go. Use <kbd>→</kbd> to cycle through Play, FX, Pads and SEQ. Press <kbd>←</kbd> to exit.
+          <p class="sheet-tip">Tap <kbd>KNOB BANK</kbd> for Help. Browse with <kbd>←</kbd> and <kbd>→</kbd>. Tap it again to close.
+            <strong>Hold KNOB BANK for track colors.</strong>
           </p>
           <dl>
-            <div><dt><kbd>PATCH</kbd></dt><dd>Return to the instrument or toggle performance</dd></div>
-            <div><dt><kbd>K5</kbd> · <kbd>K8</kbd></dt><dd>Page · master volume (starts at 016)</dd></div>
-            <div><dt><kbd>EFFECTS</kbd></dt><dd>Choose Assigned, Shared or Delay with K5</dd></div>
-            <div><dt><kbd>SEQ PLAY</kbd> + <kbd>SEQ REC</kbd></dt><dd>Four beats, then the focused track from step 01</dd></div>
-            <div><dt><kbd>SEQ</kbd></dt><dd>K2 length, K3 FM voice or drum, K6 track</dd></div>
-            <div><dt><kbd>NOTE REPEAT</kbd></dt><dd>Swap keys and pads. Hold KNOB BANK first for GRID.</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>OCT −</kbd> / <kbd>OCT +</kbd></dt><dd>Step down or up one semitone in PATCH</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>both OCT</kbd></dt><dd>Reset to zero in PATCH by pressing both together</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>K1–K4</kbd></dt><dd>Assign PATCH faders F1–F4</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>FADER BANK</kbd> + <kbd>K1–K4</kbd></dt><dd>Assign SOUND controls K1–K4</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>PATCH</kbd></dt><dd>Choose a source</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>PAD 1–8</kbd></dt><dd>Select a track</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>PAD 9–16</kbd></dt><dd>Mute or unmute a track</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>SEQ</kbd></dt><dd>Open MIDI settings</dd></div>
-            <div><dt><kbd>FADER BANK</kbd></dt><dd>Toggle USB CC 20–23</dd></div>
-            <div><dt><kbd aria-label="Left arrow">←</kbd></dt><dd>Go back, or open presets from the playing screen</dd></div>
+            <div><dt><kbd>PATCH</kbd></dt><dd>Go home. K1–K4 choose banks. → opens Sound.</dd></div>
+            <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Previous or next page in the current group</dd></div>
+            <div><dt><kbd>K5</kbd> · <kbd>K8</kbd></dt><dd>Semitones on PATCH · master volume everywhere</dd></div>
+            <div><dt><kbd>SEQ REC</kbd></dt><dd>Count in from stop. Tap again to hear the loop.</dd></div>
+            <div><dt><kbd>SEQ PLAY</kbd></dt><dd>Pause or resume. Hold to stop and rewind.</dd></div>
+            <div><dt><kbd>SEQ</kbd></dt><dd>K2 length, K3 voice or drum, K4 BPM. K6 picks a track.</dd></div>
+            <div><dt><kbd>NOTE REPEAT</kbd></dt><dd>Swap keys and pads. Hold for GRID.</dd></div>
+            <div><dt><kbd>SEQ</kbd> then <kbd>←</kbd></dt><dd>STEP. From stop tap REC and play one step at a time.</dd></div>
+            <div><dt><kbd>FX</kbd></dt><dd>Live, Shared, Delay, then four assignment pages</dd></div>
+            <div><dt><kbd>FADER BANK</kbd></dt><dd>Toggle DAW CC 20–23. In MIX select four tracks.</dd></div>
+            <div><dt><kbd>GLOBE</kbd></dt><dd>Mix. Pads 01–08 mute, 09–16 solo.</dd></div>
+            <div><dt>From <kbd>MIX</kbd></dt><dd>← Open, → Save, → twice for Source. K4 chooses a slot.</dd></div>
+            <div><dt>Hold <kbd>GLOBE</kbd></dt><dd>Stopped, tap CHN 1–16 or a pad for its MIDI channel.</dd></div>
+            <div><dt>Hold <kbd>GLOBE</kbd></dt><dd>Tap SYNC above PRE 1 to switch INT and MIDI.</dd></div>
           </dl>
-          <p class="sheet-note">Transpose affects new pitched keyboard notes in PATCH only (±12 semitones). Held notes, pads and drum or sample keys keep their pitch.</p>
+          <p class="sheet-note">Transpose affects new pitched keyboard notes (±12 semitones). Held notes and the drum and sample maps keep their pitch.</p>
         </section>
 
         <div class="sheet-stack">
@@ -355,7 +352,7 @@
             <kbd style="--at: 5">Y</kbd><kbd style="--at: 6">U</kbd>
           </div>
           <dl>
-            <div><dt><kbd>P</kbd></dt><dd>Toggle PATCH</dd></div>
+            <div><dt><kbd>P</kbd></dt><dd>Return to PATCH</dd></div>
             <div><dt><kbd>Z</kbd> / <kbd>X</kbd></dt><dd>Shift octave down / up</dd></div>
             <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Move between piano keys</dd></div>
             <div><dt><kbd>Enter</kbd> / <kbd>Space</kbd></dt><dd>Play a focused key or virtual pad</dd></div>
@@ -387,8 +384,8 @@
       <details class="sheet-more">
         <summary>Bindings, presets &amp; playing tips</summary>
         <div>
-          <p><strong>PATCH</strong> lets K1–K4 browse four banks of 32 voices. F1–F4 share the Track FX faders. On the Pro, K5 opens Sound. K1–K4 then control the four DX7 Quick parameters. The editor shows both pages together.</p>
-          <p><strong>Hardware bindings</strong> use K1–K4 in PATCH, PARA or EFFECTS page 1. Hold KNOB BANK and turn a knob to assign its fader. Add FADER BANK to assign the knob itself.</p>
+          <p><strong>PATCH</strong> starts on four banks of 32 voices. Tap → for the four Sound controls. The editor displays both sets of K1–K4 together.</p>
+          <p><strong>Hardware bindings</strong> are on FX pages 4–7. Choose PATCH faders, Sound knobs, PARA faders or FX knobs with the arrows. Turn K1–K4 to change targets.</p>
           <p><strong>Editor bindings</strong> are set under each control. Drag up or down to adjust values. Global effects apply to all tracks. Mono applies to FM voices.</p>
           <p><strong>Save as</strong> keeps both binding pages in this browser. Export JSON saves a portable copy. Control values and learned CC links stay in this session.</p>
           <p><strong>Connect MIDI</strong> and select an input. Click Learn, then move an absolute CC control. Click its linked CC to unlink. The editor never writes to the hardware.</p>

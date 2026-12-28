@@ -149,7 +149,7 @@ test("PATCH releases help before controls, page changes, remapping and clear", {
   sim.shift(true);
   assert.equal(sim.setPage("quick").shiftHeld, false);
   if (start.panelAvailable) {
-    assert.equal(sim.shift(true).screen, "SHORTCUTS");
+    assert.equal(sim.shift(true).screen,start.guidePages===9?"TRACK COLORS":"SHORTCUTS");
     assert.equal(sim.shift(false).screen, "DX7 QUICK EDIT");
   } else assert.throws(() => sim.shift(true), /PATCH/);
   sim.destroy();
@@ -164,14 +164,14 @@ test("onboard guide, track LEDs and semitone gestures use firmware readback", {
   assert.equal(start.keyShift, 0);
   assert.equal(start.lastPad, null);
   const help = sim.shift(true);
-  assert.equal(help.screen, "SHORTCUTS");
+  assert.equal(help.screen,start.guidePages===9?"TRACK COLORS":"SHORTCUTS");
   assert.equal(help.padColors.length, 16);
   assert.notDeepEqual(help.padColors, start.padColors);
   assert.equal(sim.shift(false).screen, "PATCH");
   sim.key(60, 85);
   assert.equal(sim.guide("pin").guidePage, 1);
   assert.equal(sim.guide("pin").guidePage, 1);
-  for (const page of start.guidePages === 5 ? [2, 3, 4, 5, 1] : start.pagedPatch ? [2, 3, 4, 1] : [2, 3, 1]) {
+  for (const page of Array.from({length:start.guidePages},(_,i)=>(i+1)%start.guidePages+1)) {
     const next = sim.guide("next");
     assert.equal(next.guidePage, page);
     assert.deepEqual(next.notes, [60]);
@@ -204,13 +204,19 @@ test("808 pads keep their own MIDI pitches, velocity and release ownership", {
   const sim = create();
   await sim.load(moduleBytes, presets[0], "patch");
   sim.transpose(1);
-  sim.guide("pin");
+  const guide=sim.guide("pin");
+  if(guide.guidePages===9) {
+    // All pads are silent in the new HELP overlay. The note gesture gets
+    // both press and release suppression before the underlying mode resumes.
+    assert.equal(sim.pad(0,99).lastPad,null);sim.pad(0,0);
+    sim.guide("exit");
+  }
   const pitches = [36, 38, 41, 45, 48, 37, 39, 56, 49, 46, 42, 35, 40, 43, 51, 44];
   for (const [index, note] of pitches.entries()) {
     const velocity = 127 - index;
     const pressed = sim.pad(index, velocity);
     assert.deepEqual(pressed.lastPad, { id: index + 1, note, velocity });
-    assert.equal(pressed.guidePage, 1);
+    assert.equal(pressed.guidePage,guide.guidePages===9?0:1);
     assert.deepEqual(pressed.heldPads, [index + 1]);
     const released = sim.pad(index, 0);
     assert.deepEqual(released.heldPads, []);
@@ -273,8 +279,9 @@ withBuild("canvas receives genuine OPEN pixels, page switches and held keys", as
   sim.key(60, 100); sim.key(64, 87); sim.key(67, 55);
   // Newer layouts dedicate a row in the main panel to the played notes.
   // Earlier builds use the bottom status strip.
-  const row = hasPatch ? 153 : 228;
-  const notePixels = frame => frame.slice(row * 240 * 4, (row + 12) * 240 * 4);
+  const arrowPanel=start.guidePages===9;
+  const row=arrowPanel ? 86 : hasPatch ? 153 : 228;
+  const notePixels=frame=>frame.slice(row*240*4,(row+(arrowPanel?28:12))*240*4);
   const chord = notePixels(lcd);
   assert.notDeepEqual(chord, notePixels(home));
   const next = sim.setPage("fx");
@@ -283,8 +290,10 @@ withBuild("canvas receives genuine OPEN pixels, page switches and held keys", as
   assert.notDeepEqual(lcd, home);
   if (hasPatch) {
     // Check native held-note state via actual LCD pixels, independently of
-    // the wrapper's JS key list. The note strip is shared between pages.
-    assert.deepEqual(notePixels(lcd), chord);
+    // RC6D reserves the center for the FX meters. The played pitches
+    // are still visible when returning to PATCH and PARA.
+    if (!arrowPanel) assert.deepEqual(notePixels(lcd),chord);
+    else assert.notDeepEqual(notePixels(lcd),chord);
     sim.setPage("patch");
     assert.deepEqual(notePixels(lcd), chord);
   }
@@ -314,7 +323,7 @@ withBuild("canvas receives genuine OPEN pixels, page switches and held keys", as
     sim.key(60, 0);
     sim.setPage("quick");
     sim.key(60, 100);
-    assert.deepEqual(notePixels(lcd), c4);
+    assert.deepEqual(notePixels(lcd),arrowPanel?raised:c4);
     sim.key(60, 0);
     sim.setPage("patch");
     sim.transpose(0);

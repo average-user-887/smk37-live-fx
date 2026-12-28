@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Adapter for a trusted, locally built SMK37 Live FX simulator. All commands,
-// including the two-button profile handshake, stay inside a fresh WASM instance.
+// including the profile handshake, stay inside a fresh WASM instance.
 (() => {
   "use strict";
 
@@ -102,10 +102,20 @@
       changed: () => { if (vm && profile) publish(); }
     });
 
+    const arrows=()=>typeof vm?.sim_panel_stat==="function";
+    function guidePage() {
+      if (arrows()) return vm.sim_panel_stat(7);
+      const panel=vm.sim_live_panel()>>>0;
+      return (panel&3)|((panel>>>24)&4);
+    }
+    function closeHelp() { if (arrows() && guidePage()) tap(0); }
     function releaseShift() {
       if (!shiftHeld) return;
-      send(0, 0, 0);
-      shiftHeld = false;
+      send(0,0,0);
+      shiftHeld=false;
+      // The editor previews the held track colors. A short mouse press
+      // must not leave the tap-to-open guide covering the next control.
+      closeHelp();
     }
     function checkReady(keepShift = false) {
       if (!vm) throw new Error("Load the Live FX simulator first");
@@ -149,7 +159,14 @@
         throw new Error("PATCH requires the updated Live FX simulator");
       }
       const latched = () => !!(patchFlags() & (1 << 16));
-      if (latched() !== (next === "patch")) tap(12);
+      if (arrows()) {
+        closeHelp();
+        if (next === "patch") tap(12);
+        else if (current() !== pages[next].id || (next==="fx" && vm.sim_panel_stat(4))) {
+          if(next==="fx" && vm.sim_panel_stat(4)===2)tap(12);
+          tap(pages[next].button);
+        }
+      } else if (latched() !== (next === "patch")) tap(12);
       if (next === "patch") {
         if (!latched()) throw new Error("Simulator did not enter PATCH");
       } else {
@@ -194,12 +211,26 @@
       const bridge = !(portMask & 2);
       if (bridge) vm.sim_midi_ports(portMask | 2, 0);
       try {
-        send(0, 0, 1); // Virtual KNOB BANK + FADER BANK.
-        try {
-          send(0, 1, 1);
-          try { verify(exchange(checked)); }
-          finally { send(0, 1, 0); }
-        } finally { send(0, 0, 0); }
+        if (arrows()) {
+          const sound=page==="patch" && (vm.sim_live_panel() & (1<<27));
+          const guide=guidePage();
+          closeHelp();
+          tap(12); tap(14);
+          for(let i=0;i<3;i++)tap(3);
+          try {
+            if (vm.sim_panel_stat(4)!==3) throw new Error("Cannot reach PATCH FADER assignments");
+            withButton(1,()=>verify(exchange(checked)));
+          } finally {
+            changePage(page);
+            if (sound) tap(3);
+            if (guide) {
+              tap(0);
+              for(let i=1;i<guide;i++)tap(3);
+            }
+          }
+        } else {
+          withButton(0,()=>withButton(1,()=>verify(exchange(checked))));
+        }
         verify(exchange());
         profile = checked;
       } finally {
@@ -242,7 +273,7 @@
         const panel = vm.sim_live_panel() >>> 0;
         state.soundPage = !!(panel & (1 << 27));
         state.master = Math.round((vm.sim_smk37_state() >>> 16) * 127 / 1023);
-        state.guidePage = (panel & 3) | ((panel >>> 24) & 4);
+        state.guidePage = guidePage();
         state.keyShift = ((panel >> 2) & 31) - 12;
         const pad = (panel >> 7) & 31;
         if (pad) state.lastPad = { id: pad, note: (panel >> 12) & 127, velocity: (panel >> 19) & 127 };
@@ -251,7 +282,8 @@
         }
       }
       state.screen = state.guidePage ? "GUIDE " + state.guidePage + "/" + state.guidePages :
-        shiftHeld ? "SHORTCUTS" : patch ? "PATCH" : page === "quick" ? "DX7 QUICK EDIT" : "TRACK FX";
+        shiftHeld ? (arrows() ? "TRACK COLORS" : "SHORTCUTS") :
+        patch ? "PATCH" : page === "quick" ? "DX7 QUICK EDIT" : "TRACK FX";
       state.pickup = state.pickup.map((_, i) => !!(mask & (1 << i)));
       const slots = patch ? [...profile.fx.slice(0, 4), ...profile.quick.slice(4)] : profile[page];
       state.values = readValues(vm, track, slots, flags);
@@ -322,7 +354,7 @@
         // four parameter fields and route all eight encoders directly.
         if (vm.sim_knobs && vm.sim_live_panel && (patchFlags() & (1 << 16))) {
           const fields = new Uint8Array(vm.memory.buffer,vm.sim_knobs(),128);
-          pagedPatch = [0,32,64,96].some(at =>
+          pagedPatch = arrows() || [0,32,64,96].some(at =>
             String.fromCharCode(...fields.subarray(at,at+5)) === "BANK\0");
         }
         changePage(nextPage);
@@ -356,27 +388,38 @@
         if (typeof down !== "boolean") throw new TypeError("KNOB BANK state must be boolean");
         if (down && page !== "patch" && !vm.sim_live_panel) throw new Error("Onboard help requires PATCH");
         if (down !== shiftHeld) {
-          send(0, 0, down ? 1 : 0);
-          shiftHeld = down;
+          if (!down) releaseShift();
+          else {
+            closeHelp();
+            send(0,0,1);
+            shiftHeld=true;
+          }
         }
         return publish();
       },
       guide(command) {
         checkPanel();
-        // Bare arrows go to HOME and SAVE, so never guess the guide state.
-        const panel = vm.sim_live_panel() >>> 0;
-        const pinned = (panel & 3) | ((panel >>> 24) & 4);
+        const pinned=guidePage();
         if (command === "pin") {
-          if (!pinned) withButton(0, () => tap(2));
+          if (!pinned) {
+            if (arrows()) tap(0);
+            else withButton(0, () => tap(2));
+          }
+        } else if (command === "prev" && arrows()) {
+          if (pinned) tap(2);
         } else if (command === "next" || command === "exit") {
-          if (pinned) tap(command === "next" ? 3 : 2);
+          if (pinned) tap(command === "next" ? 3 : arrows()?0:2);
         } else throw new RangeError("Choose pin, next or exit");
         return publish();
       },
       transpose(step) {
         checkPanel();
         integer(step, -1, 1, "Semitone step");
-        withButton(0, () => {
+        if (arrows()) {
+          closeHelp();
+          const delta=step || 12-((vm.sim_live_panel()>>>2)&31);
+          if(delta) send(4,4,delta);
+        } else withButton(0, () => {
           if (step === 0) withButton(4, () => tap(5));
           else tap(step < 0 ? 4 : 5);
         });
@@ -426,10 +469,13 @@
         if (page === "patch" && pagedPatch) {
           // The editor shows both sets of four for MIDI learn. Choose
           // their real page before dispatching a physical K1–K4 turn.
-          const flags = vm.sim_live_panel() >>> 0;
-          if (flags & (3 | (1 << 26))) tap(2);
+          if (arrows()) closeHelp();
+          else if (guidePage()) tap(2);
           const sound = index >= 4;
-          if (!!(flags & (1 << 27)) !== sound) send(4, 4, sound ? 1 : -1);
+          if (!!(vm.sim_live_panel() & (1 << 27)) !== sound) {
+            if(arrows()) tap(sound?3:2);
+            else send(4, 4, sound ? 1 : -1);
+          }
           if (!!(vm.sim_live_panel() & (1 << 27)) !== sound) {
             throw new Error("Firmware did not enter the requested PATCH page");
           }

@@ -20,9 +20,9 @@ function event(kind, key, value, ms) {
   assert.equal(e.sim_smk37(kind, key, value), 0);
   wait(ms);
 }
-const button = (n, v) => event(0, n, v);
+const sync=()=>{button(10,1);event(1,16,56);event(1,16,0);button(10,0)};
 const tap = n => { button(n, 1); button(n, 0); };
-const bank = n => { button(0, 1); tap(n); button(0, 0); };
+const button = (n,v) => event(0,n,v);
 const turn = (n, ticks) => event(4, n - 1, ticks, 78);
 const key = () => { event(1, 12, 44); event(1, 12, 0); };
 const pad = () => { event(3, 0, 45); event(3, 0, 0); };
@@ -35,9 +35,7 @@ function check(play, rec) {
   const view = data();
   assert.deepEqual([view[14], view[4]], [play, rec], 'transport / record');
 }
-function pair(first = PLAY) {
-  button(first, 1); tap(PLAY + REC - first); button(first, 0);
-}
+function stepEntry() { tap(SEQ); tap(LEFT); tap(REC); check(0,1); }
 function knobs() {
   wait(130);
   const a = Buffer.from(new Uint8Array(e.memory.buffer, e.sim_knobs(), 128));
@@ -53,7 +51,7 @@ function ticks(n) {
   while (n--) { midi(248); wait(13); }
 }
 function external() {
-  tap(SEQ); turn(5, 2); turn(1, 1); turn(5, -2);
+  tap(SEQ); sync();
   assert.equal(data()[16], 1);
 }
 function arrive() {
@@ -63,7 +61,7 @@ function arrive() {
   assert.equal(data()[15], 0);
 }
 function setLive() {
-  tap(PART); bank(PATCH); turn(2, 1); tap(SEQ);
+  tap(PART); tap(10); tap(3); tap(3); turn(2, 1); tap(SEQ);
   assert.equal(role(8), 1);
 }
 
@@ -73,40 +71,38 @@ boot(); external(); setLive(); wait(3200); boot(0);
 assert.deepEqual([page(), role(8), data()[16]], [0, 1, 0], 'internal on startup, retain saved role');
 external(); tap(PART);
 const rev = e.sim_flash_revision();
-assert.equal(data()[0], 7);
+assert.equal(data()[0], 7); const baseLength=length(8);
 for (const [advance, col] of [[0, 1], [1, 3], [1, 2]]) {
-  if (advance) turn(5, advance);
+  if (advance) tap(3);
   assert.deepEqual(knobs().slice(col * 2, col * 2 + 2), ['LENGTH', 'LIVE']);
   for (const delta of [-3, -1, 2]) turn(col + 1, delta);
-  assert.equal(role(8), 1); assert.equal(length(8), 64);
+  assert.equal(role(8),1); assert.equal(length(8),baseLength);
 }
-pair(REC); check(0, 0);
+tap(REC); check(0, 0);
 assert.equal(page(), 11, 'blocked role opens SOURCE');
-tap(LEFT); assert.equal(page(), 0); tap(SEQ); wait(2700);
+tap(LEFT); assert.equal(page(),8); tap(SEQ); wait(2700);
 assert.equal(role(8), 1); assert.equal(e.sim_flash_revision(), rev);
-pair(); check(0, 0);
+tap(REC); check(0, 0);
 turn(2, -1); tap(SEQ); assert.equal(role(8), 0);
-pair(REC); check(0, 0);
-assert.deepEqual(knobs().slice(0, 2), ['CLOCK', 'MIDI']);
-turn(1, -1); assert.deepEqual(knobs().slice(0, 2), ['CLOCK', 'INT']);
-turn(5, -2); turn(2, -3); assert.equal(length(8), 16);
-pair(); check(1, 1); assert.ok(e.sim_count_in() >= 13);
+tap(REC); check(0, 0);
+assert.equal(e.sim_panel_stat(3),4); assert.equal(data()[16],1);
+sync(); assert.equal(data()[16],0); tap(SEQ); turn(2,-3); assert.equal(length(8),16);
+tap(REC); check(1, 1); assert.ok(e.sim_count_in() >= 13);
 pad(); assert.equal(mask(8), 0n); arrive();
 pad(); assert.equal(mask(8), 1n); tap(REC); check(1, 0);
 console.log('PASS saved LIVE + session MIDI clock, no settings changed on cancel, explicit PROJECT + INT, record T8 at 01');
 
-for (const start of ['patch', 'play-first', 'rec-first', 'stopped-step']) {
+for (const start of ['patch','seq','mixer','stopped-step']) {
   boot(); external();
-  if (start === 'patch') { tap(PATCH); tap(REC); }
-  else {
-    if (start === 'stopped-step') { tap(REC); check(0, 1); }
-    pair(start === 'rec-first' ? REC : PLAY);
-  }
+  if (start==='patch') tap(PATCH);
+  if (start==='mixer') tap(10);
+  if (start==='stopped-step') { stepEntry();tap(REC);tap(SEQ); }
+  tap(REC);
   check(0, 0); assert.equal(e.sim_count_in(), 0);
-  assert.deepEqual(knobs().slice(0, 2), ['CLOCK', 'MIDI']);
+  assert.equal(e.sim_panel_stat(3),4); assert.equal(data()[16],1);
   key(); pad(); assert.equal(mask(1) | mask(8), 0n);
   ticks(9); check(0, 0);
-  pair(); check(1, 1); assert.ok(e.sim_count_in() >= 13);
+  tap(REC); check(1, 1); assert.ok(e.sim_count_in() >= 13);
   ticks(96); assert.ok(e.sim_count_in() > 0);
   ticks(1); assert.equal(e.sim_count_in(), 0);
   key(); assert.equal(mask(1), 1n);
@@ -116,7 +112,7 @@ console.log('PASS no blind start or background STEP on the SYNC page, retry on l
 for (const part of [1, 8]) for (const stop of ['during-count', 'during-take', 'usb-stop', 'mmc']) {
   boot(); external(); if (part === 8) tap(PART); ticks(8);
   if (stop === 'mmc') { midi(240, 127, 0, 6, 6, 247); midi(250); }
-  else pair();
+  else tap(REC);
   ticks(stop === 'during-count' ? 24 : 99); check(1, 1);
   if (stop !== 'during-count') { if (part === 8) pad(); else key(); }
   const saved = [mask(1), mask(8)];
@@ -126,28 +122,29 @@ for (const part of [1, 8]) for (const stop of ['during-count', 'during-take', 'u
   key(); pad(); midi(144, 60, 27); midi(128, 60, 0); midi(153, 38, 29); midi(137, 38, 0);
   assert.deepEqual([mask(1), mask(8)], saved, 'no hits should leak into step entry');
   ticks(8); check(0, 0);
-  pair(REC); check(1, 1); tap(REC); check(0, 0);
+  tap(REC); check(1, 1); tap(REC); check(0, 0);
 }
 console.log('PASS local and MMC recording, clock loss during count or rolling, USB Stop, earlier hits and restart');
 
-boot(); external(); ticks(6); wait(2380); tap(REC); check(0, 1);
+boot();external();ticks(6);wait(2380);stepEntry();
 key(); assert.equal(mask(1), 1n); wait(2520); check(0, 1);
 key(); assert.equal(mask(1), 3n); tap(REC); check(0, 0);
 boot(); tap(SEQ); setLive(); tap(REC); check(0, 0); assert.equal(page(), 11);
 tap(REC); check(0, 0); assert.equal(role(8), 1);
 turn(2, 1); assert.equal(role(8), 2); tap(REC); check(0, 0);
-turn(2, -2); tap(SEQ); tap(REC); check(0, 1); pad(); assert.equal(mask(8), 1n);
+turn(2,-2);stepEntry();pad();assert.equal(mask(8),1n);
 console.log('PASS deliberate step entry without a clock, SOURCE cannot start a hidden take on LIVE or OFF');
 
-for (const first of [PLAY, REC]) {
-  boot(); tap(SEQ); setLive(); pair(first);
-  assert.equal(page(), 11);
-  pair(first); check(0, 0); assert.equal(page(), 11);
-  turn(2, -1); assert.equal(role(8), 0);
-  pair(first); check(1, 1); assert.ok(e.sim_count_in() > 0);
-  arrive(); pad(); assert.equal(mask(8), 1n);
+for (const fromSource of [true,false]) {
+  boot();tap(SEQ);setLive();tap(REC);
+  assert.equal(page(),11);
+  tap(REC);check(0,0);assert.equal(page(),11);
+  turn(2,-1);assert.equal(role(8),0);
+  if (!fromSource) tap(SEQ);
+  tap(REC);check(1,1);assert.ok(e.sim_count_in()>0);
+  arrive();pad();assert.equal(mask(8),1n);
 }
-console.log('PASS both button orders on SOURCE after a deliberate role correction');
+console.log('PASS REC from SOURCE and PLAY after a deliberate role correction');
 
 let trials = 0;
 for (let t = 1; t <= 8; ++t) {
@@ -157,9 +154,9 @@ for (let t = 1; t <= 8; ++t) {
       if (t === 8) tap(PART);
       else if (t > 1) turn(6, t - 1);
       assert.equal(data()[0], t - 1);
-      if (size !== 64) turn(2, size / 16 - 4);
+      if (size!==length(t)) turn(2,(size-length(t))/16);
       assert.equal(length(t), size);
-      ticks(4); pair((trials++ & 1) ? PLAY : REC);
+      ticks(4); tap(REC); ++trials;
       ticks(pulses); check(1, 1);
       assert.equal(!!e.sim_count_in(), pulses < 97);
       wait(2260); check(0, 0);
@@ -188,7 +185,7 @@ function setupClock(internal = false) {
     e.sim_midi_edit(0,5,-1); assert.equal(e.sim_midi_setting(0,5),0);
     tap(SEQ); tap(PLAY); tap(REC);
   }
-  else { external(); ticks(6); pair(); ticks(99); }
+  else { external(); ticks(6); tap(REC); ticks(99); }
   check(1,1);
 }
 let boundaries=0;
@@ -215,21 +212,21 @@ for (const internal of [false,true]) {
 console.log('PASS',boundaries,'last-hit and post-stop pairs including same-block Stop / Continue');
 for (const source of [0,1,2]) {
   for (const duringCount of [false,true]) for(const blocks of [0,1,2,3,7]) {
-    boot(); external(); ticks(6); pair(); ticks(duringCount ? 24 : 99);
+    boot(); external(); ticks(6); tap(REC); ticks(duringCount ? 24 : 99);
     for(let i=0;i<blocks;++i)e.sim_render();
     usb(0xfc);
     sendNow(source,0x90,60,37);sendNow(source,0x80,60,0);
     sendNow(source,0x99,36,28);sendNow(source,0x89,36,0);
     wait(90);check(0,0);
     assert.equal(mask(1)|mask(8),0n);
-    tap(REC);check(0,1);usb(0xfc);wait(90);check(0,1);
+    stepEntry();usb(0xfc);wait(90);check(0,1);
     key();assert.equal(mask(1),1n);
   }
 }
 console.log('PASS all three input ports after Stop, deliberate STEP still armed at rest');
 for (const local of [false,true]) for(const count of [false,true]) {
   for (const gap of [0,1,2,3,4,5,6,9,13,16]) {
-    boot();external();ticks(6);pair();ticks(count?12:99);check(1,1);
+    boot();external();ticks(6);tap(REC);ticks(count?12:99);check(1,1);
     wait(1910);
     let remaining=200;
     while(data()[14] && remaining-- > 0) e.sim_render();
@@ -250,7 +247,7 @@ for(const local of [true,false]) {
     if(local)key();
     else {usb(0x90,60,26);usb(0x80,60,0);}
     wait(60);check(0,0);assert.equal(mask(1),0n);
-    tap(REC);check(0,1);key();assert.equal(mask(1),1n);
+    stepEntry();key();assert.equal(mask(1),1n);
     tap(REC);check(0,0);
   }
 }
@@ -258,8 +255,8 @@ console.log('PASS local and remote inputs at the instant of Stop, fresh step ent
 
 for (const internal of [false,true]) for (const gap of [0,1,2,3,4,5,8,12,16,19,24]) {
   boot();
-  if (internal) { e.sim_midi_edit(0,5,-1); tap(SEQ); pair(); arrive(); }
-  else { external(); ticks(6); pair(); ticks(99); }
+  if (internal) { e.sim_midi_edit(0,5,-1); tap(SEQ); tap(REC); arrive(); }
+  else { external(); ticks(6); tap(REC); ticks(99); }
   check(1,1);
   const hits = e.sim_live_ble() & 255;
   usb(0x90,60,31); wait(gap); usb(0xfc); pad(); usb(0x80,60,0);
@@ -296,13 +293,13 @@ for (const allOff of [false,true]) for (const n of [4,31,64,100,127,128,129,160,
   else for (let i=0;i<n;++i) usb(0x80,59+i%3,0);
   wait(3800); check(0,0); assert.equal(mask(1),0n);
   assert.ok(peak() < 0.0001,'held voice after input burst');
-  tap(REC); check(0,1); key(); assert.equal(mask(1),1n);
+  stepEntry(); key(); assert.equal(mask(1),1n);
   tap(REC); check(0,0);
 }
 console.log('PASS bounded input bursts up to 256 attacks and clean recovery after overflow');
 
 for (const start of [0xfa,0xfb]) for (const gap of [0,1,2,4,10,40]) {
-  boot(); external(); ticks(6); tap(REC); check(0,1);
+  boot();external();ticks(6);stepEntry();
   usb(start); wait(gap); usb(0xfc);
   usb(0x99,36,32); usb(0x89,36,0); wait(90);
   assert.equal(mask(8),0n); check(0,0);
@@ -335,7 +332,7 @@ if (process.argv[3] === '--soak') {
     const how = i % stops.length;
     ++stops[how];
     ticks(7); check(0,0);
-    pair((i & 1) ? PLAY : REC);
+    tap(REC);
     assert.ok(e.sim_count_in() > 0);
     const old = patterns();
     ticks(95); strike(); assert.deepEqual(patterns(),old);

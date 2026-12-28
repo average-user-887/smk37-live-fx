@@ -8,7 +8,7 @@ const { createHash } = require('node:crypto');
 const modules = process.argv.slice(2);
 if (!modules.length) throw Error('Usage: node packaging/test-startup.cjs rc6.wasm [older.wasm ...]');
 eq.equal(createHash('sha256').update(fs.readFileSync(modules[0])).digest('hex'),
-  'e5b75ec2e389e0b69e9f68311cc8e6970bffb38c264c203821b9faf6d775f628',
+  'b998b32b106a0358b2b5b2ae79819b25fd1021ffba7301523c9aff72298cf50d',
   'Expected the reference RC6D simulator as the first argument');
 
 function make(file) {
@@ -44,7 +44,12 @@ for (const [i, file] of modules.entries()) {
   const parent = i === 0 ? 'RC6D' : 'input ' + (i + 1);
   const a=make(file);
   const b=make(modules[0]);
-  for(const [page,start] of setups) {
+  const modern=[
+    ['PLAY',b=>b.tap(15)], ['OPEN',b=>{b.tap(10);b.tap(2)}],
+    ['MIX',b=>b.tap(10)],['T8',b=>b.tap(7)],['SOUND',b=>b.tap(3)],
+    ['GRID',b=>{b.send(0,7,1);b.tick(650);b.send(0,7,0)}]
+  ];
+  for(const [page,start] of a.e.sim_panel_stat?modern:setups) {
     a.boot(true);a.send(4,0,3);a.tap(5);start(a);a.tick(3200);
     const saved=a.flash().slice();
     b.flash().set(saved);
@@ -56,7 +61,7 @@ for (const [i, file] of modules.entries()) {
       eq.equal(b.state()[4],0,'stopped');
       eq.equal(b.state()[16],0,'clock is internal after boot');
       eq.equal(b.state()[14],0,'no recording');
-      eq.equal(b.e.sim_live_panel() & (3 | (1 << 26)),0,'guide');
+      eq.equal(b.e.sim_panel_stat(7),0,'guide');
       eq.equal(b.e.sim_smk37_state()>>>16,129,'volume 016');
       eq.equal(((b.e.sim_live_panel()>>2)&31)-12,0,'SEMI');
       eq.equal(Buffer.compare(b.flash(),saved),0,'startup modified storage');
@@ -97,9 +102,9 @@ if(prior) {
     eq.equal(current.state()[20],0);
     eq.equal(current.state()[1],0);
     eq.equal(Buffer.compare(current.flash(),saved),0);
-    current.tap(2);current.send(4,0,-1);
+    current.tap(10);current.tap(2);
     eq.equal(current.e.sim_live_library()&31,2);
-    current.tap(15);
+    current.tap(10);
     eq.equal(current.state()[20],1);
     eq.equal(current.state()[16],0);
     eq.equal(Buffer.compare(dump(current),bytes),0);

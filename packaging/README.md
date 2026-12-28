@@ -1,6 +1,6 @@
 # RC6D Pro preview
 
-This folder produces the offline practice kit for Pro **8832b7ec**. The first page links the illustrated guide, the silent Loop Studio, the profile editor and a one-page printable card. You can try it without a device. Loop Studio cannot access MIDI. The editor has optional MIDI input and audio monitoring. The kit contains no installer or transfer utility.
+This folder produces the offline practice kit for Pro **c3204b03**. The first page links the illustrated guide, the silent Loop Studio, the profile editor and a one-page printable card. You can try it without a device. Loop Studio cannot access MIDI. The editor has optional MIDI input and audio monitoring. The kit contains no installer or transfer utility.
 
 Build on Python 3.10+ with ReportLab and pypdf. Use a fresh output directory and a completed [reference build](../docs/build.md). Run from the repository root.
 
@@ -28,7 +28,9 @@ python packaging/source-rc6.py ../open-v01.zip ../pro-live ../rc6-source
 
 ## Check the practice panel offline
 
-With Playwright installed, run `node packaging/test-preview.cjs ../RC6D-Pro`. An optional second argument names a folder for local screenshots. The test visits all seven sequencer pages, the T5 pad layout, all five help pages and save / restart / recall in six viewport sizes. It also reproduces T8 LIVE with MIDI clock, then follows both recovery prompts in isolation. It never opens the firmware installer.
+With Playwright installed, run `node packaging/test-preview.cjs ../RC6D-Pro`. An optional second argument names a folder for local screenshots. The test visits the seven SEQ and seven FX pages, T8 and T5 pad layouts, all nine help pages and save, restart, overwrite cancellation and recall at six viewport widths. It exercises K5 on PATCH and confirms that the sequencer stays on its page. It never opens the firmware installer.
+
+For an offline project round trip, run `node packaging/test-loop-project.cjs ../RC6D-Pro/01-Loop-Studio.html ../pro-live/sdk/WebUpdate.js`. This checks the 4,280-byte .fm1 file with the manufacturer's JavaScript reader, three invalid files, a cancelled load, a valid import, slot 02 after an immediate simulated restart and export equality. The panel only keeps its virtual slots until reload or close. Export a file to keep an arrangement. Back up sample audio separately.
 
 ## Check the sample workflow offline
 

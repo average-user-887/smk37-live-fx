@@ -10,4 +10,9 @@
  * MAJ7 are distinct. A plain chord letter denotes a major triad. */
 void live_notes_text(char out[36], const unsigned char *notes, unsigned count);
 
+/* Returns the exact chord label length, or zero for individual notes.
+ * The player can set the label separately, including numeric chords like
+ * C7 that would be ambiguous if inferred from the text. */
+unsigned live_notes_format(char out[36], const unsigned char *notes, unsigned count);
+
 #endif

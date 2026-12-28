@@ -83,28 +83,32 @@ async function exercisePads(bytes, progress=()=>{}) {
   button(0,1);const tracks=frame();
   check(tracks[0]===0x183030&&tracks[1]===0x041010&&tracks[8]===0x081808,"Wrong track overlay");
   button(0,0);
-  for(const ms of [1,8,16,32,60,125,240,500]){
+  const closeHelp=()=>{if(e.sim_panel_stat(7)){button(0,1);button(0,0)}};
+  closeHelp();
+  for(const ms of [1,8,16,32,60,125,240,500,680]){
     for(const i of [2,10]){
       hit(i,100);tick(12);expectIsolated(i,"pre-bank");
       send(0,0,1);check(same(frame(),tracks),"Delayed KNOB BANK down");
       tick(ms);check(same(frame(),tracks),"Lost KNOB BANK window");
       send(0,0,0);expectIsolated(i,"immediate bank release");
       hit(i,0);tick(320);check(same(frame(),idle),"Late KNOB BANK overlay");
+      if(ms>600)check(!e.sim_panel_stat(7),"Hold also opened HELP");
+      closeHelp();
       stats.bankWindows++;
     }
     await yieldUI("KNOB BANK · "+ms+" ms");
   }
   messages.length=0;
-  button(0,1);button(2,1);button(2,0);button(0,0);
+  button(0,1);button(0,0);
   for(let i=0;i<16;i++){
     hit(i,96);tick(30);hit(i,0);tick(320);
     check((e.sim_live_panel()&3)===1,"Guide closed during pad input");
-    check(messages.length===6 && messages[0][2]===notes[i],"Wrong pitch while reading guide");
+    check(messages.length===0,"Touching a pad made an edit or sounded in help");
     check(same(frame(),idle),"Stale color during guide");
     messages.length=0;
     stats.guideHits++;
   }
-  button(2,1);button(2,0);tick(160);
+  button(0,1);button(0,0);tick(160);
   check(same(frame(),idle)&&messages.length===0,"Guide navigation emitted MIDI or failed to exit");
   stats.storageChanges=e.sim_flash_revision()-revision;
   check(stats.storageChanges===0,"Unexpected simulated storage mutation");

@@ -29,7 +29,7 @@ static char *pitch(char *p, unsigned pc)
     return p;
 }
 
-void live_notes_text(char out[36], const unsigned char *notes, unsigned count)
+unsigned live_notes_format(char out[36], const unsigned char *notes, unsigned count)
 {
     unsigned char keys[16] = {0};
     unsigned classes = 0, bass = 128;
@@ -71,6 +71,7 @@ void live_notes_text(char out[36], const unsigned char *notes, unsigned count)
         }
     }
 
+    unsigned prefix = (unsigned)(p - out);
     for (unsigned n = bass; n < 128; ++n) {
         if (!((keys[n >> 3] >> (n & 7)) & 1)) continue;
         /* Reserve five bytes for " C#-1", one for + and one for the NUL. */
@@ -81,4 +82,10 @@ void live_notes_text(char out[36], const unsigned char *notes, unsigned count)
         else *p++ = (char)('0' + n / 12 - 1);
     }
     *p = '\0';
+    return prefix;
+}
+
+void live_notes_text(char out[36], const unsigned char *notes, unsigned count)
+{
+    (void)live_notes_format(out, notes, count);
 }

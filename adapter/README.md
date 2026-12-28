@@ -8,15 +8,17 @@ The [vendor panel](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYB
 
 | Printed control | Scanner | OPEN function | Live FX |
 | --- | --- | --- | --- |
-| PATCH | Button 12, matrix 0x95 | HOME / SRC | Toggle the panel on a performance surface. Retain KNOB BANK + PATCH for source selection. |
-| Left arrow | Button 2 | HOME | HOME normally. Hold KNOB BANK first on PATCH to pin the guide. Tap ← to leave. |
+| PATCH | Button 12, matrix 0x95 | HOME / SRC | Return to keyboard banks from any playing page. |
+| ← and → | Buttons 2 and 3 | HOME and SAVE | Move backward or forward inside the current page group. |
+| KNOB BANK | Button 0 | Modifier | Tap for help, hold for track colors. |
+| GLOBE | Button 10 | Mixer | MIX, confirm, or hold with a printed CHN key, pad or SYNC. |
 | FADER BANK | Button 1 | Mixer bank | Choose FX / USB DAW on the playing surface. Keep the two banks on MIX. |
 | K1–4 | Encoder 0–3 | Edit parameters | Select A–D on PATCH. Use mapped parameters in Quick and track FX. |
-| K5–8 | Encoder 4–7 | PAGE, SELECT, PRESET, MASTER | Page, track, contextual jog and master. K8 changes the master only. |
+| K5–8 | Encoder 4–7 | PAGE, SELECT, PRESET, MASTER | Semitones on PATCH, track, contextual edit and master. |
 | F1–4 | Fader 0–3 | Mixer volume | Assigned synth controls or opt-in USB controllers. |
 | Pitch and modulation | Fader 4 and 5 | Keyboard wheels | Preserve the vendor wheel path. |
 
-PATCH and left arrow translate to the *same* HOME bit in [upstream](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/smk37_controls.c#L23-L28). The adapter handles the printed button before that translation. Calibration and KNOB BANK chords retain precedence. Physical panel order and detents on any particular unit still require a test.
+PATCH and left arrow translate to the *same* HOME bit in [upstream](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/smk37_controls.c#L23-L28). The adapter handles the printed button before that translation. Hold and tap events are mutually exclusive. Physical panel order and detents on any particular unit still require a test.
 
 ## Execution
 

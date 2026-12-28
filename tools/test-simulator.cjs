@@ -75,7 +75,8 @@ function connectFrame(frame, port = 1) {
   return drain().filter(row => row[1] === 0xf0);
 }
 function arm(value) {
-  for (const id of (value ? [0, 1] : [1, 0])) send(0, id, value);
+  if(value){tap(14);tap(3);tap(3);tap(3);assert.equal(e.sim_panel_stat(4),3)}
+  send(0,1,value);
 }
 
 boot();
@@ -86,7 +87,7 @@ const first = rms(audioBlocks(16));
 assert.ok(first > 0.00001, "A01 must sound on the very first key");
 const saved = patch();
 tap(12);
-assert.ok(!patchOn());
+assert.ok(patchOn());
 slide(0,127); slide(0,64);
 slide(1,0); slide(1,47);
 slide(2,0); slide(2,127);
@@ -95,7 +96,7 @@ assert.deepEqual(fx(), [64,47]);
 assert.equal(project()[2048+11+209], 0x8f);
 tap(12);
 assert.ok(patchOn());
-turn(4,1);
+tap(3);
 turn(0, saved[134] > 0 ? -1 : 1);
 assert.notEqual(patch()[134], saved[134]);
 key(12,0);
@@ -152,6 +153,7 @@ for (let i=0; i<16; ++i) {
   assert.equal(read()[14],0);
   assert.equal(read()[12],0);
   assert.ok(project().subarray(0,2048).every(x=>x===0));
+  for(let t=0;t<8;++t)assert.equal(project()[2048+t*223+221],1);
 }
 console.log("PASS all 16 performance starters with empty sequencers");
 
@@ -317,26 +319,26 @@ for (const id of [4,5,6,16,17]) {
   assert.equal(e.sim_smk37_state() >>> 16,64);
   assert.equal(read()[10],level);
   if(id!==17){
-    turn(4,1);turn(3,-8);
+    tap(3);turn(3,-8);
     assert.equal(read()[10],level-8);
     assert.equal(e.sim_smk37_state() >>> 16,64);
   }
 }
 for (const pad of [1,7]) {
   boot();
-  send(0,0,1); send(3,pad,90); send(3,pad,0); send(0,0,0);
+  turn(5,pad);
   assert.equal(read()[0],pad);
   assert.ok(!patchOn(), "No FM bank controls on a different synth");
 }
 boot();
-send(0,10,1);
-// Drain periodic clock traffic while holding the overlay for over 600 ms.
+tap(10);
+// Drain periodic clock traffic while working in the mixer.
 for (let i=0;i<52;i++) {render(10);drain();}
 slide(0,0); slide(0,127); slide(0,64);
 const mixed=drain();
 assert.ok(mixed.some(row=>row[0]===1 && row[1]===176 && row[2]===7 && row[3]===64));
 assert.equal(read()[10],64);
-send(0,10,0);
+tap(10);
 boot();
 tap(1);
 slide(0,0);slide(0,40);
@@ -352,7 +354,7 @@ assert.deepEqual(drain(),[[1,176,20,82]]);
 ports(5); ports(7);
 slide(0,91);
 assert.deepEqual(drain(),[], "Reconnect re-arms a stationary fader too");
-console.log("PASS PATCH during performance, FM focus, held MIX and USB reconnect pickup");
+console.log("PASS PATCH during performance, FM focus, MIX and USB reconnect pickup");
 
 // Check when a release happens as well as how many there are. Loading
 // another local FM patch can reset internal voices. It must not cut off
@@ -409,7 +411,7 @@ require("../pc/notes.js");
 for (const padFirst of [true,false]) {
   for (const keyUpFirst of [true,false]) {
     boot();
-    send(0,0,1); send(3,7,90); send(3,7,0); send(0,0,0);
+    turn(5,7);
     assert.equal(read()[0],7);
     drain();
     const drumKey = v => key(0,v);

@@ -158,11 +158,13 @@ int groove_pad_index(unsigned t, unsigned note)
 unsigned smk37_screen_pad_key(unsigned p) { (void)p; return 255; }
 void smk37_screen_note(unsigned t, unsigned n) { (void)t; (void)n; }
 void smk37_screen_page(unsigned p) { if (p == SMK37_PAGE_SOURCE) ++source_calls; }
-void smk37_screen_shortcut(unsigned p) { (void)p; }
+static unsigned last_shortcut, panel_rec;
+void smk37_screen_shortcut(unsigned p) { last_shortcut=p+1; }
+unsigned groove_edit_recording(void) { return panel_rec; }
 int smk37_patch_home(void)
 {
-    if (page_id != LIVE_QUICK && page_id != LIVE_SENDS) return 0;
-    page_id = LIVE_PLAY;
+    page_id=LIVE_PLAY;
+    live_latched=source_id==GROOVE_DX7;
     return 1;
 }
 void smk37_screen_pad_mode(unsigned s, unsigned i) { (void)s; (void)i; }
@@ -227,8 +229,9 @@ static void verify_editors(void)
     f1(127); f1(0);
     assert(fm_calls == 4 && voice[134] == 0);
 
-    /* A pending SELECT or page button and slider share one scan batch. */
-    smk37_control_event(SMK37_ENCODER, 4, 1);
+    /* A page arrow and slider share one scan batch. */
+    smk37_control_event(SMK37_BUTTON, 3, 1);
+    smk37_control_event(SMK37_BUTTON, 3, 0);
     f1(127);
     smk37_controls_snapshot(&frame);
     assert(frame.encoders[1] == 1 && fm_calls == 4);
@@ -273,9 +276,9 @@ static void verify_editors(void)
     assert(cc7_calls == 2 && mixer_calls == 4);
 }
 
-/* Raw buttons as printed on the Pro. Both PATCH and the left arrow map
- * to OPEN's HOME bit. Only the former is allowed to switch knob modes. */
-enum { SHIFT_ID = 0, LEFT_ID = 2, PATCH_ID = 12, PARA_ID = 13, HOME_BIT = 1U << 8 };
+/* Physical buttons. The screen consumes the signed arrow pulse.
+ * Only PATCH returns to the keyboard home screen. */
+enum { BANK_ID=0, LEFT_ID=2, PATCH_ID=12, PARA_ID=13, HOME_BIT=1U<<8 };
 
 static void setup_live(unsigned page)
 {
@@ -309,11 +312,21 @@ static unsigned button_frame(unsigned id, int down)
 
 static void tap_patch(void)
 {
-    unsigned before = live_latched;
-    unsigned down = button_frame(PATCH_ID, 1);
-    unsigned up = button_frame(PATCH_ID, 0);
-    assert(!((down | up) & HOME_BIT));
-    assert(!!live_latched != !!before);
+    unsigned down=button_frame(PATCH_ID,1);
+    unsigned up=button_frame(PATCH_ID,0);
+    assert(!((down|up)&HOME_BIT));
+    assert(live_latched && !live_sound && page_id==LIVE_PLAY);
+}
+static void arrow(unsigned id)
+{
+    struct fm1_controls frame;
+    smk37_controls_snapshot(&frame); /* Drain any earlier K5 notification. */
+    assert(!(frame.buttons & ~(1U<<19)));
+    smk37_control_event(SMK37_BUTTON,id,1);
+    smk37_controls_snapshot(&frame);
+    assert(!frame.buttons && frame.encoders[1]==(id==LEFT_ID?-1:1));
+    if (live_latched) live_sound^=1; /* Simulated application receiver. */
+    assert(!button_frame(id,0));
 }
 
 static void turn(unsigned index, int delta)
@@ -343,7 +356,7 @@ static void verify_patch_controls(void)
     verify_fx_faders();
     turn(0, 1); turn(4, -2); turn(5, 3); turn(6, -4); turn(7, -5);
     smk37_controls_snapshot(&frame);
-    assert(frame.encoders[2] == 1 && frame.encoders[1] == -2);
+    assert(frame.encoders[2] == 1 && !frame.encoders[1] && !live_key_shift);
     assert(frame.encoders[0] == 3 && frame.encoders[6] == -4 && frame.knob == LIVE_VOLUME_ADC(11));
     assert(!program_calls && !fm_calls && !mixer_calls);
 
@@ -360,7 +373,8 @@ static void verify_patch_controls(void)
     turn(1, -127); assert(program_id == 32);
     assert(program_calls == 6);
 
-    turn(4, 1); assert(live_sound);
+    turn(4,1); assert(!live_sound && live_key_shift==1);
+    arrow(3);assert(live_sound);
     turn(0, 3); assert(voice[134] == 3);
     turn(1, 7); assert(voice[135] == 7);
     turn(2, 1); assert(mono == 1);
@@ -372,26 +386,23 @@ static void verify_patch_controls(void)
     tap_patch();
     turn(4, 1); turn(7, -1);
     smk37_controls_snapshot(&frame);
-    assert(frame.encoders[1] == 1 && frame.knob == LIVE_VOLUME_ADC(15));
+    assert(!frame.encoders[1] && live_key_shift==2 && frame.knob==LIVE_VOLUME_ADC(15));
     assert(voice[134] == 3 && volumes[focus] == 56);
 }
 
 static void verify_patch_routing(void)
 {
     setup_live(LIVE_PLAY);
-    unsigned left = button_frame(LEFT_ID, 1);
-    button_frame(LEFT_ID, 0);
-    assert((left & HOME_BIT) && !live_latched);
-    button_frame(SHIFT_ID, 1);
-    unsigned down = button_frame(PATCH_ID, 1);
-    unsigned unshift = button_frame(SHIFT_ID, 0);
-    unsigned up = button_frame(PATCH_ID, 0);
-    assert(!((down | unshift | up) & HOME_BIT) && !live_latched && source_calls == 1);
-
+    arrow(LEFT_ID);
+    assert(!live_latched);
+    button_frame(BANK_ID,1);
+    unsigned down=button_frame(PATCH_ID,1);
+    unsigned up=button_frame(BANK_ID,0)|button_frame(PATCH_ID,0);
+    assert(!((down|up)&HOME_BIT) && !live_latched && !source_calls);
     setup_live(LIVE_MIXER);
-    down = button_frame(PATCH_ID, 1);
-    button_frame(PATCH_ID, 0);
-    assert((down & HOME_BIT) && !live_latched);
+    tap_patch();
+    arrow(LEFT_ID); assert(live_sound);
+    arrow(3); assert(!live_sound);
 
     setup_live(LIVE_QUICK);
     turn(0, 2); turn(1, 1); turn(2, 1); turn(3, 4);
@@ -403,17 +414,17 @@ static void verify_patch_routing(void)
     tap_patch();
     turn(1, 3); assert(program_id == 45);
     slide(0, 127); slide(0, 64);
-    turn(4, 1); turn(0, 2);
+    arrow(3); turn(0, 2);
     assert(live_tone.cutoff == 64 && voice[134] == 2 && voice[135] == 3);
     assert(!cc7_calls && !midi_calls);
-    button_frame(PARA_ID, 1); button_frame(PARA_ID, 0);
-    assert(!live_latched);
+    assert(!button_frame(PARA_ID,1));
+    assert(button_frame(PARA_ID,0)==(1U<<6));
 
     setup_live(LIVE_SENDS);
     turn(0, 5); turn(1, 7); turn(2, 9); turn(3, -8);
     assert(effects[0] == 5 && effects[2] == 7 && effects[3] == 9 && volumes[focus] == 56);
     tap_patch();
-    turn(4, 1); turn(0, 4); assert(voice[134] == 4 && effects[0] == 5);
+    arrow(3); turn(0, 4); assert(voice[134] == 4 && effects[0] == 5);
     smk37_controls_panic();
     assert(!live_latched && !cc7_calls && !midi_calls);
 }
@@ -474,12 +485,12 @@ static void verify_rc6_volume(void)
         assert(live_daw != daw);
     }
     assert(!mixer_calls && !fm_calls && !cc7_calls && !midi_calls && sends_before == daw_count);
-    /* Both BANK buttons rebind K4. K8 remains master in either release order. */
+    /* Simultaneous buttons cannot rebind or change route. K8 stays master. */
     for (unsigned first = 0; first < 2; ++first) {
         unsigned was = bindings[7];
         button_frame(first,1); button_frame(!first,1);
         turn(3, 1);
-        assert(bindings[7] != was && !live_daw && smk37_master_level() == 129);
+        assert(bindings[7] == was && !live_daw && smk37_master_level() == 129);
         button_frame(0,0); turn(7, 7);
         assert(smk37_master_level() == LIVE_VOLUME_ADC(23));
         turn(7,-7); button_frame(1,0);
@@ -488,10 +499,10 @@ static void verify_rc6_volume(void)
     button_frame(1,1);
     smk37_controls_panic();
     button_frame(1,0);
-    assert(!live_bank && !live_daw);
+    assert(!single_button && !live_daw);
     smk37_controls_reset();
     assert(smk37_master_level() == 129);
-    puts("PASS RC6 startup, every volume step, DAW, binding orders, simultaneous scan and panic");
+    puts("PASS RC6 startup, every volume step, DAW, button overlap, simultaneous scan and panic");
 }
 
 static void verify_daw(void)
@@ -509,7 +520,7 @@ static void verify_daw(void)
     assert(!cc7_calls && !midi_calls && !fx_calls && !mixer_calls);
     assert(live_tone.cutoff == 127 && !live_tone.drive);
     tap_patch();
-    assert(live_daw && !live_latched);
+    assert(live_daw && live_latched);
     button_frame(1,1); button_frame(1,0);
     assert(!live_daw);
     slide(0,30);
@@ -535,7 +546,7 @@ static void verify_mode_changes(void)
         button_frame(keep[i],1); button_frame(keep[i],0);
         assert(live_latched);
     }
-    turn(4,1); turn(3,-7);
+    arrow(3); turn(3,-7);
     smk37_controls_snapshot(&frame);
     assert(volumes[focus] == 57 && frame.knob == LIVE_VOLUME_ADC(LIVE_BOOT_VOLUME));
     source_id = GROOVE_303;
@@ -566,14 +577,14 @@ static void verify_batch(void)
     slide(0,98); turn(4,2);
     smk37_control_event(SMK37_BUTTON,PARA_ID,1);
     smk37_controls_snapshot(&frame);
-    assert(live_tone.cutoff == 127 && !fm_calls && !live_latched);
+    assert(live_tone.cutoff == 127 && !fm_calls && live_latched && !live_sound);
     button_frame(PARA_ID,0);
     tap_patch();
     live_begin_scan();
     turn(0,2); turn(0,1); slide(1,54);
     smk37_controls_snapshot(&frame);
     assert(program_id == 13 && !fm_calls && !live_tone.drive);
-    turn(4,1);
+    arrow(3);
     live_begin_scan();
     slide(1,0); turn(0,1); turn(0,2);
     smk37_controls_snapshot(&frame);
@@ -626,6 +637,7 @@ static void check_pad_glow(void)
     smk37_control_event(SMK37_PAD, p, 0);
     test_millis += 300;
     smk37_controls_snapshot(&frame);
+    test_millis+=301; smk37_controls_snapshot(&frame);
     smk37_control_event(SMK37_BUTTON, 0, 0);
     assert(smk37_pad_color(p, 0) == smk37_pad_color(14, 0));
     smk37_control_event(SMK37_PAD, p, 96);
@@ -693,7 +705,7 @@ static void check_pad_routing(void)
     smk37_controls_reset();
 }
 
-static void verify_rc5(void)
+static void verify_helpers(void)
 {
     uint8_t out[24], request[5] = {'L','E','D','4',0};
     unsigned n = 0;
@@ -705,68 +717,51 @@ static void verify_rc5(void)
         assert(n == 0 && live_guide == 0 && live_latched);
     }
     assert(!live_profile(NULL,0,out,&n) && n==20 && !memcmp(out, "LFX\1",4));
-    assert(!button_frame(0,1));
-    assert(!button_frame(2,1) && live_guide==1);
-    /* Release the modifier first. No synthetic home or save. */
-    assert(!button_frame(0,0) && !button_frame(2,0));
-    for(unsigned i=0; i<10; ++i) {
-        assert(!button_frame(3,1) && live_guide==(i+1)%5+1);
+    assert(!button_frame(0,1) && !live_guide);
+    assert(button_frame(0,0)==(1U<<20) && live_guide==1);
+    for(unsigned i=0; i<2*LIVE_HELP_PAGES; ++i) {
+        assert(!button_frame(3,1) && live_guide==(i+1)%LIVE_HELP_PAGES+1);
         assert(!button_frame(3,0));
     }
-    assert(!button_frame(2,1) && !button_frame(2,0) && !live_guide);
-    /* The board polls BANK before OCT. If a release and new press
-     * debounce together, keep the modified route for this scan only. */
-    assert(!button_frame(0,1));
-    struct fm1_controls frame;
-    live_begin_scan();
-    smk37_control_event(SMK37_BUTTON,0,0);
-    smk37_control_event(SMK37_BUTTON,5,1);
-    smk37_controls_snapshot(&frame);
-    assert(!frame.buttons && live_key_shift==1);
-    assert(!button_frame(5,0));
-    live_begin_scan();
-    smk37_control_event(SMK37_BUTTON,4,1);
-    smk37_controls_snapshot(&frame);
-    assert(frame.buttons == 1 && live_key_shift==1);
-    assert(!button_frame(4,0));
-    assert(!button_frame(0,1));
-    for(unsigned i=0; i<20; ++i) {
-        assert(!button_frame(5,1) && !button_frame(5,0));
-    }
-    assert(live_key_shift==12 && live_latched);
-    assert(!button_frame(0,0));
-    midi_log_count = 0;
+    assert(!button_frame(2,1) && live_guide==LIVE_HELP_PAGES);
+    button_frame(2,0);
+    button_frame(0,1);button_frame(0,0); assert(!live_guide);
+    button_frame(0,1);test_millis+=600;
+    assert(!button_frame(0,0) && !live_guide);
+    turn(4,26);assert(live_key_shift==12 && live_latched && !live_sound);
+    midi_log_count=0;
     smk37_control_event(SMK37_KEY,12,100);
     assert(midi_log_count==1 && midi_log[0][1]==72);
-    assert(!button_frame(0,1));
-    for(unsigned i=0; i<28; ++i) {
-        assert(!button_frame(4,1) && !button_frame(4,0));
-    }
-    assert(live_key_shift==-12 && live_latched);
+    turn(4,-36);assert(live_key_shift==-12 && live_latched);
     smk37_control_event(SMK37_KEY,12,0);
     assert(midi_log_count==2 && midi_log[1][1]==72);
-    assert(!button_frame(4,1) && !button_frame(5,1));
-    assert(!live_key_shift && !button_frame(0,0));
-    assert(!button_frame(5,0) && !button_frame(4,0));
-    assert(!button_frame(0,1) && !button_frame(5,1));
-    assert(!button_frame(0,0) && !button_frame(5,0));
-    assert(live_key_shift==1);
-    tap_patch();
+    turn(4,12);
     smk37_control_event(SMK37_KEY,0,100);
     smk37_control_event(SMK37_KEY,0,0);
     assert(midi_log[2][1]==48 && midi_log[3][1]==48);
-    tap_patch();
-    assert(!button_frame(0,1) && !button_frame(2,1));
-    assert(!button_frame(2,0) && !button_frame(0,0) && live_guide);
-    /* LEFT is the guide exit. Pressing SEQ PLAY while still holding
-     * LEFT must deliver the original emergency chord to OPEN. */
-    assert(!button_frame(2,1) && !live_guide);
-    unsigned both = HOME_BIT | (1U << 12);
-    assert((button_frame(16,1) & both) == both);
-    button_frame(2,0);button_frame(16,0);
+    /* GLOBE consumes settings and their releases, regardless of order. */
+    for(unsigned i=0;i<37;++i) {
+        last_shortcut=0;
+        button_frame(10,1);
+        smk37_control_event(SMK37_KEY,i,82);
+        if (i%2) assert(!button_frame(10,0));
+        smk37_control_event(SMK37_KEY,i,0);
+        if (!(i%2)) assert(!button_frame(10,0));
+        assert(last_shortcut==(i<17?i+1:0) && midi_log_count==4);
+    }
+    button_frame(7,1);test_millis+=600;assert(!button_frame(7,0) && step_pads);
+    panel_rec=1;
+    button_frame(7,1);test_millis+=600;assert(!button_frame(7,0) && step_pads);
+    assert(last_shortcut==35);panel_rec=0;
+    struct fm1_controls frame;
+    button_frame(16,1); test_millis+=599;smk37_controls_snapshot(&frame);
+    assert(!frame.buttons);test_millis+=1;
+    smk37_controls_snapshot(&frame);assert(frame.buttons==(1U<<14));
+    assert(!button_frame(16,0));
+    assert(!button_frame(16,1) && button_frame(16,0)==(1U<<12));
     smk37_controls_panic();
     assert(!live_guide && !live_key_shift && !live_pad_id);
-    puts("PASS RC5 guide, transpose boundaries, note ownership and obsolete USB request rejection");
+    puts("PASS guide, arrows, K5, note ownership, GLOBE, hold timing, old USB diagnostic rejection");
 }
 
 int main(void)
@@ -809,8 +804,7 @@ int main(void)
     assert(mixer_calls == 1 && last_track == 0 && last_delta == 10);
     assert(cc7_calls == 1 && cc7_track == 0 && cc7_value == 90);
 
-    smk37_control_event(SMK37_BUTTON, 1, 1);
-    smk37_control_event(SMK37_BUTTON, 1, 0);
+    button_frame(1,1); button_frame(1,0);
     assert(smk37_fader_bank() == 1);
     f1(78); f1(66);
     assert(mixer_calls == 1 && cc7_calls == 1);
@@ -826,10 +820,10 @@ int main(void)
     verify_daw();
     verify_batch();
     verify_mode_changes();
-    puts("PASS: PATCH toggle, A-D banks, K5 pages, K8 master, FX faders, navigation and safety gates");
+    puts("PASS PATCH home, A-D banks, K8 master, FX faders, navigation and safety gates");
     check_pad_glow();
     check_pad_routing();
-    verify_rc5();
+    verify_helpers();
     verify_rc6_volume();
     return 0;
 }

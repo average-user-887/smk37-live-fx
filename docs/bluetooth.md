@@ -10,28 +10,26 @@ A steady LED or an open MIDI port confirms only part of the path. On Android 11 
 
 ## Live FX on OPEN
 
-Select **DEVICE** for a phone that connects to the keyboard. Leave Bluetooth on. In the MIDI pages check that KEY OUT is on and OUT PORT includes BLE. For a simple test use the first keyboard track with its arpeggiator off. A saved choice to disable a route survives startup. The connection settings and advertised name differ from stock. See [OPEN MIDI and Bluetooth](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#L43-L53).
+Tap **BT**. Set K1 radio to ON and K3 role to **DEVICE** for a phone connecting to the keyboard. K2 controls Bluetooth audio separately. Check **SEQ · MIDI TRK** K3 BLE ON and **MIDI OUT** K2 KEY OUT ON while stopped. Use the first keyboard track with its arpeggiator off. A disabled route can survive a restart. See [OPEN MIDI and Bluetooth](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#L43-L53).
 
 ## On the performance screen
 
-On PATCH, Quick and track FX, look below the fader bars. The keyboard samples the same port availability as the MIDI router. It keeps both port names visible as other controls change.
+PATCH shows USB and BLE. MIDI OUT includes DIN. Read the word beside each port. In the simulator these states describe virtual destinations.
 
 | Indicator | What it means |
 | --- | --- |
-| Cyan USB or BLE | The SDK reports an available MIDI output. A gray port name means the output is unavailable. The name color remains independent of the route setting. |
-| READY | The output is available and the live route is enabled. A client still has to receive a note to verify the whole connection. |
-| MUTE | KEY OUT or the destination mask prevents live output. The port name still tells you about the link. |
-| BUSY | This port has a pending stop or reset. Other destinations have their own recovery state. |
-| WAIT | The MIDI output is unavailable. For USB check the host, cable and enumeration. |
-| ADV / LINK | BLE is advertising or has a radio link that is not yet a ready MIDI port. |
-| OFF / HOST | Bluetooth MIDI is off or the keyboard is waiting in the central role. For a phone connecting to the keyboard, check DEVICE. |
-| Q 003 | The SDK has accepted three live attacks for BLE since the last reset or wrap. Q is a cumulative counter, not a queue depth. |
-| CH01 / T 1 | The focused track sends on channel 1, and track 1 is selected. Other tracks can use different channels. |
-| FX / DAW | Faders control internal assignments or USB CC20–23. The latter requires an available and enabled USB output. |
+| READY | The local port and routing permit live output. Verify the note on the receiving device. |
+| MUTE | KEY OUT or the destination mask prevents live output. |
+| BUSY | A pending stop or reset is being handled on that port. |
+| WAIT | The destination is unavailable. For USB check cable, host and enumeration. |
+| ADV / LINK | BLE is advertising or has a radio link while MIDI readiness is pending. |
+| OFF / HOST | Bluetooth MIDI is disabled or the keyboard is acting as a central. Select DEVICE for a phone. |
 
-Hold **KNOB BANK** on the Pro or in Virtual Pro to see the shortcuts, then release to return. In **Virtual Pro**, USB and BLE below the LCD are simulated switches. They exercise the application's independent output and display states. A selected MIDI input in the editor is separate. Its message count cannot identify the physical transport.
+Tap KNOB BANK for help, use the arrows to reach MIDI and tap KNOB BANK to leave. Hold GLOBE and tap the desired CHN key or pad while stopped to change a channel.
 
 ## Bluetooth settings
+
+Use → for HOST. K1 selects a device, K2 selects the action and GLOBE applies it. Browsing alone never scans. On the first page, leave K4 at KEEP to retain pairings. Forgetting pairings requires a separate confirmation.
 
 Press **BT** to check the role, radio state and counters. An active radio warning takes priority over the counter row.
 

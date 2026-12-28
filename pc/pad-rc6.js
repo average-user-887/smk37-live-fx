@@ -14,65 +14,60 @@
     unavailable("Open the bundled RC6D panel or build it with tools/bundle-rc6.py.");
     return;
   }
-  let vm;
+  let vm, binary;
   try {
     const data = Uint8Array.from(atob(module.textContent.trim()), c => c.charCodeAt(0));
-    const binary = new WebAssembly.Module(data);
+    binary = new WebAssembly.Module(data);
     if (WebAssembly.Module.imports(binary).length) throw Error();
     vm = new WebAssembly.Instance(binary, {}).exports;
-    if (typeof vm.sim_live_panel !== "function") throw Error();
+    if (typeof vm.sim_panel_stat !== "function") throw Error();
     vm._initialize();
   } catch {
     unavailable("The RC6D simulator could not start. Check the bundle and WebAssembly support.");
     return;
   }
-  const padKeys = "QWERTYUIASDFGHJK";
-  const names = ["Kick","Snare","Low","Mid","High","Rim","Clap","Bell",
-                 "Cym","Open","Hat","Kick′","Snare′","Low′","Cym′","Hat′"];
-  const pitches = [36,38,41,45,48,37,39,56,49,46,42,35,40,43,51,44];
-  const shared = [1,2,3,9,11];
-  const samplePitches = [36,38,37,41,47,48,42,46];
-  const digits = [12,14,16,17,19,21,23,24];
-  const pages = ["","Play","FX","Pads","SEQ","Save"];
-  const buttons = Array.from(document.querySelectorAll("[data-mode]"));
-  const ctx = $("lcd").getContext("2d", {alpha:false});
-  const screen = ctx.createImageData(240,240);
-  const number = n => String(n).padStart(2,"0");
-  const text = (node,value) => { if (node.textContent !== value) node.textContent = value; };
-  const pressed = (node,on) => {
-    if (node.getAttribute("aria-pressed") !== String(on)) node.setAttribute("aria-pressed",String(on));
-  };
-  function add(host,tag,css,value) {
-    const node = document.createElement(tag);
-    node.className = css;
-    if (value) node.textContent = value;
+
+  const padKeys="QWERTYUIASDFGHJK";
+  const drums=["Kick","Snare","Low","Mid","High","Rim","Clap","Bell","Cym","Open","Hat","Kick′","Snare′","Low′","Cym′","Hat′"];
+  const voices=["FM","303","808","PSG","Pluck","Samples"];
+  const roles=["PROJECT","LIVE","OFF"];
+  const pages=["PATCH","SEQ","FM EDIT","ENVELOPE","LFO","SOUND","MIX","BT","SAVE","NAME","FX","SOURCE","TOOLS","STEP","RHYTHM","PARA","OPEN","ARP"];
+  const seq=["PLAY","STEP","RHYTHM","LOCKS","SYNC","MIDI TRK","MIDI OUT"];
+  const effects=["LIVE","SHARED","DELAY","PATCH F","SOUND K","PARA F","FX K"];
+  const help=["","Play","Rec","Pads","FX","Save","MIDI","Grid","Tone","Mix"];
+  const digits=[12,14,16,17,19,21,23,24];
+  const ctx=$("lcd").getContext("2d",{alpha:false});
+  const screen=ctx.createImageData(240,240);
+  const number=n=>String(n).padStart(2,"0");
+  const text=(node,value)=>{ if(node.textContent!==value) node.textContent=value; };
+  const attr=(node,name,value)=>{ if(node.getAttribute(name)!==String(value))node.setAttribute(name,String(value)); };
+  function add(host,tag,css,value){
+    const node=document.createElement(tag);
+    node.className=css;
+    if(value)node.textContent=value;
     host.append(node);
     return node;
   }
+  const stat=n=>vm.sim_panel_stat(n);
+  const state=()=>new Uint8Array(vm.memory.buffer,vm.sim_state(),225);
+  const pressed=(node,on)=>attr(node,"aria-pressed",on);
+  const status=msg=>text($("fileStatus"),msg);
 
-  // sim_render advances the same scan/lighting clock as the instrument.
-  // The rendered audio buffer stays inside the module.
-  let debt = 0, revision, previousTime = null;
-  const block = vm.sim_block_frames();
+  // The host discards the PCM output. Timing and pad colors still come from
+  // the DSP clock. Avoid charging a full 33 ms redraw per finger or knob turn.
+  let debt=0, revision, previousTime=null;
+  const block=vm.sim_block_frames();
   function advance(ms) {
-    debt += ms * 44.1;
-    while (debt >= block) {
-      vm.sim_render();
-      debt -= block;
-    }
+    debt+=ms*44.1;
+    while(debt>=block){vm.sim_render();debt-=block;}
   }
   function send(kind,id,value) {
-    if (vm.sim_smk37(kind,id,value)) throw Error("Rejected virtual panel event");
-  }
-  function button(id,value) { send(0,id,value); advance(55); }
-  function tap(id) { button(id,1); button(id,0); }
-  const patchOn = () => !!(vm.sim_live_effects() & (1<<16));
-  const bankOn = () => !!(vm.sim_smk37_state() & 8);
-  const guidePage = () => (vm.sim_live_panel() & 3) | ((vm.sim_live_panel() >>> 24) & 4);
-  function banked(action) {
-    const temporary = !bankOn();
-    if (temporary) button(0,1);
-    try { action(); } finally { if (temporary) button(0,0); }
+    if(vm.sim_smk37(kind,id,value))throw Error("Rejected virtual panel event");
+    // One scan separates synthetic quick taps. Keep the wall clock in sync.
+    if(kind===0 && !value){
+      vm.sim_render();
+      debt=Math.max(-block*2,debt-block);
+    }
   }
   function lcd() {
     const v = vm.sim_frame_revision();
@@ -93,6 +88,7 @@
     // Preserve the exact pixel for inspection. Only scale its on-screen diffusion.
     if (node.lastRGB === rgb) return;
     node.lastRGB = rgb;
+    node.dataset.bright=String((rgb>>16)*.3+((rgb>>8)&255)*.59+(rgb&255)*.11>12);
     node.dataset.rgb = rgb.toString(16).padStart(6,"0");
     const channels = [rgb>>16,(rgb>>8)&255,rgb&255], peak = Math.max(...channels);
     const power = Math.sqrt(peak/48);
@@ -102,450 +98,421 @@
     node.style.setProperty("--halo",(.78*power).toFixed(3));
   }
 
-  // A single control can have several owners, such as a pointer and a key.
-  // The final owner releases the note. Latching KNOB BANK owns a separate hold.
-  const owners = new Map(), held = new Set(), timers = new Set();
-  const pads = [], keys = [];
-  const bank = {kind:0,id:0}, minus = {kind:0,id:4}, plus = {kind:0,id:5};
-  function edge(control,on) {
-    if (control.kind === 0) button(control.id,+on);
-    else send(control.kind,control.id,on ? Number($("velocity").value) : 0);
-    if (control.node) pressed(control.node,on);
-  }
-  function down(owner,control) {
-    if (owners.has(owner)) return;
-    owners.set(owner,control);
-    if (!held.has(control)) {
-      held.add(control);
-      edge(control,true);
+
+  // A pointer and a key can own the same sound. Only its last release
+  // produces a note-off. Capture is also retired when the tab loses focus.
+  const owners=new Map(), controls=[],pads=[],keys=[],knobs=[],faders=[];
+  const held=c=>c.owners>0;
+  let dragging=null;
+  function down(owner,c){
+    if(owners.has(owner) || !c || $("decision").open || $("panel").disabled) return;
+    owners.set(owner,c);
+    if(c.owners++===0) {
+      send(c.kind,c.id,c.kind===0?1:Number($("velocity").value));
+      pressed(c.node,true);
+      paint();
     }
-    paint();
   }
-  function up(owner) {
-    const control = owners.get(owner);
-    if (!control) return;
+  function up(owner){
+    const c=owners.get(owner);
+    if(!c) return;
     owners.delete(owner);
-    if (![...owners.values()].includes(control)) {
-      held.delete(control);
-      edge(control,false);
+    if(--c.owners===0){
+      send(c.kind,c.id,0);
+      pressed(c.node,false);
+      paint();
     }
-    paint();
   }
-  function releaseAll() {
-    for (const timer of timers) clearTimeout(timer);
-    timers.clear();
-    owners.clear();
-    for (const control of held) edge(control,false);
-    held.clear();
-    paint();
+  function releaseAll(){
+    dragging=null;
+    if(!owners.size)return;
+    // A lost GLOBE press must not confirm a pending overwrite on blur.
+    vm.sim_release();
+    for(const c of owners.values()) {c.owners=0;pressed(c.node,false);}
+    owners.clear();paint();
   }
-  function playable(node,kind,id) {
-    const control = {kind,id,node};
-    node.addEventListener("pointerdown",e => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      node.focus({preventScroll:true});
-      node.setPointerCapture(e.pointerId);
-      down("pointer"+e.pointerId,control);
-    });
-    node.addEventListener("lostpointercapture",e => up("pointer"+e.pointerId));
-    node.addEventListener("contextmenu",e => e.preventDefault());
-    node.addEventListener("keydown",e => {
-      if (e.key !== " " && e.key !== "Enter") return;
-      e.preventDefault();
-      if (!e.repeat) down("native"+e.code,control);
-    });
-    node.addEventListener("click",e => {
-      if (e.detail || e.pointerType) return; // Activation by assistive technology.
-      const owner = Symbol();
-      down(owner,control);
-      const timer = setTimeout(() => { timers.delete(timer); up(owner); },220);
-      timers.add(timer);
-    });
+  function pointerEnd(e){
+    const owner="p"+e.pointerId;
+    if(e.type!=="pointerup" && owners.get(owner)?.kind===0)releaseAll();
+    else up(owner);
+  }
+  function playable(node,kind,id){
+    const c={node,kind,id,owners:0};
     pressed(node,false);
-    return control;
+    node.addEventListener("pointerdown",e=>{
+      if(e.button!==0)return;
+      e.preventDefault();
+      node.setPointerCapture(e.pointerId);
+      down("p"+e.pointerId,c);
+    });
+    for(const ev of ["pointerup","pointercancel","lostpointercapture"])
+      node.addEventListener(ev,pointerEnd);
+    node.addEventListener("keydown",e=>{
+      if(e.code!=="Space" && e.code!=="Enter")return;
+      e.preventDefault();e.stopPropagation();
+      if(!e.repeat)down("a"+e.code,c);
+    });
+    // Keyboard and assistive activation without pointerdown.
+    node.addEventListener("click",e=>{
+      if(e.detail!==0 || e.pointerType || c.owners)return;
+      down("click",c);up("click");
+    });
+    return c;
   }
-  for (let i=0; i<16; ++i) {
-    const node = add($("pads"),"button","pad");
-    node.setAttribute("aria-keyshortcuts",padKeys[i]);
-    const rubber = add(node,"span","rubber");
-    add(rubber,"b","",number(i+1));
-    add(rubber,"em","",padKeys[i]);
-    const caption = add(node,"span","caption");
-    const name = add(caption,"span","");
-    const note = add(caption,"small","");
-    pads.push(Object.assign(playable(node,3,i),{name,note}));
+  for(const node of document.querySelectorAll("[data-control]")){
+    const id=Number(node.dataset.control);
+    controls[id]=playable(node,0,id);
   }
-  let whites = 0;
-  for (let i=0; i<37; ++i) {
-    const black = [1,3,6,8,10].includes(i%12), digit = digits.indexOf(i)+1;
-    const outer = i<12 || i>24;
-    const node = add($("piano"),"button","key"+(black?" black":"")+(outer?" outer":""),digit ? String(digit) : "");
-    node.style.setProperty("--position",String(black ? whites-.31 : whites++));
-    node.setAttribute("aria-label","Piano key "+(i+1)+(digit?", shortcut "+digit:""));
-    if (digit) node.setAttribute("aria-keyshortcuts",String(digit));
+  for(let i=0;i<16;++i){
+    const node=add($("pads"),"button","pad");
+    const c=playable(node,3,i);
+    c.index=add(node,"small","slot",number(i+1));
+    c.label=add(node,"b","",drums[i]);
+    pads.push(c);
+  }
+  const notes=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  let whites=0;
+  for(let i=0;i<37;++i){
+    const black=[1,3,6,8,10].includes(i%12);
+    const node=add($("piano"),"button","piano"+(black?" black":""));
+    node.style.setProperty("--key",whites);
+    if(!black)++whites;
+    const mark=i<16?(black?"":"CHN ")+(i+1):i===16?"SYNC":"";
+    const note=notes[i%12]+(3+Math.floor(i/12));
+    node.setAttribute("aria-label",note+(i<16?" · channel "+(i+1):i===16?" · SYNC above PRE 1":""));
+    node.dataset.setting=String(i<=16);
+    node.title=note+(i<16?" · Hold Z for CHN "+(i+1):i===16?" · Hold Z for SYNC":"");
+    if(mark)add(node,"span","",mark);
+    if(!black)add(node,"small","",i===16?"PRE 1":note);
     keys.push(playable(node,1,i));
   }
 
-  // Controls dispatch the same physical events as the Pro. Read the actual
-  // frame, including requested/current lengths and per-track 64-bit masks.
-  const snapshot = () => new Uint8Array(vm.memory.buffer,vm.sim_state(),225);
-  const routes = () => vm.sim_smk37_instruments();
-  const padFocus = () => !!(routes() & (1<<20));
-  const master = () => Math.round((vm.sim_smk37_state()>>>16)*127/1023);
-  const engines = ["DX7 FM","Bass 303","808 kit","PSG","Pluck","Samples"];
-  const roles = ["PROJECT","LIVE","OFF"];
-  const counters = Array.from({length:16},()=>add($("steps"),"span",""));
-  const label = (bytes,at) => {
+  function turn(i,delta){
+    delta=Math.max(-127,Math.min(127,Math.trunc(delta)));
+    if(!delta)return;
+    const k=knobs[i];
+    send(4,i,delta);
+    k.angle=(k.angle+delta*8)%360;
+    k.dial.style.setProperty("--angle",k.angle+"deg");
+    paint();
+  }
+  for(let i=0;i<8;i++){
+    const name="K"+(i+1);
+    const host=add($("encoderStrip"),"div","rotary");
+    add(host,"span","knob-name",name);
+    const dial=add(host,"div","dial");
+    dial.tabIndex=0;
+    dial.setAttribute("role","group");
+    dial.setAttribute("aria-label",name+" · drag or use up and down arrows");
+    dial.addEventListener("keydown",e=>{
+      if(e.code!=="ArrowUp" && e.code!=="ArrowDown")return;
+      e.preventDefault();turn(i,e.code==="ArrowUp"?1:-1);
+    });
+    dial.addEventListener("wheel",e=>{
+      if(e.ctrlKey||!e.deltaY)return;
+      e.preventDefault();turn(i,-Math.sign(e.deltaY));
+    },{passive:false});
+    dial.addEventListener("pointerdown",e=>{
+      if(e.button!==0 || dragging)return;
+      e.preventDefault();dial.setPointerCapture(e.pointerId);
+      dragging={id:e.pointerId,y:e.clientY,node:dial};
+    });
+    dial.addEventListener("pointermove",e=>{
+      if(!dragging||dragging.id!==e.pointerId||dragging.node!==dial)return;
+      const steps=Math.trunc((dragging.y-e.clientY)/5);
+      if(steps){dragging.y-=steps*5;turn(i,steps)}
+    });
+    for(const ev of ["pointerup","pointercancel","lostpointercapture"])
+      dial.addEventListener(ev,e=>{if(dragging?.id===e.pointerId)dragging=null;});
+    const pair=add(host,"div","detents");
+    for(const d of [-1,1]){
+      const tick=add(pair,"button","",d<0?"−":"+");
+      tick.setAttribute("aria-label",name+(d<0?" decrease":" increase"));
+      tick.addEventListener("click",()=>turn(i,d));
+    }
+    const label=add(host,"output","knob-value");
+    knobs.push({dial,label,angle:0});
+  }
+  for(let i=0;i<4;i++){
+    const host=add($("faders"),"label","fader");
+    add(host,"span","","F"+(i+1));
+    const input=add(add(host,"div",""),"input","");
+    input.type="range";input.min="0";input.max="127";input.value="0";
+    input.setAttribute("aria-label","Fader "+(i+1));
+    const level=add(host,"output","","0");
+    input.addEventListener("input",()=>{
+      text(level,input.value);send(7,i,Number(input.value));paint();
+    });
+    faders.push({input,level});
+  }
+  $("velocity").addEventListener("input",()=>text($("strength"),$("velocity").value));
+  const short={Space:16,Digit0:17,KeyB:0,KeyZ:10,KeyP:12,ArrowLeft:2,ArrowRight:3};
+  document.addEventListener("keydown",e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||$("decision").open||e.defaultPrevented)return;
+    if(e.code==="Escape"){releaseAll();return;}
+    if(e.target?.tagName==="INPUT" && (e.code.startsWith("Arrow")||e.code==="Space"))return;
+    if(e.target?.tagName==="BUTTON" && e.code==="Space" && e.target.matches(":focus-visible"))return;
+    let c=controls[short[e.code]];
+    if(/^Key[A-Z]$/.test(e.code) && !c)c=pads[padKeys.indexOf(e.code.slice(3))];
+    if(/^Digit[1-8]$/.test(e.code))c=keys[digits[+e.code.slice(5)-1]];
+    if(c) {e.preventDefault();down("k"+e.code,c);}
+  });
+  document.addEventListener("keyup",e=>{up("k"+e.code);up("a"+e.code);});
+  for(const ev of ["pointerup","pointercancel"])
+    window.addEventListener(ev,pointerEnd,true);
+  for(const ev of ["blur","pagehide"])window.addEventListener(ev,releaseAll);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)releaseAll();
+    previousTime=null;
+  });
+
+  function explain(v){
+    if(held(controls[10]))return "Keep GLOBE down. Tap CHN 1–16 for keys, a pad for pads, or the second E for SYNC. Release both.";
+    if(held(controls[0]))return "The upper row marks the current track. The lower row shows track mute states. A short tap opens Help.";
+    if(v.guide)return "Browse Help with ← and →. Tap KNOB BANK again to return to the same controls.";
+    if(v.count)return "Wait for the count to finish. Start playing on 01. Tap REC or PLAY to cancel the count.";
+    if(v.rec)return v.running ? "Recording T"+v.track+". Tap SEQ REC to keep the loop running, or SEQ PLAY to pause." :
+      "Step entry on T"+v.track+". Play a note or hit a pad. K7 skips a step. Tap SEQ REC to finish.";
+    if(v.page===8 || v.page===16){
+      if(v.confirm)return v.page===8 ? "Replace this saved slot? Tap GLOBE again to replace it, or PATCH to cancel." :
+        "Discard unsaved edits? GLOBE confirms. PATCH cancels.";
+      if(v.page===8)return "K1 moves the cursor. K2 changes a letter. K4 chooses a slot. Tap GLOBE to save.";
+      return "K1 switches User and Factory. K4 selects a slot. Stop playback and tap GLOBE to open. PATCH cancels.";
+    }
+    if(v.page===11)return stat(11) ? "GLOBE confirms the sound replacement. PATCH cancels." :
+      "K1 previews the engine. K2 selects PROJECT, LIVE or OFF. Set PROJECT to record. Tap GLOBE to apply.";
+    if(v.page===6)return "Pads 01–08 mute and 09–16 solo. FADER BANK switches track groups. K7 sets the lights. ← Open · → Save.";
+    if(v.page===12)return "K1 chooses a tool. K2 sets the destination. GLOBE applies the command. Read the LCD before confirming.";
+    if(v.page===7)return "Bluetooth screens are simulated. No scan or connection reaches a physical device.";
+    if(v.page===10)return v.fx>2 ? "Turn K1–K4 to assign this row. The real Pro can accept a profile while FADER BANK is held here." :
+      v.fx===2 ? "Set the delay grid with K2. In internal clock mode tap FX to set the tempo." :
+      "Move F3 and F4 across their pickup levels for reverb and delay sends. → visits shared effects, delay and assignments.";
+    if(v.page===2)return "Pads 01–06 pick an operator. Hold one to toggle it. Use ← and → to browse the operator’s settings.";
+    if([3,4,5,15,17].includes(v.page))return "Turn K1–K4 to change the labeled controls. Arrows browse related pages. PATCH returns to the keyboard.";
+    if(v.page===1){
+      if(v.grid)return v.select ? "Tap a pad to select its step. Turn K1–K4 to edit. Hold NOTE REPEAT to return the pads to playing." :
+        "Tap pads to add or remove hits. K3 chooses the note or part. Hold NOTE REPEAT to leave GRID.";
+      if(v.seq===4 || v.seq===5)return "Stop and release the notes. Hold Z or GLOBE and tap a printed channel key, a pad for pad channel, or SYNC above PRE 1.";
+      if(v.seq===6)return "K1 controls sequencer output. K2 controls played notes. The switches for USB, BLE and DIN are one page to the left.";
+      if(v.seq===1)return "Stopped, tap SEQ REC for step entry. K7 moves the cursor. OCTAVE moves 16 steps. → returns to PLAY.";
+      if(v.seq===3)return "K7 picks the step. K2 selects a parameter lock and K3 changes its value.";
+      if(v.seq===2)return "K1 sets swing, K2 the click, K3 the count-in and K4 the track length. The time grid is sixteenths.";
+    }
+    if(v.role)return "This track cannot record. From MIX, tap → twice for SOURCE. Stop and turn K2 left to PROJECT.";
+    if(v.wait)return "Waiting for MIDI. Stop, hold Z or GLOBE and tap the second E marked SYNC to return to the internal clock.";
+    if(v.pads && v.sample)return "The upper row plays eight sample slots on T"+v.track+". K6 selects the track. Press SEQ REC to record.";
+    if(v.pads && v.kit)return "The kit has 11 drum lanes. The last five pads share sounds. Record several drums on a step or hold NOTE REPEAT for GRID.";
+    if(v.running)return "Tap NOTE REPEAT for pads, then SEQ REC to overdub. Hold SEQ PLAY to rewind.";
+    if(v.page===1)return "K2 sets length. K3 selects the voice or drum. K4 sets BPM. ← Step · → Rhythm. Tap SEQ REC to start.";
+    if(v.sound)return "Change the sound with K1–K4. The faders stay on effects. Tap ← to choose a bank.";
+    return "Play the keys or pads. Tap SEQ REC to start a loop. NOTE REPEAT selects the pads. Tap KNOB BANK for Help.";
+  }
+  function view(){
+    const a=state(), t=a[0], row=8+t*20, routes=vm.sim_smk37_instruments(), panel=vm.sim_live_panel();
+    const page=a[1], seq=stat(3), fx=stat(4), mode=vm.sim_smk37_state(), padTrack=routes>>3&7;
+    const library=vm.sim_live_library();
+    return {a,track:t+1,page,seq,fx,t,row,guide:stat(7),panel,mode,routes,pads:!!(routes&1<<20),
+      role:vm.sim_smk37_session(t)&255, bank:!!(mode&8),sound:!!(panel&1<<27),padTrack,
+      kit:a[8+20*padTrack]===2,sample:a[8+20*padTrack]===5,grid:page===1 && !!(mode&2),
+      first:page===1?vm.sim_step_first():0,select:seq===1||seq===3,rec:!!a[4],running:!!a[row+6],
+      wait:!!a[row+8] && !(a[row+10]|a[row+11]),count:vm.sim_count_in(),
+      confirm:!!(library&1024),slot:library&31,factory:!!(library&32)};
+  }
+  const statName = (buf,off)=>{
     let v="";
-    for(let i=at;i<at+16&&bytes[i];++i) v+=String.fromCharCode(bytes[i]);
+    for(let i=off;i<off+16&&buf[i];i++)v+=String.fromCharCode(buf[i]);
     return v;
   };
-  function pageName(target="SEQ PAGE"){
-    const a=vm.sim_lcd_targets(), n=vm.sim_lcd_count();
-    const d=new Uint8Array(vm.memory.buffer,a,n*64);
-    for(let at=0;at<d.length;at+=64)
-      if(label(d,at+32)===target)return label(d,at+48);
-    return "";
-  }
-  function rotary(i,delta) {
-    if(bankOn())return;
-    send(4,i,delta);
-    advance(70);
-    paint();
-  }
-  const encoders=Array.from({length:7},(_,i)=>{
-    const el=add($("encoderStrip"),"div","");
-    const name=add(el,"small",""), value=add(el,"strong","");
-    const buttons=[-1,1].map(delta=>{
-      const b=add(el,"button","",delta<0?"−":"+");
-      b.onclick=()=>rotary(i,delta);
-      return b;
-    });
-    return {el,name,value,buttons};
-  });
-  const scene = action => () => {
-    releaseAll();
-    if(guidePage())tap(2);
-    action();
-    advance(90);
-    paint();
-  };
-  function focus(pad) {
-    if(snapshot()[1]===10)tap(15);
-    if(pad!==padFocus())tap(7);
-    if(snapshot()[1]!==1||pageName().split(" ")[0]!=="1/3")tap(15);
-  }
-  $("patchView").onclick=scene(()=>{ if(!patchOn())tap(12); });
-  $("seqView").onclick=scene(()=>focus(false));
-  $("kitView").onclick=scene(()=>focus(true));
-  $("fxView").onclick=scene(()=>tap(14));
-  $("swap").onclick=scene(()=>{tap(7);if(snapshot()[1]!==1)tap(15)});
-  $("grid").onclick=scene(()=>banked(()=>tap(7)));
-  $("play").onclick=scene(()=>tap(16));
-  $("rec").onclick=scene(()=>tap(17));
-  $("take").onclick=scene(()=>{button(16,1);tap(17);button(16,0)});
-  $("rewind").onclick=scene(()=>{button(2,1);tap(16);button(2,0);tap(15)});
-  $("rhythm").onclick=scene(()=>{
-    if(pageName().startsWith("A"))tap(15);
-    const current=Number(pageName().slice(0,1));
-    if(current>=1 && current<=3 && current!==2)send(4,4,2-current);
-  });
-  $("advanced").onclick=scene(()=>{
-    if(pageName().startsWith("A"))tap(15);
-    else banked(()=>tap(15));
-  });
-  $("source").onclick=scene(()=>banked(()=>tap(12)));
-  $("cancel").onclick=scene(()=>tap(15));
-  $("apply").onclick=scene(()=>tap(3));
-  // Match exactly one hardware press per action, including confirmation.
-  $("leftArrow").onclick=scene(()=>tap(2));
-  $("rightArrow").onclick=scene(()=>tap(3));
-  $("editProject").onclick=scene(()=>tap(15));
-  $("master").oninput=()=>{
-    if(bankOn()){paint();return;}
-    const v=Math.max(0,Math.min(127,Math.round(Number($("master").value))));
-    if(!Number.isFinite(v) || v===master())return;
-    send(4,7,v-master());
-    advance(45);
-    paint();
-  };
-  function transport(state,latched,bankedNow) {
-    const t=state[0], row=8+t*20, seq=state[1]===1, fx=state[1]===10, source=state[1]===11;
-    const pad=padFocus(), kit=1+((routes()>>>3)&7);
-    const rec=!!state[4], playing=!!state[row+6], count=vm.sim_count_in();
-    const flags=vm.sim_live_panel(), single=!!(flags&(1<<28)), sound=!!(flags&(1<<27));
-    const guide=guidePage(), role=vm.sim_smk37_session(t)&255;
-    const save=state[1]===8, presets=state[1]===16, library=save||presets;
-    const info=library?vm.sim_live_library():0, slot=number(info&31), factory=!!(info&32);
-    const replace=!!(info&1024), occupied=!!(info&2048), dirty=!!(info&4096);
-    const page=save?"SAVE PROJECT":presets?"PRESETS":seq?pageName():source?"SOURCE":fx?"FX · "+pageName("FX PAGE"):latched?sound?"2/2 SOUND":"1/2 BANKS":"OVERVIEW";
-    const padGrid=seq&&!!(vm.sim_smk37_state()&2), inGroup=seq&&(page.startsWith("A3/")||page.startsWith("A4/"));
-    const advanced=seq&&page.startsWith("A");
-    const first=seq?vm.sim_step_first():0, cursor=state[2], position=state[row+7];
-    const length=state[209+t], target=state[217+t];
-    $("master").disabled=bankedNow;
-    $("master").value=String(master());
-    text($("volume"),String(master()).padStart(3,"0")+" / 127");
-    text($("gesture"),bankedNow?"Release KNOB BANK":"K8 · MASTER");
-    text($("kitView"),(state[8+(kit-1)*20]===2?"Drums":state[8+(kit-1)*20]===5?"Samples":"Pads")+" · T"+kit);
-    pressed($("patchView"),latched);pressed($("seqView"),seq&&!pad);pressed($("kitView"),seq&&pad);
-    pressed($("fxView"),fx);pressed($("grid"),padGrid);
-    $("transport").hidden=false;
-    $("lighting").hidden=!latched;
-    $("performance").hidden=source;
-    $("patchView").disabled=source||rec;
-    $("seqView").disabled=$("kitView").disabled=$("fxView").disabled=source;
-    $("home").hidden=latched||seq||source||fx||rec||library;
-    $("leftArrow").hidden=(!library&&state[1]!==0)||!!guide;
-    $("rightArrow").hidden=source||!!guide;
-    $("editProject").hidden=!presets;
-    $("leftArrow").disabled=rec||bankedNow;
-    $("rightArrow").disabled=rec||bankedNow||!!(save&&(info&8192));
-    text($("leftArrow"),library?"← Back":"← Presets");
-    text($("rightArrow"),save?(replace?"Replace "+slot+" →":"Write "+slot+" →"):"Save →");
-    text($("instrumentLine"),"T"+(t+1)+" · "+engines[state[row]]+" · "+roles[role]+(state[row+4]?" · MUTED":"")+" · "+
-      (guide?"HELP "+guide+"/5":page));
-    text($("position"),library?(factory?"Factory ":"User ")+slot+" / 16":seq&&role!==0?"Length unavailable · "+roles[role]:seq?length+" steps"+(length===target?" · "+(length/16)+(length===16?" bar":" bars"):" → "+target+" next loop"):"");
-    $("status").dataset.rec=String(rec);
-    text($("status"),count?"CNT "+Math.min(4,Math.ceil(count/4)):rec?(playing?single?"● REC T"+(t+1):"● REC":"● STEP"):playing?"PLAY · NO REC":"NO REC");
-    pressed($("play"),playing);pressed($("rec"),rec);
-    text($("play"),presets?(dirty?"▶ Replace edits + play":"▶ Load + play"):playing?"Ⅱ Pause":"▶ SEQ PLAY");
-    text($("rec"),count?"■ Cancel":rec?"■ End take":playing?"● Overdub":state[1]===0?"● Quick REC":"● Step REC");
-    $("play").disabled=$("rec").disabled=$("rewind").disabled=source;
-    $("take").disabled=!!count||(source&&role!==0);
-    text($("take"),role!==0?"PLAY + REC · Setup":"● PLAY + REC · 4 beats");
-    $("swap").disabled=source;
-    $("grid").hidden=$("rhythm").hidden=$("advanced").hidden=!seq;
-    text($("advanced"),advanced?"SEQ · Back":"Advanced");
-    $("advanced").title=advanced?"Tap SEQ to return to PLAY":"Hold KNOB BANK and tap SEQ";
-    pressed($("advanced"),advanced);
-    pressed($("rhythm"),seq&&page.startsWith("2/3"));
-    $("grid").disabled=rec;
-    $("source").disabled=source||rec||playing;
-    if(library) {
-      $("seqView").disabled=$("kitView").disabled=$("fxView").disabled=$("patchView").disabled=true;
-      $("swap").disabled=$("source").disabled=$("rec").disabled=$("rewind").disabled=$("take").disabled=true;
-      $("play").disabled=save;
-      $("performance").hidden=true;
-    }
-    $("sourceButtons").hidden=!source;
-    $("apply").disabled=role===2;
-    $("steps").hidden=!seq;
-    $("steps").dataset.count=String(!!count);
-    const active=state.subarray(row+12,row+20);
-    const beat=4-Math.min(4,Math.ceil(count/4));
-    counters.forEach((node,i)=>{
-      const step=first+i, on=active[step>>>3]&(1<<(step&7));
-      text(node,count?String(4-(i>>>2)):number(step+1));
-      node.className=count?((i>>>2)===beat?"now":""):(on?"filled ":"")+(playing&&step===position?"now ":step===cursor?"cursor":"");
-      node.title=count?"Count-in "+(4-(i>>>2)):"Step "+(step+1)+(on?" · contains a note or hit":" · empty");
-    });
-    const knobs=new Uint8Array(vm.memory.buffer,vm.sim_knobs(),128);
-    encoders.forEach(({el,name,value,buttons},i)=>{
-      el.hidden=library?!((i===0)||(save&&i===1)||i===5||i===6):source?i>1:guide?i!==4:fx?i===6:!(seq||latched)&&i>=4;
-      const n=library?(i===0?(save?"Position":"Bank"):i===1?"Letter":"Slot"):source?["Engine","Track role"][i]||"":i<4?label(knobs,i*32):["Page","Track",seq?"Step":"Voice"][i-4];
-      const v=library?(i===0?(save?number(1+((info>>>6)&15)):factory?"Factory":"User"):i===1?"See LCD":slot):
-        source?(i===0?"See LCD":roles[role]):guide?guide+"/5":i<4?label(knobs,i*32+16):
-        [fx?pageName("FX PAGE"):page.split(" ")[0],"T"+(t+1),seq?number(cursor+1):String.fromCharCode(65+(state[row+1]>>>5))+number((state[row+1]&31)+1)][i-4];
-      const unused=seq&&i<4&&!n.trim();
-      text(name,"K"+(i+1)+" "+(unused?"Unused":n));text(value,v||"—");
-      buttons.forEach((b,j)=>{
-        b.disabled=bankedNow||el.hidden||unused||rec&&((inGroup&&i<4)||(playing&&i===6));
-        b.setAttribute("aria-label","K"+(i+1)+" "+n+(j?" increase":" decrease"));
-      });
-    });
-    const sync=seq&&page.startsWith("3/3")&&label(knobs,0)==="CLOCK";
-    text($("coach"),save?((info&8192)?"Read failed. Pick another slot or go back.":
-      replace?"Replace the project in slot "+slot+"? Press → again to replace it, or ← to cancel.":
-      (occupied?"Occupied. ":"Empty slot. ")+"K6 picks a slot. K1 moves the underline and K2 changes a letter. → saves in this tab only."):
-      presets?(dirty?"Changes protected. Save → keeps your work. Load + play replaces it with the chosen slot.":
-      (info&16384)?"Could not load this slot. Choose another with K6.":
-      "K1 left selects User. K6 browses slots. When LOADED appears, choose SEQ · Edit. A page reload clears the virtual slots."):
-      source?(role!==0?
-      "Turn K2 left to PROJECT to record T"+(t+1)+". The role changes immediately and may load the project sound. Leave K1 alone.":
-      "PROJECT is ready. Choose SEQ for length or PLAY + REC for a counted take. Apply commits K1 and changing engines can clear steps.") :
-      bankedNow?"Top row selects a track. Bottom row toggles mute. Release KNOB BANK to play.":
-      guide?"K5 or → turns the help page. Tap ← to return to the instrument.":
-      count?"Wait for REC. The Pro counts four beats. This silent preview follows the same clock.":
-      role!==0?"PLAY + REC opens Source. Turn K2 to PROJECT, then choose SEQ to set length. LIVE and OFF tracks do not record.":
-      sync&&label(knobs,16)!=="INT"?"This offline panel has no external clock. Turn K1 left to INT, then retry PLAY + REC.":
-      sync&&!padGrid&&!rec?"Internal clock is ready. K2 sets tempo and K3 sets length. PLAY + REC starts a counted take.":
-      state[row+4]?"Muted. Hold B and tap pad "+number(t+9)+" to unmute.":
-      fx?"K1–K4 follow the four effect fields. K5 changes pages. Tap EFFECTS again to return.":
-      rec&&inGroup?"Recording continues. End the take before changing these four step values.":
-      rec?(playing?single?"Recording T"+(t+1)+". "+(pad?"Play the pads. ":"Play the keys. ")+"NOTE REPEAT swaps focus. Press REC to finish.":
-          "Recording live. Play keys and pads together. Tap REC to finish and let the loop play.":
-          "Step take. Play a note, chord or pad group. The last release advances one step. K7 moves and ends step entry."):
-      padGrid?(inGroup?"Pads select a step. K1–K4 edit the four fields. Turn GRID off before returning to PLAY.":
-        "GRID · Pads toggle steps. Use K3 on PLAY to choose a lane or note. Turn GRID off to play sounds."):
-      latched?"K1–K4 "+(sound?"edit the sound.":"choose voices.")+" K5 switches pages. Quick REC starts immediately on a new project. PLAY + REC gives four beats.":
-      inGroup?"K7 picks the step. Turn GRID on to select a step with a pad. Tap SEQ to return to PLAY.":
-      advanced?(page.startsWith("A1/")?"K1 input channel, K2 output channel, K3 sequence route, K4 port. Turn K5 for more or tap SEQ to return.":
-        "K1 switches sequence output. K2 switches key output. K5 moves to STEP. Tap SEQ to return."):
-      seq&&page.startsWith("2/3")?"K2 sets the click, K3 the one-bar count and K4 the track length. PLAY + REC always counts in.":
-      seq&&state[row]===5?(pad?"Pads 01–08 play the eight sample slots. K3 chooses a slot. In the factory project K6 returns to T8 drums.":"The first eight white keys trigger the sample slots. On the Pro, tap PARA to edit a slot."):
-      playing?"Tap REC to add keys and drums to the loop. PLAY + REC starts the focused track from step 01.":
-      seq?"K2 sets length. K3 selects a voice or drum. K5 moves through Play, Rhythm and Sync. KNOB BANK + SEQ opens Advanced.":
-      "Choose PATCH or SEQ to return to the instrument.");
-    return library?(save?"save":"presets"):source?"source":fx?"fx":padGrid?(inGroup?"select":"grid"):seq?"play":"";
-  }
-
-  let previousBank;
-  function paint() {
-    const data = vm.sim_live_panel(), guide = guidePage(), shift = ((data>>2)&31)-12;
-    const pad = (data>>7)&31, note = (data>>12)&127, velocity = (data>>19)&127;
-    const latched = patchOn(), bankedNow = bankOn();
-    const mode = vm.sim_live_pad_mode(), instruments = vm.sim_smk37_instruments();
-    const state=snapshot(), view=transport(state,latched,bankedNow);
-    const first=state[1]===1?vm.sim_step_first():0;
-    const grid=view==="grid"||view==="select", source=view==="source", library=view==="save"||view==="presets";
-    const padTrack=1+((instruments>>3)&7);
-    const kit=state[8+(padTrack-1)*20]===2;
-    const samples=state[8+(padTrack-1)*20]===5;
-    const layout=[bankedNow,view,first,padTrack,kit,samples].join("-");
-    text($("patch"),library?view.toUpperCase():source?"SOURCE":view==="fx"?"EFFECTS":view?"SEQ":latched?"PATCH ON":"PATCH OFF");
-    text($("track"),"KEYS T"+((instruments&7)+1)+" · PADS T"+(((instruments>>3)&7)+1));
-    text($("shift"),(shift>0?"+":"")+shift+" st");
-    text($("guidePage"),guide?"Guide "+guide+"/5 · "+pages[guide]:"");
-    text($("lastPad"),library?"":grid?"Grid · "+number(first+1)+"–"+number(first+16):source?"Select an engine":samples?"Sampler · slots 01–08":!kit?"Pads · T"+padTrack:pad?"Pad "+number(pad)+" · "+names[pad-1]+(pad>11?" shares "+number(shared[pad-12]):""):"Play a pad");
-    text($("level"),!library&&!grid&&!source&&!samples&&pad?"Pitch "+note+" · Velocity "+velocity:"");
-    text($("rowName"),bankedNow?"TRACK / MUTE":library?(view==="save"?"SAVE PROJECT":"PRESET SLOTS"):source?"SOUND ENGINE":grid?(view==="select"?"SELECT STEP":"STEP GRID"):kit?"808 PADS":samples?"SAMPLES · T"+padTrack:"PADS · T"+padTrack);
-    text($("padHelp"),bankedNow?"Upper selects · Lower mutes":library?(view==="save"?"K6 chooses a slot":"Pads choose slots"):samples&&!source&&!grid?"Q – I · top row":"Q – I / A – K");
-    text($("bankState"),owners.has("latch")?"Click again to release":bankedNow?"Held":"Hold B or click to latch");
-    text($("guide"),guide?"← Exit guide":"← Pin guide");
-    text($("guideHint"),!latched?"Select T1 and return to PATCH to use shortcuts.":
-      guide?"Tap → for the next page. Keep playing with the guide open.":"Hold KNOB BANK and tap ← to pin the guide.");
-    pressed($("guide"),!!guide);
-    pressed($("bank"),bankedNow);
-    $("next").disabled = !guide;
-    $("guide").disabled = !latched;
-    const busy = held.has(minus)||held.has(plus);
-    $("minus").disabled = !latched||busy||shift<=-12;
-    $("plus").disabled = !latched||busy||shift>=12;
-    $("zero").disabled = !latched||busy;
-    buttons.forEach((b,i) => { pressed(b,i===mode); b.disabled=!latched; });
-    pads.forEach(({node,name,note},i) => {
-      illuminate(node,vm.sim_live_pad_rgb(i));
-      if (previousBank===layout) return;
-      const label = bankedNow ? (i<8?"T":"M")+(i%8+1) : library?(view==="save"?"—":number(i+1)):source?(engines[i]||"—"):grid?number(first+i+1):samples?(i<8?"S"+(i+1):"—"):kit?names[i]:"Pad "+number(i+1);
-      const detail = bankedNow ? (i<8?"Select":"Mute")+" track "+(i%8+1) :
-        library?(view==="save"?"Use K6 for slot selection":"Select slot "+number(i+1)):
-        samples&&!source&&!grid?(i<8?"Sample slot "+(i+1)+" · pitch "+samplePitches[i]:"No sample assigned"):
-        source||grid||!kit ? label : names[i]+" · pitch "+pitches[i]+(i>=11?" · same sound as "+number(shared[i-11]):"");
-      text(name,label);
-      text(note,bankedNow||source||grid||library?"":samples&&i<8?String(samplePitches[i]):kit?String(pitches[i]):"");
-      node.title = "Pad "+number(i+1)+" · "+detail+" · "+padKeys[i];
-      node.setAttribute("aria-label",node.title);
-    });
-    previousBank = layout;
+  function paint(){
+    if(stat(0))return unavailable("The display has exceeded a layout limit. Reopen this preview.");
     lcd();
+    const v=view();
+    const {a,page,track,guide,bank,grid,sample,kit,routes,first,row,mode,seq:sub,fx}=v;
+    const semis=(v.panel>>2&31)-12;
+    const shift=(semis>0?"+":"")+semis;
+    const level=Math.round((mode>>>16)*127/1023);
+    const title=guide ? "HELP · "+help[guide] : page===1 ? "SEQ · "+seq[sub] :
+      page===10 ? "FX · "+effects[fx] : page===0&&v.sound?"PATCH · SOUND":pages[page];
+    const library=[8,16].includes(page);
+    const rank=library?(v.factory?"Factory ":"User ")+number(v.slot):guide?guide+"/9":
+      v.count?"COUNT "+Math.ceil(v.count/4):v.rec?v.running?"RECORD":"STEP IN":v.running?"PLAY":"STOPPED";
+    text($("position"),title);
+    text($("guidePage"),rank);
+    text($("coach"),explain(v));
+    text($("instrumentLine"),"T"+track+" "+(grid?"GRID":v.pads?"PADS":"KEYS")+" · "+voices[a[row]]+" · "+roles[v.role]);
+    const setup=held(controls[10]);
+    attr($("frame"),"data-setup",setup);
+    const kc=1+((routes>>6)&15), pc=1+((routes>>10)&15);
+    text($("legend"),setup?"Keys CH "+kc+" · Pads CH "+pc+" · "+(a[row+8]?"MIDI":"INT"):"Hold Z or GLOBE for CHN and SYNC");
+    const pad=(v.panel>>7)&31;
+    text($("lastPad"),pad?"PAD "+number(pad)+" · MIDI "+(v.panel>>12&127)+" · VEL "+(v.panel>>19&127):"KEYS CH "+kc+" · PADS CH "+pc);
+    const flag=vm.sim_live_effects();
+    text($("faderMode"),page===6?(mode&1?"LEVELS 5–8":"LEVELS 1–4"):flag&1<<25?"DAW CC":page===15?"PARA":"LIVE FX");
+    const label=setup?"PAD CHANNEL":bank?"TRACK COLORS":guide?"HELP":grid?(v.select?"STEP SELECT":"GRID"):
+      page===6?"MUTE / SOLO":library?"PROJECTS":page===2?"FM EDIT":sample?"SAMPLES · T"+(v.padTrack+1):
+      kit?"808 KIT · T"+(v.padTrack+1):"PADS · T"+(v.padTrack+1);
+    text($("rowName"),label);
+    text($("padHelp"),setup?"Tap pad 01–16":grid?"Steps "+number(first+1)+"–"+number(first+16):"Q – I / A – K");
+    const panelKeys={2:13,3:9,4:9,5:13,6:10,7:11,8:10,9:13,10:14,11:10,12:15,15:13,16:10,17:6};
+    const lit=new Set(guide ? [0] : [page===1?15:page===0?12:panelKeys[page]]);
+    if(v.running)lit.add(16);
+    if(v.rec)lit.add(17);
+    if(v.pads||grid)lit.add(7);
+    if(page===6?mode&1:flag&1<<25)lit.add(1);
+    controls.forEach(({node},i)=>attr(node,"data-active",lit.has(i)));
+    keys.slice(0,17).forEach(({node},i)=>attr(node,"data-selected",setup && (i===kc-1||i===16&&a[row+8])));
+    const data=new Uint8Array(vm.memory.buffer,vm.sim_knobs(),128);
+    const k7=guide?"—":page===1?"Step "+number(a[2]+1):page===6?["Split","Unison","Rainbow","Shimmer"][vm.sim_live_pad_mode()]:
+      page===0&&a[row]===0?"Voice":page===15?"Voice":"—";
+    const globals=[(flag&1<<16)?"Semi "+shift:"—",[2,4,5,7,8,9,11,12,16].includes(page)?"—":"Track "+track,k7,"Vol "+level];
+    knobs.forEach(({dial,label},i)=>{
+      const name=i<4?statName(data,i*32):globals[i-4];
+      const value=i<4?statName(data,i*32+16):"";
+      const cap=guide&&i<7?"—":name||"—";
+      text(label,cap);
+      attr(dial,"title","K"+(i+1)+"  "+cap+(value?"  "+value:""));
+      attr(dial,"aria-label","K"+(i+1)+" "+cap+" "+value+" · drag or use up and down arrows");
+    });
+    pads.forEach((c,i)=>{
+      const {node}=c, at=first+i;
+      illuminate(node,vm.sim_live_pad_rgb(i));
+      const heldCell=!!(a[row+12+(at>>3)] & 1<<(at&7));
+      const blocked=library||[7,9,11,12].includes(page);
+      const index=grid?number(at+1):number(i+1);
+      const name=setup?"CH"+(i+1):bank?(i<8?"T":"M")+(i%8+1):guide?"—":
+        grid?(heldCell?"●":""):page===6?(i<8?"M":"S")+(i%8+1):page===2&&i<10?
+        (i<6?"Op "+(i+1):["Main","Pitch","Mono","Poly"][i-6]):blocked?"—":
+        sample?(i<8?"S"+(i+1):"—"):kit?drums[i]:"Pad";
+      text(c.index,index);
+      text(c.label,name);
+      attr(node,"aria-label","Pad "+index+" "+(grid?"step "+index:name)+" · "+padKeys[i]);
+      attr(node,"data-set",grid&&heldCell);
+      attr(node,"data-head",grid&&v.running&&a[row+7]===at);
+    });
   }
 
-  function guide() {
-    if (!patchOn()) return;
-    if (guidePage()) tap(2);
-    else banked(() => tap(2));
-    up("latch");
-    paint();
+  // FM1P V4 stores the 4,064-byte arrangement and 200-byte tuning block.
+  // Never send a project or a settings command to any external interface.
+  const bytes=4264, header=16;
+  function crc32(body){
+    let result=0xffffffff;
+    for(const octet of body){
+      result^=octet;
+      for(let i=0;i<8;i++)result=(result>>>1)^((result&1)?0xedb88320:0);
+    }
+    return (~result)>>>0;
   }
-  function nextPage() {
-    if (guidePage()) { tap(3); paint(); }
+  function stopped(){
+    const a=state();
+    if(owners.size || a[4] || a[14]) {
+      status("End recording, stop playback and release the controls first.");
+      return false;
+    }
+    return true;
   }
-  function transpose(direction) {
-    if (!patchOn()||held.has(minus)||held.has(plus)) return;
-    banked(() => {
-      if (direction) tap(direction>0?5:4);
-      else {
-        button(4,1); button(5,1);
-        button(5,0); button(4,0);
-      }
-    });
-    paint();
+  function current(){
+    if(vm.sim_export())throw new Error("Cannot export this project.");
+    return new Uint8Array(vm.memory.buffer,vm.sim_file(),bytes).slice();
   }
-  function choose(mode) {
-    if (!patchOn()) return;
+  function saveFile(){
+    if(!stopped())return;
+    try{
+      const data=current();
+      const buf=new ArrayBuffer(header+bytes);
+      const head=new DataView(buf);
+      head.setUint32(0,0x464d3150);
+      head.setUint8(4,4);
+      head.setUint32(8,bytes,true);
+      head.setUint32(12,crc32(data),true);
+      new Uint8Array(buf,header).set(data);
+      const link=document.createElement("a");
+      const url=URL.createObjectURL(new Blob([buf],{type:"application/octet-stream"}));
+      link.href=url;
+      const title=statName(new Uint8Array(vm.memory.buffer,vm.sim_project_name(),16),0)
+        .trim().replace(/[^a-z0-9 _-]/gi,"").slice(0,12);
+      link.download=(title||"Live FX")+".fm1";
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+      status("Export requested. Check Downloads for "+link.download+". Sample audio stays separate.");
+    }catch{status("Could not export. The current loop is still here.");}
+  }
+  function ask(title,copy,button,action){
+    const dialog=$("decision");
+    if(dialog.open)return;
+    text($("decisionTitle"),title);
+    text($("decisionText"),copy);
+    text($("proceed"),button);
+    dialog.returnValue="cancel";
+    dialog.addEventListener("close",()=>{
+      previousTime=null;
+      if(dialog.returnValue==="continue")action();
+    },{once:true});
+    dialog.showModal();
+  }
+  async function importFile(){
+    const file=$("file").files[0];
+    $("file").value="";
+    if(!file || !stopped())return;
+    try{
+      if(file.size!==header+bytes)throw Error();
+      const buf=await file.arrayBuffer();
+      const head=new DataView(buf), data=new Uint8Array(buf,header);
+      if(head.getUint32(0)!==0x464d3150 || head.getUint32(4,true)!==4 ||
+         head.getUint32(8,true)!==bytes || head.getUint32(12,true)!==crc32(data) || data[3852]!==4)throw Error();
+      // Validate the full sound and tuning data in a disposable instrument.
+      const probe=new WebAssembly.Instance(binary,{}).exports;
+      probe._initialize();probe.sim_boot(1);
+      new Uint8Array(probe.memory.buffer,probe.sim_file(),bytes).set(data);
+      if(probe.sim_import(bytes))throw Error();
+      if(!stopped())return;
+      ask("Open project?","This replaces the current loop in this tab. The saved slots stay intact. Export your current work first if you need it.","Open project",()=>{
+        if(!stopped()) return;
+        new Uint8Array(vm.memory.buffer,vm.sim_file(),bytes).set(data);
+        if(vm.sim_import(bytes))return status("The virtual Pro declined this project.");
+        send(0,12,1);send(0,12,0);
+        advance(120);paint();
+        status("Project opened in this tab. Use MIX → SAVE to keep a virtual slot.");
+      });
+    }catch{status("Invalid project. Choose a 4,280-byte .fm1 file exported by this panel. The current loop is unchanged.");}
+  }
+  function restart(fresh){
     releaseAll();
-    if (guidePage()) tap(2);
-    tap(10); // GLOBE opens MIX.
-    const delta = mode-vm.sim_live_pad_mode();
-    if (delta) { send(4,6,delta); advance(75); }
-    tap(10);
-    if (!patchOn()) tap(12);
-    advance(100);
-    paint();
-  }
-  function restart(fresh) {
-    if (!fresh) { releaseAll(); advance(2500); }
+    // The slot contents are committed on Save. The engine checkpoints its
+    // slot selection and panel preferences after 1.5 s of musical inactivity.
+    // Finish that idle interval before restarting a stopped virtual instrument.
+    if(!fresh)advance(2100);
+    debt=0;previousTime=null;revision=undefined;
     vm.sim_boot(fresh?3:2);
-    debt = 0;
-    previousTime = null;
-    revision = undefined;
-    advance(2600);
-    paint();
+    advance(2650);
+    faders.forEach(({input},i)=>send(7,i,Number(input.value)));
+    advance(60);paint();
+    if(!fresh)status("Restarted. From MIX, tap ← to browse saved slots.");
   }
-  buttons.forEach(b => b.onclick = () => choose(Number(b.dataset.mode)));
-  $("home").onclick = () => {
-    releaseAll();
-    banked(() => { send(3,0,96); advance(55); send(3,0,0); advance(55); });
-    if (!patchOn()) tap(12);
-    paint();
-  };
-  $("minus").onclick = () => transpose(-1);
-  $("plus").onclick = () => transpose(1);
-  $("zero").onclick = () => transpose(0);
-  $("guide").onclick = guide;
-  $("next").onclick = nextPage;
-  $("bank").onclick = () => owners.has("latch") ? up("latch") : down("latch",bank);
-  $("velocity").oninput = () => text($("strength"),$("velocity").value);
-  $("release").onclick = releaseAll;
-  $("restart").onclick = () => restart(false);
-  document.addEventListener("keydown",e => {
-    if (e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.repeat||e.isComposing) return;
-    if (e.target?.matches?.("input:not([type=range]), textarea, select, [contenteditable=true]")) return;
-    const c = e.code;
-    if (c==="Escape") { e.preventDefault(); releaseAll(); return; }
-    if (c==="ArrowLeft"||c==="ArrowRight") {
-      if (e.target===$("velocity")||e.target===$("master")) return;
-      if (c==="ArrowLeft" && (guidePage()||bankOn())) { e.preventDefault(); guide(); }
-      else if (c==="ArrowRight" && guidePage()) { e.preventDefault(); nextPage(); }
-      else if(!bankOn()){
-        const arrow=$(c==="ArrowLeft"?"leftArrow":"rightArrow");
-        if(!arrow.hidden&&!arrow.disabled){ e.preventDefault(); arrow.click(); }
-      }
-      return;
-    }
-    let control;
-    if (c==="KeyB") control = bank;
-    else if (/^Key[A-Z]$/.test(c)) control = pads[padKeys.indexOf(c.slice(3))];
-    else if (/^Digit[1-8]$/.test(c)) control = keys[digits[Number(c.slice(5))-1]];
-    else if (bankOn() && patchOn()) {
-      if (c==="Minus") control = minus;
-      if (c==="Equal") control = plus;
-    }
-    if (control) { e.preventDefault(); down("key"+c,control); }
+  $("download").addEventListener("click",saveFile);
+  $("openFile").addEventListener("click",()=>{if(stopped())$("file").click();});
+  $("file").addEventListener("change",importFile);
+  $("restart").addEventListener("click",()=>{
+    if(!stopped())return;
+    if(vm.sim_project_dirty())ask("Restart the virtual Pro?","Unsaved edits will be lost. Project slots saved in this tab will stay available.","Restart",()=>restart(false));
+    else restart(false);
   });
-  document.addEventListener("keyup",e => { up("key"+e.code); up("native"+e.code); });
-  for (const event of ["pointerup","pointercancel"]) {
-    window.addEventListener(event,e => up("pointer"+e.pointerId),true);
-  }
-  window.addEventListener("blur",releaseAll);
-  window.addEventListener("pagehide",releaseAll);
-  document.addEventListener("visibilitychange",() => {
-    if (document.hidden) releaseAll();
-    previousTime = null;
+  $("more").addEventListener("click",()=>{
+    const tips=$("tips");tips.hidden=!tips.hidden;
+    attr($("more"),"aria-expanded",!tips.hidden);
+    text($("more"),tips.hidden?"Quick guide ＋":"Close guide −");
+    if(!tips.hidden)tips.scrollIntoView({block:"nearest"});
   });
-  function animate(now) {
-    if (previousTime===null) previousTime = now;
-    if (!document.hidden && now-previousTime>=15) {
-      advance(Math.min(85,now-previousTime));
-      previousTime = now;
+  function animate(now){
+    if(previousTime===null)previousTime=now;
+    if(!document.hidden && !$("decision").open && now-previousTime>=15){
+      advance(Math.min(100,now-previousTime));
+      previousTime=now;
       paint();
     }
     requestAnimationFrame(animate);
   }
   restart(true);
-  text($("build"),"RC6D · "+module.dataset.build.slice(0,8));
-  $("panel").disabled = false;
+  text($("build"),"LIVE FX  /  RC6D  ·  "+module.dataset.build.slice(0,8));
+  for (const id of ["panel","openFile","download","restart"])$(id).disabled=false;
   requestAnimationFrame(animate);
 })();

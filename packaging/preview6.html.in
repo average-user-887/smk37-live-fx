@@ -1,125 +1,142 @@
 <!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Four beats to a loop · SMK-37 Pro · Live FX RC6D</title>
+<title>Live FX · SMK-37 Pro · Player’s guide</title>
 <style>
-:root{color-scheme:light;--text:#142f3a;--fg:#355460;--teal:#006e62;--line:#cbdcda;--red:#a64028}
 *{box-sizing:border-box}
-body{margin:0;color:var(--text);background:#f7f9f8;font:17px/1.6 "Segoe UI",system-ui,sans-serif}
-a{color:var(--teal);font-weight:600;text-underline-offset:.2em}
-a:focus-visible,summary:focus-visible{outline:3px solid #e67343;outline-offset:3px}
-a:hover{color:var(--red)}
-header{background:#102e39;color:#fff;padding:1.75rem 0 2.4rem}
-.wrap{width:min(1110px,92%);margin:0 auto}
-header .line,footer .line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.brand,.build,.kicker,nav b{font-size:.77rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase}
-.brand i,.brand i:after{display:inline-block;background:#50dec5;width:22px;height:10px;border-radius:2px;position:relative}
-.brand i{margin-right:22px}
-.brand i:after{content:"";width:10px;display:block;background:#ff976e;left:26px}
-.build{color:#fff3e6;letter-spacing:.07em}
-.intro{display:grid;grid-template-columns:1.62fr 1fr;gap:3.3rem;align-items:center;margin-top:1.35rem}
-h1,h2,h3,p{margin:0}
-h1{font-size:clamp(2rem,4.4vw,3.55rem);line-height:1.05;letter-spacing:-.043em;font-weight:710}
-.lead{font-size:1.12rem;line-height:1.56;margin:1.05rem 0 1.4rem;color:#dbebee;max-width:60ch}
-.actions{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
-.actions a{font-size:1rem;text-decoration:none;background:#204651;color:white;border:1px solid #48727c;padding:9px 14px;border-radius:7px;line-height:1.5}
-.actions a:first-child{background:#81ead2;color:#0c3535;border-color:#81ead2;font-weight:750}
-.actions a:hover{background:#fff;color:#102e39}
-.steps{padding:1.35rem 1.4rem;background:#173d49;border-radius:10px}
-.kicker{color:#98ead8}
-.clock{display:grid;grid-template-columns:repeat(4,1fr) 2fr;gap:6px;margin:.8rem 0}
-.clock span{display:grid;place-items:center;min-height:44px;background:#285461;border-radius:4px;font:bold 1.15rem/1.4 Consolas,monospace}
-.clock span:last-child{background:#ff936c;color:#341807;white-space:nowrap}
-.steps p{color:#e2eef0;font-size:.96rem;line-height:1.45}
-.note{padding:1rem 0;border-bottom:1px solid var(--line);font-size:.96rem;line-height:1.55;background:#e2f2eb}
-.note .wrap{display:flex;gap:.4rem 1.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.note strong{color:var(--teal)}
-.layout{display:grid;grid-template-columns:213px minmax(0,1fr);column-gap:2.5rem;padding:2rem 0 3rem}
-nav{position:sticky;top:15px;align-self:start;display:grid;gap:.65rem;line-height:1.4;font-size:.94rem}
-nav b{color:var(--fg);margin-bottom:.22rem}
-nav a{text-decoration:none;display:block}
-nav a:last-child{border-top:1px solid var(--line);padding-top:.7rem;font-size:.9rem}
+:root{--ink:#221f1c;--paper:#fbf9f4;--coffee:#81400d;--grey:#605b55;--line:#ded8cd;--gold:#ffb527;--black:#141312}
+body{margin:0;color:var(--ink);background:var(--paper);font:17px/1.58 "Segoe UI",Roboto,Arial,sans-serif}
+a{color:var(--coffee);text-underline-offset:.2em}
+a:focus-visible,.scroll:focus-visible,.film:focus-visible{outline:3px solid #df740f;outline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+.wrap{width:min(1120px,91%);margin:auto}
+header{background:#1e1c1a;color:#fff9ed}
+.brand,.intro,.links,.tape,footer .wrap{display:flex;align-items:center}
+.brand{gap:.92rem;padding:1.15rem 0;border-bottom:1px solid #46403c;font-weight:750;line-height:1.25}
+.brand svg{color:var(--gold);flex:none}
+.brand span{color:#d9cfc5;font-size:.81rem;letter-spacing:.11em}
+.brand small{margin-left:auto;color:var(--gold);font:600 .81rem/1.4 Consolas,monospace;text-align:right}
+.intro{justify-content:space-between;gap:2rem;padding:2.6rem 0 2.8rem}
+h1,h2,h3{line-height:1.13;text-wrap:balance;letter-spacing:-.03em}
+h1{font-size:clamp(2.4rem,5.1vw,4.55rem);margin:.53rem 0 1.15rem;letter-spacing:-.049em}
+.lead{max-width:37rem;color:#ddd5cb;font-size:1.12rem;margin:.5rem 0 1.6rem}
+.eyebrow,nav b,.tag{font-weight:750;letter-spacing:.12em;text-transform:uppercase;font-size:.75rem}
+.eyebrow{color:var(--gold)}
+.links{gap:1.18rem;flex-wrap:wrap}
+.links a{color:inherit;font-weight:600;font-size:.99rem}
+.links .play{color:#201a13;background:var(--gold);padding:.75rem 1rem;border-radius:4px;text-decoration:none}
+.links .play:hover{background:#ffd07a}
+.tape{gap:.5rem;color:#d0c6b8;font-size:.87rem;margin-top:1.15rem}
+.screen{flex:none;width:min(28vw,288px);aspect-ratio:1/1;border-radius:3px;box-shadow:0 0 0 9px #11100f,0 0 0 10px #47423c;margin:0 11px;background:#0a0909 center center/300% 100% no-repeat url(data:image/png;base64,%%DRUMS%%);image-rendering:pixelated}
+main{display:grid;grid-template-columns:215px minmax(0,800px);gap:clamp(38px,6.8vw,95px);align-items:start;padding:3rem 0 5rem}
+nav{position:sticky;top:15px;display:grid;align-content:start;max-height:calc(100vh - 35px);overflow-y:auto;padding:.45rem 0}
+nav b{margin:.05rem 0 .58rem;color:var(--grey)}
+nav a{font-size:.955rem;display:block;text-decoration:none;color:var(--ink);padding:.37rem 0}
+nav a:hover{text-decoration:underline;color:var(--coffee)}
+nav a.jump{margin-top:1rem;padding-top:1.06rem;border-top:1px solid var(--line);font-size:.84rem;color:var(--coffee)}
 article{min-width:0}
-h2{font-size:1.68rem;letter-spacing:-.02em;line-height:1.2;padding-top:1.6rem;margin-top:2rem;border-top:1px solid var(--line);scroll-margin-top:.7rem}
-h2:first-child{margin:0;padding:0;border:0}
-h3{font-size:1.23rem;letter-spacing:-.01em;margin-top:1.45rem;color:var(--teal)}
-article p,ol,ul{margin:.85rem 0 0;max-width:84ch;color:#294751}
-article strong{color:var(--text)}
-ol,ul{padding:0 0 0 1.55rem}
-li{padding-left:.24rem;margin:.75rem 0}
-li::marker{font-weight:bold;color:var(--teal)}
-.scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;margin:1.1rem 0}
-table{width:100%;border-collapse:collapse;font-size:.95rem;line-height:1.43;text-align:left;background:white}
-td,th{padding:.68rem .75rem;vertical-align:top}
-th{background:#193f49;color:#fff;font-weight:600;white-space:nowrap}
-td:first-child{font-weight:600;min-width:7rem}
-tr:nth-child(even){background:#eaf3f0}
-tr+tr td{border-top:1px solid #dfeae8}
-figure{margin:1.35rem 0 1.15rem}
-img{display:block;width:100%;max-width:760px;margin:0 auto;border-radius:7px}
-figcaption{font-size:.9rem;line-height:1.4;color:var(--fg);margin-top:.55rem;text-align:center}
-code{font: .9em Consolas,monospace;overflow-wrap:anywhere}
-#if-the-keyboard-still-runs-rc5{color:var(--red)}
-footer{background:#e5efeb;padding:1.5rem 0;font-size:.93rem}
-footer p{max-width:80ch}footer a{white-space:nowrap}
-@media(max-width:940px){.intro{gap:1.5rem;grid-template-columns:1.3fr 1fr}.layout{grid-template-columns:100%;gap:1.8rem}nav{position:static;display:flex;flex-wrap:wrap;gap:.6rem 1.05rem}nav b{width:100%}nav a:last-child{padding:0;border:none}}
-@media(max-width:730px){.intro{grid-template-columns:1fr}header{padding:1.1rem 0 1.4rem}.wrap{width:91%}.actions a{padding:9px 11px;font-size:.94rem}body{font-size:16px}.steps{padding:1rem}.clock span{min-height:36px}.lead{font-size:1.05rem}td,th{padding:.5rem}nav{font-size:.9rem}.layout{padding-top:1.15rem}h2{font-size:1.45rem}.brand,.build{font-size:.72rem}.build{letter-spacing:.03em}}
-@media print{body{font-size:10pt;background:white}header,nav,.note,footer{display:none}.layout{width:100%;display:block;padding:0}figure,li,tr{break-inside:avoid}h2,h3{break-after:avoid}.scroll{overflow:visible}table{font-size:9pt}th{color:var(--text)}img{max-width:150mm}a{color:inherit}}
+article h2{margin:3.25rem 0 1.35rem;border-top:1px solid #c5bfb3;padding-top:2rem;font-size:clamp(1.75rem,3vw,2.38rem)}
+article h2:first-child{margin-top:0;border:0;padding:0}
+h2,h3{scroll-margin:20px}
+h3{margin:2rem 0 1rem;font-size:1.39rem}
+p{margin:1rem 0}
+li{margin:0 0 .79rem;padding-left:.36rem}
+li::marker{font-weight:bold;color:var(--coffee)}
+ol,ul{padding-left:1.38rem}
+strong{font-weight:650}
+code{font:95% Consolas,monospace;overflow-wrap:anywhere}
+.scroll,.film{max-width:100%;overflow:auto}
+.scroll{margin:1.3rem 0}
+table{width:100%;border-spacing:0;border-collapse:collapse;font-size:.955rem;line-height:1.43}
+th,td{text-align:left;vertical-align:top;padding:.65rem .82rem}
+th{background:#322e2b;color:#fffaf0;font-weight:600}
+td{border-bottom:1px solid var(--line)}
+td:first-child{font-weight:650;min-width:8rem}
+tr:nth-child(even) td{background:#f4efe6}
+figure{margin:1.6rem 0 2rem;break-inside:avoid}
+.film{background:#090909}
+figure img{display:block;width:100%;min-width:720px;image-rendering:pixelated}
+figcaption{font-size:.92rem;color:var(--grey);line-height:1.44;margin:.55rem 0 0}
+footer{padding:1.5rem 0;background:#eee8dc;font-size:.91rem}
+footer .wrap{justify-content:space-between;flex-wrap:wrap;gap:1rem}
+@media(max-width:1050px){
+  main{display:block;padding:1.8rem 0 3rem}
+  nav{position:static;grid-template-columns:repeat(3,minmax(0,1fr));gap:.15rem 1rem;max-height:none;border-bottom:1px solid var(--line);padding:0 0 1.5rem;margin-bottom:2rem}
+  nav b{grid-column:1/-1}
+  nav a.jump{display:none}
+}
+@media(max-width:805px){
+  .screen{display:none}
+  .intro{padding:2rem 0}
+  .film{scrollbar-color:#b86d13 #302b22}
+  figcaption:before{content:"Scroll sideways to see all three screens. ";font-weight:600;color:var(--coffee)}
+  .links{gap:.9rem 1.1rem}
+  body{font-size:16px}
+  .brand{gap:.6rem}
+}
+@media(max-width:590px){
+  nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  nav a{padding:.37rem 0}
+  .brand span{letter-spacing:.03em}
+  .brand svg{width:27px}
+  .links .play{width:100%;text-align:center}
+  .tape{font-size:.84rem}
+  .brand small{font-size:.73rem}
+  .lead{font-size:1.03rem}
+  .wrap{width:89%}
+}
+@media print{
+  header,nav,footer{display:none}
+  body{background:white;font-size:11pt}
+  main.wrap{display:block;width:auto;padding:0}
+  .scroll,.film{overflow:visible}
+  figure img{min-width:0}
+  figcaption:before{display:none}
+  h2,h3{break-after:avoid}
+  table{font-size:9pt}
+  tr{break-inside:avoid}
+}
 </style>
 </head>
 <body id="top">
-<header>
-<div class="wrap">
-<div class="line"><span class="brand"><i aria-hidden="true"></i>Live FX &nbsp; / &nbsp; SMK-37 Pro</span><span class="build">RC6D preview &nbsp; · &nbsp; 8832b7ec</span></div>
+<header><div class="wrap">
+<div class="brand">
+<svg viewBox="0 0 42 32" width="36" height="28" aria-hidden="true"><path d="M1 22h6V10H1zm8 7h6V3H9zm8-5h6V8h-6zm8 7h6V1h-6zm8-9h6V10h-6z" fill="currentColor"/></svg>
+Live FX <span>SMK-37 PRO</span><small>RC6D · c3204b03</small></div>
 <div class="intro">
-<div>
-<h1>Four beats to a loop</h1>
-<p class="lead">Power on to internal clock. Hold <strong>SEQ PLAY</strong> and tap <strong>SEQ REC</strong>. Play on step 01. Add drums, shape the sound and save your loop in one of 16 project slots.</p>
-<div class="actions">
-<a href="01-Loop-Studio.html">Open Loop Studio &nbsp; ↗</a>
-<a href="03-Shortcuts.pdf">Shortcut card</a>
-<a href="02-Profile-Editor.html">Profile editor</a>
+<div><div class="eyebrow">Player’s guide</div>
+<h1>From keys to a loop</h1>
+<p class="lead">Start with a piano, layer the kit and bring in samples. Try the controls in a silent copy of the Pro before you play.</p>
+<div class="links"><a class="play" href="01-Loop-Studio.html">Open Loop Studio &nbsp; →</a><a href="03-Shortcuts.pdf">Print shortcuts</a><a href="02-Profile-Editor.html">Edit controls</a></div>
+<div class="tape">Offline preview · Hardware testing pending · No installer in this kit</div>
 </div>
-</div>
-<div class="steps">
-<span class="kicker">Count in · play on REC</span>
-<div class="clock" aria-label="Four, three, two, one, record at step one"><span>4</span><span>3</span><span>2</span><span>1</span><span>REC 01</span></div>
-<p>The count restarts all tracks together. The focused track takes the new local hits. For an overdub in place, tap REC while playing.</p>
-</div>
-</div>
-</div>
-</header>
-<div class="note"><div class="wrap"><span><strong>Try it offline.</strong> Loop Studio is silent. This kit cannot update the keyboard.</span><a href="#save-and-reopen-a-project">Try a save and restart ↓</a></div></div>
-<main class="wrap layout">
-<nav aria-label="Guide">
-<b>Player’s guide</b>
+<div class="screen" role="img" aria-label="Track 8. The center of a step shows drum hits and the top corner gives its number."></div>
+</div></div></header>
+<main class="wrap">
+<nav aria-label="Guide sections"><b>In this guide</b>
 <a href="#record-your-first-loop">First loop</a>
-<a href="#save-and-reopen-a-project">Save and reopen</a>
-<a href="#layer-samples-over-drums">Layer T5 over T8</a>
-<a href="#if-length-or-recording-is-stuck">Length or REC stuck?</a>
-<a href="#choose-a-way-to-record">Recording choices</a>
-<a href="#read-the-controls">K1–K8 map</a>
-<a href="#length-meter-and-count">Loop length &amp; meter</a>
-<a href="#advanced-controls">Advanced controls</a>
-<a href="#change-tracks-and-instruments">Tracks &amp; voices</a>
-<a href="#program-the-drum-grid">Layer drums</a>
-<a href="#play-and-load-samples">T5 sampler &amp; WAVs</a>
-<a href="#shape-the-sound">Effects</a>
-<a href="#keep-help-on-the-screen">Onboard help</a>
+<a href="#read-the-grid">Read the grid</a>
+<a href="#choose-a-way-to-record">Recording modes</a>
+<a href="#read-the-controls">Panel controls</a>
+<a href="#length-meter-and-count">Length &amp; count</a>
+<a href="#program-the-drum-grid">Program drums</a>
+<a href="#mix-save-and-reopen">Mix, save &amp; open</a>
+<a href="#if-length-or-recording-is-stuck">Recording stuck?</a>
+<a href="#play-and-load-samples">Samples &amp; WAV files</a>
+<a href="#shape-the-sound">Sound &amp; effects</a>
+<a href="#set-midi-and-sync">MIDI &amp; sync</a>
 <a href="#play-all-16-pads">Pad map</a>
+<a href="#keep-help-on-the-screen">Onboard help</a>
 <a href="#control-profiles">Control profiles</a>
-<a href="#on-rc6b">RC6B page map</a>
-<a href="#if-the-keyboard-still-runs-rc5">RC5 shortcuts</a>
-<a href="#top">↑ Back to the studio</a>
+<a class="jump" href="#top">↑ Back to top</a>
 </nav>
 <article>
 <!-- REFERENCE -->
 </article>
 </main>
-<footer><div class="wrap line">
-<p><b>Local RC6D preview.</b> The profile editor offers optional audio and MIDI input. These screens come from the RC6D simulator. Hardware qualification is pending.</p>
-<a href="NOTICE.txt">Licenses and build</a></div></footer>
+<footer><div class="wrap"><a href="#top">↑ Back to top</a><a href="NOTICE.txt">Build and licenses</a></div></footer>
 </body></html>

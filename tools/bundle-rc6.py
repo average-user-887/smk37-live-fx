@@ -9,8 +9,8 @@ from pathlib import Path
 PC = Path(__file__).resolve().parents[1] / "pc"
 # Keep the simulator and matching Pro image identity together at this one pin.
 WASM_SHA256, PRO_BUILD_ID = (
-    "e5b75ec2e389e0b69e9f68311cc8e6970bffb38c264c203821b9faf6d775f628",
-    "8832b7ec53296b88be88a41037c6182678a9f6747229c14d8ffb78a0fa9921e8",
+    "b998b32b106a0358b2b5b2ae79819b25fd1021ffba7301523c9aff72298cf50d",
+    "c3204b03829ec3f9bc835c554b5934e1b6d726ed9e63810aecfd08473c6a7be0",
 )
 
 

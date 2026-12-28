@@ -1,55 +1,64 @@
-# The first loop on an SMK-37 Pro
+# A playable panel for the SMK-37 Pro
 
-**RC6D · 8832b7ec · product and engineering specification**
+**RC6D · c3204b03 · 28 December 2026.** The [panel contract](spec.md) defines behavior. The [playing guide](play.md) explains it at the keyboard. The [test record](verification.md) separates offline results from the remaining physical trial.
 
-The basic test is a musical one. A player should be able to switch on the Pro, catch a phrase, add kick and hats, audition a different voice, bring in delay and come back tomorrow to change a step. Only loading new audio into the sampler needs a computer in this workflow.
+## Begin at the instrument
 
-[Try the controls](play.md) · [Verification](verification.md) · [Build](build.md) · [Detailed panel rules](spec.md)
+The first sketch started with an empty 240 × 240 square and a drawing of the two pad rows. The [manufacturer photograph](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp), [panel manual](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=6) and [front panel photograph](https://images.squarespace-cdn.com/content/v1/68c405ee5f7cbd3403fe64af/3523dbff-3e18-4f1d-a550-f0f31cfd2486/IMG_0761.jpeg) establish where the fingers land. The boxed SYNC position over PRE 1 was also checked against a physical Pro. Live FX assigns its own actions to these controls.
 
-## The shortest path
-
-| What the player wants | Action | What confirms it |
+| Frequency | Interaction | Cost |
 | --- | --- | --- |
-| Catch an idea now | Start on PATCH and tap SEQ REC | A live take starts on a fresh PROJECT. Keys and pads can play together. |
-| Start exactly on beat one | SEQ, K2 down to 16, hold SEQ PLAY and tap SEQ REC | Four beats, then REC on step 01. New local hits follow the focused part. |
-| Put drums under the keys | Tap REC to finish. NOTE REPEAT selects the pad part. Choose T8 with K6 if needed. Set its length and tap REC during playback. | T8 PADS. Several kit parts can light the same time step. |
-| Add a sample | From T8 PADS, K6 left three steps. Leave GRID off. | T5 PADS with SLOT on K3. The upper eight pads trigger the installed bank. |
-| Find a sound | With REC off select T1, then K3 on SEQ PLAY or K1–K4 on PATCH | The program and name change. The loop stays in time. |
-| Shape it live | Cross the pickup point on each fader. Press EFFECTS to edit returns and timing. | F1 cutoff, F2 drive, F3 reverb send, F4 delay send. K8 stays master. |
-| Keep two versions | End REC. → opens SAVE PROJECT. Choose an empty slot with K6, name it with K1 and K2, then →. | SAVED. Replacing an occupied slot needs an extra →. |
-| Continue tomorrow | On fresh PATCH tap ←. K1 left selects USER. Browse with K6. When LOADED appears, tap SEQ. | The pattern reopens at rest. Turn K7 to select a step. |
+| Every take | Play, record, finish, switch keys and kit, open FX, get home, open help | One button |
+| While playing | Change a visible value or ride a fader | Move the control |
+| While editing | Next or previous view | One arrow, wrapping, same direction in every group |
+| Occasionally | GRID, full sound editor, arpeggiator editor, tools, rewind | Hold one button for 600 ms |
+| Setup | Printed CHN, pad channel or printed SYNC | Hold GLOBE and tap the target at rest |
+| Replace content | Save to an occupied slot, load over edits, switch engine, paste, clear | Read the target and confirm twice |
 
-Check **PROJECT** before recording. LIVE and OFF keep their meaning. Changing a role with K2 in SOURCE can replace a live sound. The instrument asks for the correction and leaves the decision to the player. The internal clock starts each power cycle. A saved pad track or routed MIDI channel can still differ from factory defaults.
+Tap and hold actions are exclusive. A completed hold consumes its release. Onboard help returns to the view beneath it. K8 controls master volume even there. Recording is possible at power-on without first finding a track, clock or menu. New tracks are 16 steps. Existing projects keep their own lengths and count preferences.
 
-## The screen has one job during a take
+## One screen, one task
 
-![A K5 turn on a recorded two-step pattern, followed by the return of the bar ranges](images/rc6-titles.png)
+![The playhead, four controls and a title change share one layout](images/rc6-titles.png)
 
-The 240 × 240 display keeps the information that answers “where am I?” in fixed locations. Orange and cyan reinforce the page numbers. The A prefix still distinguishes advanced pages in poor light.
-
-| Vertical pixels, inclusive | What stays visible |
+| Pixels from the top | Job |
 | --- | --- |
-| 0–31 | Transport, tempo, position, record state and pending edits |
-| 32–42 | Track, keys or pads, voice or kit part, length or pending length |
-| 43–65 | Four bar selectors. A successful K5 page change temporarily uses this strip. |
-| 72–177 | Sixteen numbered time cells with playhead, selection and contents |
-| 178–194 | Permanent 2× title and the page shortcut or selected lock parameter |
-| 195–226 | K1–K4 in physical order, four names and four values |
-| 231–237 | Action hint or a higher-priority warning |
+| 0–19 | Track, keyboard or pad focus, edits, tempo, clock, master and transport. During a take the count and position take precedence. |
+| 20–50 | Title and place within the arrow group. Each SEQ change gets a 3× title for 1.2 seconds, then the 2× name stays. |
+| 51–159 | The subject of the edit, such as a voice, chord, pattern, mixer, project preview, echo train or LFO waveform. |
+| 166–215 | K1–K4 in physical order. Label above value. Unavailable settings have a dash or an empty field. |
+| 222–239 | One hint or a temporary result. A blocked action gives a way out. No confirmation covers notes or the playhead. |
 
-K5 stops at the ends of PLAY, RHYTHM and SYNC. Hold KNOB BANK and tap SEQ to enter MIDI TRK, MIDI OUT, STEP and LOCKS. SEQ returns to PLAY. An encoder step that changes pages starts a 1,200 ms timer. Further page changes replace the title and restart that timer. A clamped turn adds no new cue. Moving a displayed parameter or leaving SEQ dismisses it. The timer never delays MIDI processing or the transport.
+Use warm white for current data, graphite for empty positions, amber for selection and red for recording or risk. Position, shape and text carry the meaning alongside color. The physical RGB pad preset is independent. A help page uses the full body for five pairs of large actions and results.
 
-The existing 5 × 7 font renders at two scales. Its permanent ink is 14 pixels tall, and the temporary inverse title is 21 pixels tall. The longest title has 13 characters at an 18-pixel advance, leaving three pixels at either edge. A title never hides a step. Only the affected regions need repainting. The [pixel tests](../tools/test-titles.cjs) compare both scales, the timeout and the restored bars. The [repaint comparison](../tools/test-repaint.cjs) also checks the remaining pixels.
+### Space belongs to the music
+
+![T1 keyboard, T8 drum stack and T5 sample triggers in the same step positions](images/rc6-layers.png)
+
+- Each page has two rows of eight. Each step carries a tiny **3 × 5** address in its upper left corner. A rest has an empty center. The outline follows the cursor, a moving strip marks playback and a separate stroke shows velocity.
+- A keyboard step shows its pitch with a narrow sharp when needed. A plus marks a chord. A tie can use the same corner. STEP names the chord. The PATCH view reports held keys separately from the last pad.
+- A drum or sample cell shows the selected hit first and other active sounds alongside it. Dense steps carry an extra count. STEP names the full stack. An active cell can belong to a different lane from the one currently selected.
+- MIX keeps all eight tracks in view. OPEN previews the occupied bars of all eight tracks and the tempo before a load. Changing a selection never loads a project.
+
+### Arrow groups
+
+| Entry | Order to the right |
+| --- | --- |
+| PATCH | Banks · Sound |
+| SEQ | Play · Rhythm · Sync · MIDI Trk · MIDI Out · Locks · Step |
+| GLOBE | Mix · Save · Source · Open |
+| FX | Live · Shared · Delay · Patch faders · Sound knobs · Para faders · FX knobs |
+| KNOB BANK | Play · Rec · Pads · FX · Save · MIDI · Grid · Tone · Mix |
+| CHORD on FM | Envelope · LFO · LFO 2 |
+| BT | Bluetooth · Host |
+
+Placing STEP to the left of PLAY and OPEN to the left of MIX makes both accessible directly. K5 has one musical purpose on PATCH. Advanced functions stay in the same ring as the everyday ones. The title cue reuses the space above the subject. Changing a page never starts a take, confirms a question, starts a radio scan or writes a slot.
 
 ## Saving is part of playing
 
-![The save destination, pending replacement and a clean recall](images/rc6-projects.png)
+Stop before opening a project or changing a role. A blocked recording points to SOURCE. K2 changes role directly. K1 previews a sound engine and needs deliberate confirmation before a change. Save a spare version before switching engine families. An occupied slot or a load over edits needs a second GLOBE tap against the same selection and project revision. Recheck the slot immediately before committing. A new gesture invalidates a stale confirmation.
 
-- **Working copy.** Boot opens a fresh performance on A01. The last user slot is a destination hint. It does not imply the RAM project came from that slot.
-- **Before a write.** Finish live or step recording. Show the existing name above SAVE AS. Re-read the destination at commit time. A read error blocks the write. Every recognized occupied slot asks for replacement, even the remembered one. The prompt applies only to the current choice. Slot movement, moving the name cursor, changing a character or backing out cancels it.
-- **After SAVED.** The project can be saved during playback. The last-slot preference waits for an idle instrument. Stop, release the notes and give it three seconds. If the browser opens on the previous slot, use K6 to find the new name.
-- **Loading.** On a clean project, browsing a valid slot loads it. On a dirty project, selection preserves current work. EDITS KEPT offers Save. SEQ PLAY deliberately replaces the edits and starts the chosen project. A plain SEQ on LOADED opens the arrangement for editing. No background autosave runs.
-- **Recall boundaries.** The 4,064-byte arrangement and 200-byte tuning extension are unchanged. PROJECT timbres, effects, notes, lengths and tempo travel with the arrangement. The sample bank is global. The project stores sampler triggers and settings. Keep the WAVs and LIVE sounds separately. The performance filter and drive return to their initial values on restart. The new clock rule never rewrites older settings at boot.
+The arrangement and the shared bank have different lifetimes. An exported .fm1 keeps the triggers and sound settings. A separate .fm1s keeps the eight audio assets. In the silent practice panel, Restart keeps the virtual slots. The tab itself is temporary. Export is the durable way to keep a rehearsal.
 
 ## What other instruments taught us
 
@@ -68,32 +77,19 @@ These are comparisons of published designs. The measurements below come from the
 
 | Measurement | RC6C | RC6D |
 | --- | ---: | ---: |
-| App image | 453,604 B | 453,764 B |
-| Spare under the 453,921 B application ceiling | 317 B | **157 B** |
-| Reported runtime heap | 244,236 B | 243,788 B |
+| App image | 453,604 B | 449,828 B |
+| Distance to the 453,921 B application ceiling | 317 B | 4,093 B |
+| Reported runtime heap | 244,236 B | 242,508 B |
 | VM / Bluetooth reservation | 32,768 / 4,096 B | unchanged |
 | User storage | 536,576 B | unchanged |
 | FM programs | 128 | 128 |
 
-The first RC6D draft needed 454,052 bytes. Grouping related foreground state, reusing the current track view, keeping a single step-field renderer and using four fixed range captions brought the richer version down by 288 bytes. The total increase over RC6C is 160 bytes. No linker boundary moved. The extra heap cannot be spent directly on flash instructions.
+The linked image shrank by **3,776 bytes**. The heap decreased by **1,728 bytes**. The current native allocation is 449,880 bytes. Package boundaries advance in aligned units. **4,093 bytes is a distance to the ceiling**, subject to alignment and the complete package check after any change. An image below 449,826 bytes can also change the reference storage boundary. Keep the whole flash map under review in both directions.
 
-The [caption compiler](../tools/pack_labels.py) turns 314 direct captions and 336 menu entries into 3,646 bytes of tables. It expands 8,082 text bytes and 336 pointers once during screen initialization. The 8,192-byte encoder bound leaves 110 bytes of decoded caption space. The [voice encoder](../tools/pack_voices.py) keeps all original programs in 7,243 bytes of tables. Expansion is verified independently. Table sizes exclude decoder code and alignment.
+A full RGB565 framebuffer would use 115,200 bytes. Two bounded display lists instead hold up to 128 drawing commands and 512 copied text bytes each. Compare the two frozen scenes. Mark the old and new extents of every change and rasterize those spans through the existing 16-row DMA path. A separate build redraws everything as a test oracle. No per-frame heap allocation is needed.
 
-## Proposed next revision
-
-**First recover working space.** Before adding a new hardware menu, measure a compact table for repeated foreground prompts and short numeric labels. A useful target is 1 KiB of net space in the final linked image. Compare two clean builds and the previous release on screen pixels, key latency, voice ownership, flash writes and clock-loss behavior. Abandon any change that trades a stored project, a factory voice or uninterrupted playback for space. The 1 KiB target is a planning goal.
-
-**Then add one performance gesture at a time.** These are proposals outside RC6D.
-
-| Priority | Feature | Proposed behavior and acceptance test |
-| --- | --- | --- |
-| 1 | Save a variation | From SAVE, offer the next unused USER slot. Stop at a full bank with no implicit replacement. A cancelled action must leave all 16 exports unchanged. |
-| 2 | Compare sounds in the loop | On a dedicated PATCH comparison page, hold a comparison control to audition a temporary voice. Release to return to the exact prior patch, including edits. A separate commit keeps the new sound. Test held notes, sustain and changing tracks. |
-| 3 | Perform a transition | Preview two snapshots of send levels, then move between them with pickup. Keep master and track roles independent. Start with RAM only, require explicit recall semantics before writing a new format. |
-| 4 | Arrange away from the keyboard | Prototype pattern chaining, naming and backup comparison in the desktop editor. Keep the 16-slot format and onboard PLAY page stable. |
-
-Defer new meters, automatic project loading and destructive record modes until each has a defined migration and a usable escape route. RC6D supports four beats per bar, 16–64 steps per track and deliberate saving.
+[Static caption compression](../tools/pack_labels.py) expands 7,298 bytes of text and 332 menu pointers once at startup. The decoded text is 894 bytes below its 8,192-byte limit. [Voice packing](../tools/pack_voices.py) keeps all 128 programs. Preserve the existing loader, project and sample formats. Keep sound synthesis, MIDI routing and LCD work on their existing scheduling paths.
 
 ## Acceptance
 
-Use the [test ledger and physical checklist](verification.md) against the exact build ID. The simulator can prove the control transitions and frame contents. Only a physical Pro can establish legibility under stage lighting, scan response, sound levels, timing under load and a real update or rollback.
+Use a real Pro at a playing distance to judge the contrast, two-digit addresses, sharp sign, moving beat marker, track meters and hold timing. Check a counted take, an overdub, a stacked drum step, a sample hit, changing lengths, a confirmed save, a cancelled overwrite and the reopened result. Measure under simultaneous local audio, external clock and MIDI traffic. The [bench list](verification.md#remaining-physical-checks) remains open until those observations exist.

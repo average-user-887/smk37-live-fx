@@ -82,9 +82,9 @@ def reference():
             width = int.from_bytes(png[16:20], 'big')
             height = int.from_bytes(png[20:24], 'big')
             src = b64encode(png).decode('ascii')
-            result.append(f'<figure><img alt="{escape(alt)}" src="data:image/png;base64,{src}" '
+            result.append(f'<figure><div class="film" tabindex="0" role="group" aria-label="Three LCD views"><img alt="{escape(alt)}" src="data:image/png;base64,{src}" '
                           f'style="aspect-ratio:{width}/{height}" loading="lazy">'
-                          f'<figcaption>{escape(alt)}</figcaption></figure>')
+                          f'</div><figcaption>{escape(alt)}</figcaption></figure>')
             figures += 1
         elif s.startswith('|'):
             start = i - 1
@@ -109,9 +109,11 @@ def reference():
             result.append(f'</{kind}>')
         else:
             result.append('<p>' + inline(s) + '</p>')
-    ensure(figures == 14, 'Expected fourteen real LCD captures')
+    ensure(figures == 19, 'Expected nineteen real LCD captures')
     template = contents(HERE / 'preview6.html.in')
     ensure(template.count('<!-- REFERENCE -->') == 1, 'Invalid guide template')
+    drums = b64encode((DOCS / 'images' / 'rc6-layers.png').read_bytes()).decode('ascii')
+    template = template.replace('%%DRUMS%%', drums)
     return template.replace('<!-- REFERENCE -->', '\n'.join(result))
 
 
@@ -190,7 +192,7 @@ def main():
         file = 'profiles/' + name + '.json'
         write(dest / file, (PROJECT / 'pc' / file).read_bytes())
     write(dest / 'NOTICE.txt',
-          'SMK-37 Pro Live FX RC6D preview 8832b7ec\n'
+          'SMK-37 Pro Live FX RC6D preview c3204b03\n'
           'Open 00-Start-here.html after extraction. No firmware image or installer is included.\n'
           'Loop Studio uses local simulation. The profile editor has optional audio and MIDI input.\n'
           'RC6D is an offline-tested candidate. Hardware qualification is pending.\n\n'
