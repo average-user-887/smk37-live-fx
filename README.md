@@ -6,6 +6,8 @@ A performance-first firmware project for the **M-VAVE SMK-37 Pro**. Switch on, p
 
 ## D1 · pad diagnostics
 
+**Preview on PC** · [Audition pad lighting](docs/pad-audition.md) compares split or synchronized breathing, a new single glow over the existing rainbow, and the original D1 reference. These are simulation choices. The installed firmware and D1 release remain unchanged.
+
 This branch keeps the RC2 rainbow, shimmer and KNOB BANK overlays. From **PATCH ON** with step mode off, hold **KNOB BANK**, tap **left arrow**, then release both. The LCD shows six color and dark fields followed by a single-pad chase. Tap a pad to isolate it, turn K1 to step, press FADER BANK to restart and tap the left arrow to exit.
 
 [Run the pad tests](docs/pad-diagnostics.md) · [Hands-free tests](docs/pad-diagnostics.md#optional-camera-comparison) · [D1 build and hashes](docs/verification.md) · [MIDI test contribution](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22)

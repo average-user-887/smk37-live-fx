@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Pad lighting · SMK-37 Pro</title>
+<link rel="stylesheet" href="instrument.css">
+<style>
+body{margin:0 auto;padding:clamp(12px,4vw,48px);max-width:1024px;background:light-dark(#eef1f4,#101216)}
+</style>
+</head>
+<body>
+<section id="smk-pad-study" aria-label="SMK-37 Pro lighting simulator">
+  <header class="sp-title">
+    <div><small>SMK-37 PRO &nbsp; / &nbsp; LIVE FX</small><h2>Pad lighting</h2></div>
+    <div class="sp-run"><span id="sp-source">Light model</span><span class="sp-dot"></span>Silent</div>
+  </header>
+  <div class="sp-select" role="group" aria-label="Choose a lighting layout">
+    <button type="button" data-look="split" aria-pressed="true"><span class="sp-mini" aria-hidden="true"></span><span>Split rows</span></button>
+    <button type="button" data-look="together" aria-pressed="false"><span class="sp-mini" aria-hidden="true"></span><span>Together</span></button>
+    <button type="button" data-look="steady" aria-pressed="false"><span class="sp-mini" aria-hidden="true"></span><span>Rainbow glow</span></button>
+    <button type="button" data-look="d1" aria-pressed="false"><span class="sp-mini" aria-hidden="true"></span><span>D1 original</span></button>
+  </div>
+  <div class="sp-instrument">
+    <div class="sp-case">
+      <div class="sp-module">
+        <div class="sp-display">
+          <canvas width="240" height="240" id="sp-lcd" aria-label="Simulator LCD"></canvas>
+        </div>
+        <div class="sp-aux" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="sp-player">
+        <div class="sp-knobs" aria-hidden="true"></div>
+        <div class="sp-pads" role="group" aria-label="Sixteen playable pads"></div>
+      </div>
+    </div>
+    <div class="sp-piano" aria-hidden="true"></div>
+  </div>
+  <div class="sp-under">
+    <div id="sp-status" role="status" aria-live="polite">Split rows · idle</div>
+    <div class="sp-readout" aria-hidden="true">
+      <div><span>Top</span><i><b></b></i><output></output></div>
+      <div><span>Bottom</span><i><b></b></i><output></output></div>
+    </div>
+  </div>
+  <div class="sp-actions">
+    <button type="button" id="sp-demo"><svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14"><path fill="currentColor" d="M3 1.5v13L14 8z"/></svg><span>Play demo</span></button>
+    <button type="button" id="sp-bank" aria-pressed="false"><span>Hold KNOB BANK</span><kbd>B</kbd></button>
+    <button type="button" id="sp-freeze" aria-pressed="false">Pause idle</button>
+  </div>
+  <div class="sp-settings">
+    <label class="sp-field" for="sp-velocity">
+      <span>Strike velocity <output id="sp-strength" for="sp-velocity">96</output></span>
+      <input type="range" min="1" max="127" step="1" value="96" id="sp-velocity">
+    </label>
+    <label class="sp-field" for="sp-cycle">
+      <span>Breath length <output id="sp-speed" for="sp-cycle">4.8 s</output></span>
+      <input type="range" min="24" max="96" step="1" value="48" id="sp-cycle">
+    </label>
+    <label class="sp-check"><input id="sp-glint" type="checkbox"> <span>Second glint</span></label>
+  </div>
+  <div class="sp-hints"><span>Tap the pads or use <kbd>Q W E R T Y U I</kbd> and <kbd>A S D F G H J K</kbd></span><span id="sp-mode">Color changes at zero</span></div>
+</section>
+<!-- D1-SIMULATOR -->
+<script src="engine.js"></script>
+<script src="controls.js"></script>
+</body>
+</html>
