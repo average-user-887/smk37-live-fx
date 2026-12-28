@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Four beats to a loop · SMK-37 Pro · Live FX RC6</title>
+<title>Four beats to a loop · SMK-37 Pro · Live FX RC6B</title>
 <style>
 :root{color-scheme:light;--text:#142f3a;--fg:#355460;--teal:#006e62;--line:#cbdcda;--red:#a64028}
 *{box-sizing:border-box}
@@ -73,7 +73,7 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 <body id="top">
 <header>
 <div class="wrap">
-<div class="line"><span class="brand"><i aria-hidden="true"></i>Live FX &nbsp; / &nbsp; SMK-37 Pro</span><span class="build">RC6 preview &nbsp; · &nbsp; 040332b4</span></div>
+<div class="line"><span class="brand"><i aria-hidden="true"></i>Live FX &nbsp; / &nbsp; SMK-37 Pro</span><span class="build">RC6B preview &nbsp; · &nbsp; 84e7c864</span></div>
 <div class="intro">
 <div>
 <h1>Four beats to a loop</h1>
@@ -97,6 +97,7 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 <nav aria-label="Guide">
 <b>Player’s guide</b>
 <a href="#record-your-first-loop">First loop</a>
+<a href="#if-length-or-recording-is-stuck">Length or REC stuck?</a>
 <a href="#choose-a-way-to-record">Recording choices</a>
 <a href="#read-the-controls">K1–K8 map</a>
 <a href="#length-meter-and-count">Loop length &amp; meter</a>
@@ -114,6 +115,6 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 </article>
 </main>
 <footer><div class="wrap line">
-<p><b>Local RC6 preview.</b> The profile editor offers optional audio and MIDI input. The integrated installer is separate. Hardware qualification is pending.</p>
+<p><b>Local RC6B preview.</b> The profile editor offers optional audio and MIDI input. This preview includes the recorder fixes. RC6B still needs a hardware check.</p>
 <a href="NOTICE.txt">Licenses and build</a></div></footer>
 </body></html>

@@ -11,7 +11,7 @@
     $("build").textContent = "Simulator unavailable";
   }
   if (!module) {
-    unavailable("Open the bundled RC6 panel or build it with tools/bundle-rc6.py.");
+    unavailable("Open the bundled RC6B panel or build it with tools/bundle-rc6.py.");
     return;
   }
   let vm;
@@ -23,7 +23,7 @@
     if (typeof vm.sim_live_panel !== "function") throw Error();
     vm._initialize();
   } catch {
-    unavailable("The RC6 simulator could not start. Check the bundle and WebAssembly support.");
+    unavailable("The RC6B simulator could not start. Check the bundle and WebAssembly support.");
     return;
   }
   const padKeys = "QWERTYUIASDFGHJK";
@@ -250,7 +250,7 @@
     if(current>=1 && current<=7 && current!==3)send(4,4,3-current);
   });
   $("source").onclick=scene(()=>banked(()=>tap(12)));
-  $("cancel").onclick=scene(()=>{tap(2);if(snapshot()[1]===0)tap(15)});
+  $("cancel").onclick=scene(()=>tap(15));
   $("apply").onclick=scene(()=>tap(3));
   $("master").oninput=()=>{
     if(bankOn()){paint();return;}
@@ -285,14 +285,15 @@
     $("home").hidden=latched||seq||source||fx||rec;
     text($("instrumentLine"),"T"+(t+1)+" · "+engines[state[row]]+" · "+roles[role]+(state[row+4]?" · MUTED":"")+" · "+
       (guide?"HELP "+guide+"/4":page));
-    text($("position"),seq?length+" steps"+(length===target?" · "+(length/16)+(length===16?" bar":" bars"):" → "+target+" next loop"):"");
+    text($("position"),seq&&role!==0?"Length unavailable · "+roles[role]:seq?length+" steps"+(length===target?" · "+(length/16)+(length===16?" bar":" bars"):" → "+target+" next loop"):"");
     $("status").dataset.rec=String(rec);
     text($("status"),count?"CNT "+Math.min(4,Math.ceil(count/4)):rec?(playing?single?"● REC T"+(t+1):"● REC":"● STEP"):playing?"PLAY · NO REC":"NO REC");
     pressed($("play"),playing);pressed($("rec"),rec);
     text($("play"),playing?"Ⅱ Pause":"▶ SEQ PLAY");
     text($("rec"),count?"■ Cancel":rec?"■ End take":playing?"● Overdub":state[1]===0?"● Quick REC":"● Step REC");
     $("play").disabled=$("rec").disabled=$("rewind").disabled=source;
-    $("take").disabled=source||role!==0||!!count;
+    $("take").disabled=!!count||(source&&role!==0);
+    text($("take"),role!==0?"PLAY + REC · Setup":"● PLAY + REC · 4 beats");
     $("swap").disabled=source;
     $("grid").hidden=$("rhythm").hidden=!seq;
     $("grid").disabled=rec;
@@ -321,11 +322,16 @@
         b.setAttribute("aria-label","K"+(i+1)+" "+n+(j?" increase":" decrease"));
       });
     });
-    text($("coach"),source?"K1 previews the engine. K2 changes role immediately. Applying a drum/pitch change can clear this track’s steps.":
+    const sync=seq&&page.startsWith("5/")&&label(knobs,0)==="CLOCK";
+    text($("coach"),source?(role!==0?
+      "Turn K2 left to PROJECT to record T"+(t+1)+". The role changes immediately and may load the project sound. Leave K1 alone.":
+      "PROJECT is ready. Choose SEQ for length or PLAY + REC for a counted take. Apply commits K1 and changing engines can clear steps.") :
       bankedNow?"Top row selects a track. Bottom row toggles mute. Release KNOB BANK to play.":
       guide?"K5 or → turns the help page. Tap ← to return to the instrument.":
       count?"Wait for REC. The Pro counts four beats. This silent preview follows the same clock.":
-      role!==0?"Use Source and set K2 to PROJECT to record this track. LIVE and OFF tracks do not record.":
+      role!==0?"PLAY + REC opens Source. Turn K2 to PROJECT, then choose SEQ to set length. LIVE and OFF tracks do not record.":
+      sync&&label(knobs,16)!=="INT"?"This offline panel has no external clock. Turn K1 left to INT, then retry PLAY + REC.":
+      sync?"Internal clock is ready. Use PLAY + REC for a new count or turn K5 left to 1/7 for length.":
       state[row+4]?"Muted. Hold B and tap pad "+number(t+9)+" to unmute.":
       fx?"K1–K4 follow the four effect fields. K5 changes pages. Tap EFFECTS again to return.":
       rec&&inGroup?"Recording continues. End the take before changing these four step values.":
@@ -488,7 +494,7 @@
     requestAnimationFrame(animate);
   }
   restart(true);
-  text($("build"),"RC6 · "+module.dataset.build.slice(0,8));
+  text($("build"),"RC6B · "+module.dataset.build.slice(0,8));
   $("panel").disabled = false;
   requestAnimationFrame(animate);
 })();

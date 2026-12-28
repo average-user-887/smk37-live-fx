@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Print the one-page Pro RC6 quick reference. No device or network access."""
+"""Print the one-page Pro RC6B quick reference. No device or network access."""
 from argparse import ArgumentParser
 from pathlib import Path
 
@@ -28,9 +28,9 @@ def build(path):
     if path.exists():
         raise FileExistsError(path)
     c = Canvas(str(path), pagesize=A4, invariant=1, pageCompression=1)
-    c.setTitle('Four beats to a loop | SMK-37 Pro Live FX RC6')
+    c.setTitle('Four beats to a loop | SMK-37 Pro Live FX RC6B')
     c.setAuthor('Live FX contributors')
-    c.setSubject('Sequencer, drum pads, effects and controls for RC6 preview 040332b4')
+    c.setSubject('Sequencer, drum pads, effects and controls for RC6B preview 84e7c864')
 
     def label(x, y, s, size=10, color=INK, face='Helvetica', limit=None, middle=False):
         width = stringWidth(s, face, size)
@@ -59,7 +59,7 @@ def build(path):
     box(M, 23, 18, 8, TEAL, 1)
     box(M + 21, 23, 8, 8, RED, 1)
     bold(M + 37, 31, 'LIVE FX    /    SMK-37 PRO', 10)
-    build_id = 'RC6 PREVIEW    /    040332b4'
+    build_id = 'RC6B PREVIEW    /    84e7c864'
     bold(R - stringWidth(build_id, 'Helvetica-Bold', 10), 31, build_id, 10, RED)
     bold(M, 67, 'Four beats to a loop', 29)
     label(M, 87, 'Tap SEQ. On 1/7 PLAY, choose T1 KEYS with K6. Turn K2 down to 16 steps for one bar.', 11)
@@ -132,11 +132,11 @@ def build(path):
     label(M + 37, 685, 'End REC. Hold KNOB BANK and tap NOTE REPEAT. K3 picks a lane. Pads toggle steps.', 10)
     label(M + 37, 700, 'OCTAVE switches 16-step groups. Repeat the shortcut to play the kit again.', 10)
     rule(713)
-    heading(737, 'Find your way back', 'HOLD THE FIRST BUTTON, THEN TAP THE SECOND')
+    heading(737, 'Find your way back', 'WHEN A TAKE WILL NOT START')
     for i, (action, result) in enumerate((
         ('KNOB BANK + LEFT', 'Open help on PATCH. K5 or RIGHT turns pages. LEFT exits.'),
-        ('KNOB BANK + PATCH', 'K2 sets PROJECT immediately. Changing engine can erase steps.'),
-        ('KNOB BANK + pads', '01-08 select tracks. 09-16 mute or unmute them.'),
+        ('KNOB BANK + PATCH', 'For LIVE or OFF, turn K2 to PROJECT. Leave K1 alone. Tap SEQ.'),
+        ('WAIT MIDI', 'SEQ, K5 to 5/7. K1 to INT for solo play. Retry PLAY + REC.'),
         ('LEFT + SEQ PLAY', 'Panic. Stop, cut held notes and rewind the shared transport.'),
     )):
         bold(M, 755 + i * 15, action, 10, TEAL)
@@ -150,7 +150,7 @@ def build(path):
     if len(doc.pages) != 1:
         raise ValueError('Expected one page')
     words = doc.pages[0].extract_text()
-    for word in ('040332b4', 'SEQ PLAY', 'SEQ REC', 'K8  MASTER', 'PROJECT', '016 / 127', 'NOTE REPEAT'):
+    for word in ('84e7c864', 'SEQ PLAY', 'SEQ REC', 'K8  MASTER', 'PROJECT', 'WAIT MIDI', '016 / 127', 'NOTE REPEAT'):
         if word not in words:
             raise ValueError(word)
 

@@ -1,6 +1,6 @@
-# Live FX RC6 · Playing the SMK-37 Pro
+# Live FX RC6B · Playing the SMK-37 Pro
 
-This is the guide for the **RC6 preview, build 040332b4**. The last hardware release is [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). Its controls differ. See [the RC5 shortcuts](#if-the-keyboard-still-runs-rc5) if you have not changed firmware.
+This is the guide for the **RC6B preview, build 84e7c864**. See [RC6 hardware notes](rc6-hardware.md) for build 040332b4. The last public installer is [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). Its controls differ. See [the RC5 shortcuts](#if-the-keyboard-still-runs-rc5) if you have not changed firmware.
 
 ## Record your first loop
 
@@ -13,6 +13,20 @@ This is the guide for the **RC6 preview, build 040332b4**. The last hardware rel
 ![Count the beats, start on REC and tap REC again to keep the loop playing](images/rc6-count-in.png)
 
 A counted start preserves the pattern. A solo PLAY or REC tap takes effect when you release the button. New pitched input can replace the chord on the step you play. Drum hits add parts. The transport is shared, so the other tracks also return to their beginnings. For external MIDI clock, start the clock source first. The four-beat shortcut uses the engine’s existing clock and click. It leaves the page 3 count setting as you found it.
+
+## If length or recording is stuck
+
+**Drums play but nothing records.** Check the track role. With recording stopped, select **T8 PADS** using **NOTE REPEAT**. Hold **KNOB BANK**, tap **PATCH** and release. On **SOURCE**, leave K1 alone. Turn **K2 left to PROJECT**. That change is immediate and can load the project sound in place of the temporary live sound. Tap **SEQ** to return to **1/7 PLAY**, then use **K2** for length. **←** goes to the overview.
+
+**WAIT MIDI.** For standalone playing, go to **SEQ**, turn **K5** to **5/7 SYNC/LOOP** and turn **K1 left** until **CLOCK** reads **INT**. Keep MIDI selected when you want to follow a DAW or another clock source. Start that source first.
+
+![RC6B shows a LIVE length, SOURCE with K2 for the role and SYNC for the clock](images/rc6-recovery.png)
+
+**RC6B preview.** A blocked record request takes you to the setting that needs attention. Resolve the role first. If you also need a clock, resolve that next. The instrument keeps both choices until you change them. Overlap **PLAY + REC** again for a new count. You can retry directly from SOURCE after choosing PROJECT. This leaves an unconfirmed K1 preview alone. Stopped STEP entry works without a running clock.
+
+![A PROJECT track takes a new length, counts in and stores two drum parts together](images/rc6-ready.png)
+
+**Already on RC6 040332b4?** Use the two manual routes above. This version does not open the setup pages for you. After an external clock interruption, **check REC before playing**. If it is on, tap **SEQ REC** to turn it off. A stopped recorder can still write the next note as a step. RC6B automatically disarms the recorder on this transition.
 
 ## Choose a way to record
 
@@ -118,4 +132,4 @@ Tap **GLOBE**, turn **K7** on the mixer, then tap **GLOBE** again and return to 
 
 On RC5 **495fbac4**, tap NOTE REPEAT from PATCH for the kit, then SEQ. **K5 changes track and K6 changes page on RC5.** Go to **3/7 RHYTHM/REC** and turn **K4 left** to shorten that track. Set its role to PROJECT if the length refuses to move. During playback the new length starts at that track’s next loop boundary. K2 sets the click and K3 enables one bar of count-in.
 
-On RC5, start PLAY and then tap REC for live keys and drums. For a normal counted start, rewind with **LEFT + SEQ PLAY**, return to SEQ, enable the count, tap REC, then PLAY in separate taps. For step entry press REC while stopped. With REC off, the old SEQ pads can edit steps. The new two-button take, direct K3 FM voice, K2 length on page 1 and fixed K8 master are RC6 features.
+On RC5, start PLAY and then tap REC for live keys and drums. For a normal counted start, rewind with **LEFT + SEQ PLAY**, return to SEQ, enable the count, tap REC, then PLAY in separate taps. For step entry press REC while stopped. With REC off, the old SEQ pads can edit steps. The new two-button take, direct K3 FM voice, K2 length on page 1 and fixed K8 master are RC6B features.

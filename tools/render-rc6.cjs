@@ -54,4 +54,23 @@ reset();tap(15);tap(17);chord();off();snap("step");tap(17);tap(12);snap("back");
 reset();tap(10);snap("mix");reset();tap(13);snap("quick-edit");reset();b(0,1);tap(12);b(0,0);snap("source");
 reset();tap(7);tap(15);en(2,-3);b(16,1);b(17,1);b(16,0);b(17,0);snap("count");render(1970);snap("record");part([1,2,11]);snap("rhythm-hit");tap(17);snap("record-out");
 for(const [id,names] of [["count-in",["count","record","record-out"]],["strip",["start","sound","played"]],["guide1",["play","helpfx"]],["guide2",["pads","seq"]],["effects",["fx","fx2","fx3"]],["sequencer",["basic","track","rhythm"]],["live",["quick","rec-drums","continue"]],["layers",["kit","stack","grid"]],["routes",["source","mix","quick-edit"]]])png(id,names.map(x=>frames[x]));
+
+// Recover a saved live-only drum part and an absent external clock.
+// K2 is the only gesture here that changes a role. Do not apply a source.
+reset();tap(15);en(5,4);en(1,1);en(5,-4);tap(7);b(0,1);tap(12);b(0,0);
+en(2,1);tap(15);render(500);snap("locked");
+const both=()=>{b(16,1);tap(17);b(16,0)};
+both();snap("role");
+en(2,-1);tap(15);both();snap("sync");
+en(1,-1);en(5,-4);en(2,-3);render(720);snap("unlocked");
+both();snap("retry");
+for (let i=0; i<1040 && e.sim_count_in(); i++) render(1);
+assert.equal(e.sim_count_in(),0);
+for (const v of [75,0]) {
+  for (const id of [0,1]) assert.equal(e.sim_smk37(3,id,v),0);
+  render(8);
+}
+snap("success");
+png("recovery",["locked","role","sync"].map(name=>frames[name]));
+png("ready",["unlocked","retry","success"].map(name=>frames[name]));
 console.log("LCD renders",Object.keys(frames));

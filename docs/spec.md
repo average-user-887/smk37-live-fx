@@ -1,12 +1,12 @@
 # Live FX Pro firmware specification
 
-Revision 8 · RC6 preview · SMK-37 Pro · 28 December 2026
+Revision 9 · RC6B preview · SMK-37 Pro · 28 December 2026
 
 The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
 
 ## Pro panel labels
 
-Use the printed names below when playing the Pro. RC6 uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
+Use the printed names below when playing the Pro. RC6B uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
 
 | Printed Pro control | Live FX action |
 | --- | --- |
@@ -42,7 +42,7 @@ The light follows the physical pad, even on a silent drum slot. KNOB BANK, step 
 
 **Transpose and guide.** Apply a session offset from −12 to +12 on PATCH ON only. It must leave the original release pitch, octave buttons without a modifier, sample slots and drum triggers intact. Clearing the offset, browsing help or leaving it must never commit a preference, send a program change or start the sequencer. Keep the panic chord available.
 
-**Saving.** RC6, like RC3–RC5, uses bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 or later layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
+**Saving.** RC6B, like RC3–RC5, uses bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 or later layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
 
 ## The first screen
 
@@ -66,11 +66,13 @@ Octave changes and play/pause keep the latch. A quick recording tap enters SEQ. 
 
 **P3 · Readable status.** Show the active bank, slot, voice name, edits, slider mode, assignments and values. Display physical key names and recognize 26 chord shapes, including inversions. The PATCH line and STEPS footer use the same recognition rules as the PC editor. Use held keys for this view. The sustain pedal still belongs to the sound engine. Unknown chords keep their note list. On PATCH and Quick, show the track number, output channel, USB and BLE MIDI availability, route and recovery states, cumulative BLE attack count Q and FX or DAW mode. All three EFFECTS pages retain the held notes, last pad, volume, track and channel. Refresh both links with no panel activity. A ready output never certifies receipt by an app. Hold KNOB BANK to read the shortcut overlay. Releasing it restores the current view, including all held keys, without an extra button press. Preserve calibration and binding feedback. Keep physical play, SDK queue acceptance and failed attempts visible as separate counters on the Bluetooth screen. [Reading the BLE display](bluetooth.md) explains the limits.
 
-## RC6 recording and level
+## RC6B recording and level
 
 **Volume.** Start each power cycle at 16/127. Map the logical level to the 10-bit panel value with nearest rounding. K8 must change only the master, including from HELP, editor subpages and DAW mode. FADER BANK followed by a K8 turn consumes the tap so it cannot also switch routing. Preserve the independent track level, sound bindings and original note-offs.
 
 **Transport.** On the performance overview, SEQ, MIX, Quick and EFFECTS, commit a clean transport tap on release. Overlapping PLAY and REC starts a focused take in either order. The first edge must not arm a step or emit a stray Continue. Require PROJECT for this shortcut. Reset the recording cursor, arm once and send Start. Let OPEN own the countdown and tick timing. Temporarily enable count only when necessary and restore its previous value after the engine samples it. Avoid changing the undo checkpoint. Cancel with either button during the count. During an active take REC punches out, PLAY also pauses. Preserve the ← + PLAY panic and the PARA + REC name chord.
+
+**Recorder setup.** Show LIVE or OFF in place of an unavailable length. A request to record there opens SOURCE. The player chooses PROJECT with K2. Never commit K1’s engine preview on a retry. If external clock is selected without a lock, direct a stopped live start to SYNC/LOOP. Keep the saved clock choice. Leave deliberate stopped STEP entry available without a clock. A transition from running or counting to stopped disarms recording, so a subsequent note cannot write to a stopped sequence by accident.
 
 **Inputs.** A counted take filters new local attacks by focused track after retiring the previous note owner. Keep physical note-offs intact. This is a panel filter. Channel fan-out and external MIDI still use native engine rules. Ordinary REC retains multitrack keys and pads. NOTE REPEAT changes the focused part without ending the take. An idle REC on the playing overview starts live capture. From stopped SEQ it arms last-release step entry.
 

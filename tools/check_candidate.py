@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Read-only comparison with the reviewed Pro / RC6 build.
+"""Read-only comparison with the reviewed Pro / RC6B build.
 
 Accept a local prepared tree or the single candidate file. No device API,
 updater, compiler, writes or downloads. Matching files do not qualify a board.
@@ -9,8 +9,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-BUILD = "040332b401a5bed717ce07bcdf607de79ccb94129ae8091e99c37079d46cbfb3"
-PACKAGE = "9739448654b0aeb6724b3f4547e748260602f75f1ef0f16755fe0731de0e103d"
+BUILD = "84e7c864bda17ac5d991a72e10ddcc08d734767a0742dae09886aa5fb2947d5c"
+PACKAGE = "5f0d0f1ef067d27c7116d983141877b5399e33147789175b24a863cbc1068187"
 REFERENCE = {
     "app/audio_output.c": "9fc919138db3ca3b80810c4b6178197bf2469767b6eb0a2de00965c224bda266",
     "app/board/panel.c": "55ba9d786a63f7bc2743370cbe04f656a153ccaf0ba0037c34a7ddaff7721673",
@@ -26,13 +26,13 @@ REFERENCE = {
     "app/live_notes.h": "e0afb17a55329e2e89fe56a4800f64691e2d8769909e7a9e07b3bc0de7bbab21",
     "app/live_pad_lights.h": "2b72b88894d3f4ea32bbb8ac9ec45864ec2a3541d342b4a11b95e6be9265e89f",
     "app/live_panel.h": "bbfc7dfda4df54876857527fd461543e4c0777a2f8b09b77a8d2e6d1b9d893d7",
-    "app/live_text.inc": "3d48edd9638d9c72d83f7d9cd514df8f57389fb5454493d5e5fa20ca3b3cae05",
+    "app/live_text.inc": "15872a6f78a4d0e729982f0259b61b553f9cb79091db2efa32f6d8c58591e59e",
     "app/live_tone.h": "077da5efd6177afcca6664a1dcd5a080c6f77d2c7d47979a94119a5a4504b91e",
     "app/live_voices.inc": "7716cd2aa5cf63a6e4ca83d30b4789a53146843245ce3d8b163a84fcecf0677a",
-    "app/midi_router.c": "f29eace8a991ed0b7c2a158f344e0519ba00059d11474e77bb95c78d801fe942",
+    "app/midi_router.c": "214f83e2fd88c556dd1fb0ef73646bd494fdbf851a9ee3f818c56f0a82a91e86",
     "app/presets.c": "dae0b74757593c240cdcb623c34e0e39fa573dba5185b3c6f7b6d49d2b47f4d0",
-    "app/project.c": "38a475c8542cd61f02a31171abc44c9c4d0c9d75b91177fc87054907f926f066",
-    "app/screen.c": "921fbcba5cbf6c9ad20b5c900dbd294149501dd35e31efa24fe10faac2ee0fdf",
+    "app/project.c": "c0871f95d881427c414ec6d3b464d9c26d7c4f7d5099b0da9637ed0c451ed039",
+    "app/screen.c": "61cea128ab5f381f4f695f15185c0a714e5a057416c7b7f91a0e7eac4d116be1",
     "app/smk37_controls.c": "9a53405e0d3b67c62be301d1555efe07bcec5167f28350e42627a7259954d091",
     "app/transfer.c": "989d1cc54141110857496777bc851951a69420665777e1a1649aeed5772aea4f",
     "sdk/Build.ps1": "3feed890adb6e1b0e8480ed0d45d93b2432bf20c5c932af9cba8b49fa00643d8",
@@ -52,7 +52,7 @@ LAYOUT = {
     "btif_bytes": 4096, "user_bytes": 536576,
 }
 CHECKS = {
-    "passed": True, "app_image_bytes": 453860, "runtime_heap_bytes": 246092,
+    "passed": True, "app_image_bytes": 453828, "runtime_heap_bytes": 244396,
     "startup_entry_verified": True, "instrument_ready": True,
     "application_callbacks_verified": True, "registration_tables_verified": True,
     "rtos_abi_verified": True, "audio_callbacks_in_sram": True,
@@ -84,7 +84,7 @@ def verify(root):
         raise ValueError("Different package from the reviewed OPEN Live Pro build")
     if folder:
         if (root / "app/live_pad_test.h").exists():
-            raise ValueError("Obsolete light-test input in the RC6 tree")
+            raise ValueError("Obsolete light-test input in the RC6B tree")
         for name, digest in REFERENCE.items():
             if sha256(read(root / name)).hexdigest() != digest:
                 raise ValueError(f"Different file {name}")
@@ -105,7 +105,7 @@ def main():
         scope = verify(args.input)
     except (OSError, ValueError) as error:
         parser.exit(1, f"HOLD. Reference comparison failed. {error}\n")
-    print(f"MATCH. Reviewed RC6 Pro {scope}. SHA-256 {PACKAGE}")
+    print(f"MATCH. Reviewed RC6B Pro {scope}. SHA-256 {PACKAGE}")
     print("HOLD. Hardware qualification and recovery still require a separate check.")
 
 

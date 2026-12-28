@@ -1,4 +1,4 @@
-# SMK-37 Pro · Live FX RC6
+# SMK-37 Pro · Live FX RC6B
 
 **Make a loop from the playing screen.** Tap SEQ REC to start with keys and drums, or press SEQ PLAY + SEQ REC together for four beats and a take from step 01 on the selected track. Press REC to finish while the loop keeps playing.
 
@@ -6,7 +6,17 @@
 
 ![Live FX on the Pro simulator with patch banks, sound controls and a played chord](docs/images/rc6-strip.png)
 
-**Local Pro preview · 040332b4.** Two clean builds agree. This candidate has passed offline checks. The physical keyboard has not been updated to RC6. The current [RC5 Pro release](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5) has a [different control map](docs/play.md#if-the-keyboard-still-runs-rc5). Do not use this build on an Elite.
+**RC6B · 84e7c864 · offline preview.** During [RC6 hardware checks](docs/rc6-hardware.md), T8 played without recording. The results point to a LIVE track role. Losing MIDI clock could also leave REC armed. RC6B guides the player to the exact setting and turns REC off when a running take stops. The new build has passed offline checks only. The public [RC5 installer](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5) has a [different control map](docs/play.md#if-the-keyboard-still-runs-rc5). This project targets the Pro only.
+
+## If drums play but the loop stays empty
+
+- **Length will not move.** Select T8 PADS with NOTE REPEAT. Hold KNOB BANK and tap PATCH. Leave K1 alone. Turn K2 to PROJECT and tap SEQ. K2 now sets the loop length.
+- **Waiting for MIDI.** For solo playing, turn K5 to SEQ page 5/7 and set K1 to INT. To follow external equipment, leave the setting alone and supply clock.
+- **Try again.** Hold SEQ PLAY and tap SEQ REC. Wait for REC, then play. If the external clock disappears, RC6B turns recording off. On RC6, check REC and disarm it before playing again.
+
+![The RC6B simulator shows a LIVE track, a role change and an external clock wait](docs/images/rc6-recovery.png)
+
+See [length and recording help](docs/play.md#if-length-or-recording-is-stuck) for both builds.
 
 ## One layout
 

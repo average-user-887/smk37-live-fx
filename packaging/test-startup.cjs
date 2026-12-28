@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Test two consecutive starts after copying only virtual user storage.
-// The first module must be RC6. Additional modules supply earlier storage layouts.
+// The first module must be RC6B. Additional modules supply earlier storage layouts.
 'use strict';
 const fs = require('node:fs');
 const eq = require('node:assert/strict');
@@ -8,8 +8,8 @@ const { createHash } = require('node:crypto');
 const modules = process.argv.slice(2);
 if (!modules.length) throw Error('Usage: node packaging/test-startup.cjs rc6.wasm [older.wasm ...]');
 eq.equal(createHash('sha256').update(fs.readFileSync(modules[0])).digest('hex'),
-  'bbfe7e8e2b2855ee7412b8f1976172b988fab89f35f9fa5316efc48265701ce7',
-  'Expected the reference RC6 simulator as the first argument');
+  '9adad0d80114bfa66b1757d941d409a3b5b7d4044653b0d1a2dfec429d314933',
+  'Expected the reference RC6B simulator as the first argument');
 
 function make(file) {
   const wasm = new WebAssembly.Module(fs.readFileSync(file));
@@ -41,7 +41,7 @@ const setups=[
   ['step pads',b=>{b.send(0,0,1);b.tap(7);b.send(0,0,0)}]];
 let checked=0;
 for (const [i, file] of modules.entries()) {
-  const parent = i === 0 ? 'RC6' : 'input ' + (i + 1);
+  const parent = i === 0 ? 'RC6B' : 'input ' + (i + 1);
   const a=make(file);
   const b=make(modules[0]);
   for(const [page,start] of setups) {
