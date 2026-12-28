@@ -2,23 +2,25 @@
 
 **Tap SEQ.** Choose a loop length with **K2** and a sound with **K3**. Hold **SEQ PLAY** and tap **SEQ REC**. Play after the fourth click. Tap REC again to hear your loop continue.
 
-[Player’s guide](docs/play.md) · [Knob map](docs/play.md#read-the-controls) · [Sampler](docs/play.md#play-and-load-samples) · [Hardware results](docs/rc6b-hardware.md) · [Build guide](docs/build.md)
+[Player’s guide](docs/play.md) · [Knob map](docs/play.md#read-the-controls) · [Sampler](docs/play.md#play-and-load-samples) · [Layer T5 over T8](docs/play.md#layer-samples-over-drums) · [Hardware results](docs/rc6c-hardware.md) · [Build guide](docs/build.md)
 
 ![PLAY, RHYTHM and SYNC in the Live FX RC6C simulator](docs/images/rc6-simple.png)
 
-**RC6C · a8707154 · offline preview.** K5 now stops at the ends of three everyday pages. **KNOB BANK + SEQ** opens MIDI TRK, MIDI OUT, STEP and LOCKS. Turn K5 within this group. Tap **SEQ** to return to PLAY. In the STEP and LOCKS editors, entering GRID keeps the editor on screen so tapping a pad selects a step without changing the pattern.
+**RC6C · a8707154 · tested on one Pro.** K5 now stops at the ends of three everyday pages. **KNOB BANK + SEQ** opens MIDI TRK, MIDI OUT, STEP and LOCKS. Turn K5 within this group. Tap **SEQ** to return to PLAY. In the STEP and LOCKS editors, entering GRID keeps the editor on screen so tapping a pad selects a step without changing the pattern.
 
-**RC6B · 84e7c864 · tested on one Pro.** After changing the T8 role to PROJECT, the Pro stored and replayed all 16 incoming pad pitches across 11 drum parts. It also disarmed after clock loss during count-in and recording. See the [hardware results](docs/rc6b-hardware.md) and [RC6B page map](docs/play.md#on-rc6b). RC6C keeps that recorder code. Its new controls still need a hardware run. The public [RC5 installer](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5) has a [different control map](docs/play.md#if-the-keyboard-still-runs-rc5).
+**What passed on the Pro.** With T8 set to PROJECT, the recorder captured all 16 drum inputs across 11 parts and all eight T5 sample slots. A mixed take replayed keys, drums and samples from the same downbeat. External clock loss cleared REC and preserved the take. The [hardware report](docs/rc6c-hardware.md) separates the USB and camera checks from the seven-page simulator test.
+
+For RC6B use the [older hardware report](docs/rc6b-hardware.md) and [seven-page map](docs/play.md#on-rc6b). The [public RC5 installer](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5) has a [different control map](docs/play.md#if-the-keyboard-still-runs-rc5).
 
 ## If drums play but the loop stays empty
 
 - **Length will not move.** Select T8 PADS with NOTE REPEAT. Hold KNOB BANK and tap PATCH. Leave K1 alone. Turn K2 to PROJECT and tap SEQ. K2 now sets the loop length.
 - **Waiting for MIDI.** For solo playing, turn K5 to SYNC (3/3 in RC6C or 5/7 in RC6B) and set K1 to INT. To follow external equipment, leave the setting alone and supply clock.
-- **Try again.** Hold SEQ PLAY and tap SEQ REC. Wait for REC, then play. If the external clock disappears, RC6B turns recording off. On RC6, check REC and disarm it before playing again.
+- **Try again.** Hold SEQ PLAY and tap SEQ REC. Wait for REC, then play. If the external clock disappears, RC6B and RC6C turn recording off. On RC6, check REC and disarm it before playing again.
 
 ![The RC6C simulator shows a LIVE track, a role change and an external clock wait](docs/images/rc6-recovery.png)
 
-See [length and recording help](docs/play.md#if-length-or-recording-is-stuck) for both builds.
+See [length and recording help](docs/play.md#if-length-or-recording-is-stuck) for each build.
 
 ## One layout
 

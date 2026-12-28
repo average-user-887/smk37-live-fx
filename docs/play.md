@@ -1,6 +1,6 @@
 # Live FX RC6C · Playing the SMK-37 Pro
 
-**RC6C preview a8707154** introduces a shorter SEQ menu. It is still awaiting a physical run. For the installed RC6B build 84e7c864, use [the hardware notes](rc6b-hardware.md) and [the seven-page map](#on-rc6b). The last public installer is [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). See [RC5 shortcuts](#if-the-keyboard-still-runs-rc5).
+**RC6C a8707154** recorded drums and samples on [one Pro over USB](rc6c-hardware.md). The simulator covers the new SEQ controls. For RC6B build 84e7c864, use [the hardware notes](rc6b-hardware.md) and [the seven-page map](#on-rc6b). The last public installer is [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). See [RC5 shortcuts](#if-the-keyboard-still-runs-rc5).
 
 ## Record your first loop
 
@@ -13,6 +13,15 @@
 ![Count the beats, start on REC and tap REC again to keep the loop playing](images/rc6-count-in.png)
 
 A counted start preserves the pattern. A solo PLAY or REC tap takes effect when you release the button. New pitched input can replace the chord on the step you play. Drum hits add parts. The transport is shared, so the other tracks also return to their beginnings. For external MIDI clock, start the clock source first. The four-beat shortcut uses the engine’s existing clock and click. It leaves the RHYTHM count setting as you found it.
+
+### Layer samples over drums
+
+1. Tap **SEQ**. Use **NOTE REPEAT** to select **T8 PADS**. Set **K2** to 16. If length will not change, check that the track role is **PROJECT**. For standalone use, set **SYNC → K1 CLOCK → INT** and turn K5 back to PLAY.
+2. Hold **SEQ PLAY** and tap **SEQ REC**. Let go. After the four clicks, play the kit. Tap **SEQ REC** to leave the loop playing.
+3. Turn **K6 three clicks left** to **T5 PADS**. Look for **SLOT** on K3. Set **K2** to 16 here too. A length change during playback may say **NEXT**. The counted restart applies it on the new downbeat.
+4. Hold **SEQ PLAY** and tap **SEQ REC** again. After the count, use pads **01–08** by the knobs. Tap **SEQ REC** once to hear both tracks together. Tap **SEQ PLAY** to pause.
+
+To add a part without restarting the loop, tap **SEQ REC** alone while it plays. On the panel, a counted take follows the focused track. A computer sending on several MIDI channels can record several PROJECT tracks together.
 
 ## If length or recording is stuck
 
@@ -51,6 +60,8 @@ When you start an ordinary take with REC, the keys and pads keep their own track
 ## Read the controls
 
 **Tap SEQ to play.** K5 moves between **PLAY**, **RHYTHM** and **SYNC**. It stops at either end. PLAY puts the track length and sound side by side. RHYTHM sets the click and count. SYNC chooses the clock.
+
+**Still seeing 16 squares?** That is the step grid. It stays visible on all seven pages. The outline shows the selected step. Look just below the grid at the left for the page name. On PLAY, K2 says LENGTH. On RHYTHM, K2 says CLICK. On SYNC, K1 says CLOCK. Tap SEQ alone to get back from an advanced page.
 
 ![The three everyday pages in the order you reach them with K5](images/rc6-simple.png)
 

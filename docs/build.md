@@ -122,4 +122,4 @@ Use Windows PowerShell 5.1, the native JieLi 2.5.3 toolchain and WASI SDK 27. Se
 
 Compare two independent preparations. Check both with the read-only candidate checker. Compare the firmware, WebAssembly and workbench bytes and the [build record](verification.md#build-record). Run the [offline preview packager](../packaging/README.md) to create the local player tools. The integrated workbench contains an installer and stays outside that kit.
 
-Do not distribute a workbench until the matching source and scripts are public at the URL embedded in that workbench. Preserve license files and all SDK terms. Only RC5 has a published [installation and recovery guide](preflight.md). [RC6](rc6-hardware.md) and [RC6B](rc6b-hardware.md) have separate hardware reports. RC6C has only run offline.
+Do not distribute a workbench until the matching source and scripts are public at the URL embedded in that workbench. Preserve license files and all SDK terms. Only RC5 has a published [installation and recovery guide](preflight.md). See the separate hardware reports for [RC6](rc6-hardware.md), [RC6B](rc6b-hardware.md) and [RC6C](rc6c-hardware.md).

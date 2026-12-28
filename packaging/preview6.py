@@ -193,7 +193,7 @@ def main():
           'SMK-37 Pro Live FX RC6C preview a8707154\n'
           'Open 00-Start-here.html after extraction. No firmware image or installer is included.\n'
           'Loop Studio uses local simulation. The profile editor has optional audio and MIDI input.\n'
-          'The preview has not been installed or validated on a physical SMK-37 Pro.\n\n'
+          'RC6C USB recording was tested on one Pro. This practice kit runs on a computer.\n\n'
           'Simulator SHA-256  ' + sha256(wasm.read_bytes()).hexdigest() + '\n'
           'Prepared from the M-VAVE OPEN application, revision 931d8c0b8c07b0f8ab7a3b4904553a34575e18db.\n'
           'Live FX independent code is MIT. The OPEN application and adapter are GPLv3 with the\n'

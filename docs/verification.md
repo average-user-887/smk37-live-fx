@@ -1,6 +1,6 @@
 # RC6C · Pro qualification
 
-**a8707154 · Offline candidate.** [RC6B hardware results](rc6b-hardware.md) confirm T8 capture in PROJECT and the recorder timeout on one Pro. RC6C changes the user interface. The physical checks apply to RC6B. The [public RC5 installer](rc5-verification.md) has its own evidence.
+**a8707154 · Tested on one SMK-37 Pro.** The [RC6C hardware run](rc6c-hardware.md) verifies the update from [RC6B](rc6b-hardware.md), USB recording, replay, clock recovery, screen indicators and audio. The simulator covers the seven SEQ pages and panel gestures. The [public RC5 installer](rc5-verification.md) has its own evidence.
 
 ## Build record
 
@@ -17,7 +17,7 @@
 | App / limit | 453,604 / 453,921 bytes, **317 bytes spare** |
 | Reported runtime heap | 244,236 bytes |
 | Flash | 471,040 system, 32,768 VM, 4,096 BT reservation and 536,576 user bytes in 1 MiB |
-| Hardware validation | Pending. SDK reports board access false. |
+| Hardware evidence | The SDK built offline and reports board access false. A [separate Pro run](rc6c-hardware.md) verified the same build ID. |
 
 Two clean preparations had the same 178 files and produced byte-identical firmware, WebAssembly and workbench files. Both passed the [candidate checker](../tools/check_candidate.py). The checker pins 30 critical prepared inputs. The stock reference, loader, updater, scanner, audio output, project transfer, panel driver, layout and SDK stayed unchanged from RC6B. The only two changed prepared inputs were `app/screen.c` and `app/live_text.inc`. The image is 224 bytes smaller and the reported runtime heap is 160 bytes smaller. The workbench embeds a reserved future source URL. Keep it private until that exact corresponding source is available.
 
@@ -41,7 +41,7 @@ Two clean preparations had the same 178 files and produced byte-identical firmwa
 ### Tests for the new controls
 
 - [Packaged preview](../packaging/test-preview.cjs) checks the illustrated guide, page groups, sampler, clock and role prompts, and onboard help in Chromium. Six viewport widths from 320 to 1,366 pixels showed no page overflow. The recovery flow ran at desktop and phone widths.
-- [Page groups and samples](../tools/test-simple.cjs) checks every K1–K4 label, both release orders, K5 bounds, non-destructive GRID selection on STEP and LOCKS, eight trigger pitches across all 16 pads and 37 keys on T5, step playback and both PARA views.
+- [Page groups and samples](../tools/test-simple.cjs) checks every K1–K4 label, both release orders, K5 bounds, non-destructive GRID selection on STEP and LOCKS, eight trigger pitches across all 16 pads and 37 keys on T5, step playback and both PARA views. A two-pass test records T8, queues T5 length during playback, records samples after the count, visits SYNC and LOCKS and checks six notes and their releases across channels 5 and 10.
 - [Browser sample test](../packaging/test-samples.cjs) ran against the RC6B and RC6C Workbenches with MIDI disabled. It encoded a 130 ms selection from a stereo 48 kHz WAV to 4,160 mono frames at 32 kHz. Seven other payloads matched. The simulator accepted the bank. A corrupt backup was rejected and reimporting the original produced identical bytes.
 - [Recorder recovery](../tools/test-record-recovery.cjs) covers a saved LIVE drum track with external MIDI clock, both orders of the counted start, an explicit switch to PROJECT and internal clock, MIDI Stop, stopped step entry, changing the role and retrying directly from SOURCE. It interrupts clock at five positions across eight tracks and four lengths, for 160 cases per simulator build. No note may leak into a stopped pattern. A second matrix brackets Stop with 144 pairs, including immediate Continue. Forty cases strike keys and pads at the measured timeout boundary. Twenty-two cases combine a final USB key, Stop and a new local pad. The suite also checks repeated Stop, immediate Start followed by Stop, simulated audio on all three input ports and bursts of up to 256 attacks with matching releases or All Notes Off.
 - [Counted take](../tools/test-take.cjs) covers both button orders, both release orders, same-scan input, early strikes, cancel during the count, restarting a running loop, switching focused part, preserving an earlier hit and restoring count OFF or ON. An earlier preview could punch out a running loop when REC went down first. The pair now consumes both button presses. The added matrix covers both orders on 12 views, at rest and during playback. Separate tests check all eight tracks from an existing take and same-scan restarts at 90 and 150 BPM. At 120 BPM the rendered click peaks start about 500 ms apart. Four lead-in beats precede step 01.
@@ -50,14 +50,14 @@ Two clean preparations had the same 178 files and produced byte-identical firmwa
 - [Master](../tools/test-master.cjs) checks all 128 values in both FX and DAW mode. The virtual held-note RMS ratio was 0.125984 at boot, about −17.99 dB relative to 127. This is a relative digital measurement. It does not establish a safe listening level, the gain of an external amplifier, device power-on transients or actual headphone sound pressure.
 - [Startup](../packaging/test-startup.cjs) runs on local simulator files. The [build guide](build.md) explains the standard commands and the [continuous session](build.md#long-recording-test). The separate offline mock transport fixture and historical simulators were local test inputs.
 
-## Next hardware check
+## Remaining physical checks
 
-Keep the RC6C installer private pending a separate hardware decision. Check the physical Pro label, backup status, stable power, identity and supported recovery path before any approved update. The loader can lack model identification. Loss of USB loader access may require service.
+Keep the RC6C installer private while the panel and release checks remain open. Check the physical Pro label, backup status, stable power, identity and supported recovery path before any approved update. The loader can lack model identification. Loss of USB loader access may require service.
 
-1. With monitoring down, check the exact build ID, boot A01, VOL 016 and K8. Verify silence at zero and bring up the audio output gradually.
-2. Check both orders of PLAY + REC, one bar of clicks, step 01, cancellation, pause, overdub and a playing loop with existing hits.
-3. Check K2 length on T1 and T8 in PROJECT, K3 voice and part changes, different loop lengths and recovery prompts on a spare LIVE track.
-4. Interrupt external clock while counting and recording. Confirm REC turns off. Play once, inspect the stopped pattern for changes, then explicitly arm STEP and verify an intentional edit. Repeat with a final key just before Stop, a hit just after Stop and immediate Continue. Confirm that the last hit before Stop remains, the next hit sounds without recording, and Note Off releases it.
-5. Check the real EFFECTS button, K5, master indication, fader pickup and the four help pages. Verify the old panic gesture and each physical note-off.
-6. Check K5 stops at SYNC. Hold KNOB BANK and tap SEQ. Visit A1–A4, enable GRID in STEP, select a step, turn GRID off and tap SEQ. Verify the pattern stayed intact. Check slot selection on the upper row of T5 and edit with PARA.
-7. Confirm physical audio, USB, BLE and LED behavior separately. An offline test cannot confirm any of those routes on this keyboard.
+1. With monitoring down, check K8, the boot patch and the physical audio output at zero. Bring the level up gradually.
+2. Use the actual PLAY and REC switches in both orders. Try cancel, punch out, overdub and restart. Match the panel to the USB results.
+3. Check K2 length and K3 instrument changes on the focused track. Confirm the role and clock prompts using the panel.
+4. After a clock interruption, check stopped STEP entry using a physical pad. The USB Stop and immediate Continue checks already passed.
+5. Check EFFECTS, fader pickup, onboard help, panic and the physical key releases.
+6. Visit the three SEQ pages and the four advanced pages. Check GRID selection on STEP, return to PLAY, trigger the top row on T5 and edit a slot with PARA.
+7. Test BLE separately. The camera check covered visible indicators and pad illumination during USB transport. Individual physical strikes and BLE routing need their own checks.

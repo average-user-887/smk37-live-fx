@@ -1,6 +1,6 @@
 # Installing or recovering Live FX RC5
 
-> This page documents the released RC5 installer only. RC6C is an offline preview. See [the RC6B hardware run](rc6b-hardware.md) for the earlier preview. See [RC6C qualification](verification.md) before considering hardware work.
+> This page documents the released RC5 installer only. [RC6C](rc6c-hardware.md) and [RC6B](rc6b-hardware.md) were tested separately on one Pro. The [RC6C qualification record](verification.md) covers the test package and remaining checks.
 
 **SMK-37 Pro only.** Check the label on the instrument. A loader name alone cannot identify the hardware. One Pro was updated from RC4 to an RC5 preview, then from that preview to this build. The workbench verified the firmware and sample bank. A separate USB read matched the full build ID. USB captured keys and all 16 pad numbers during free play. Compare IDs when both screens say RC5. See the [actual test record](verification.md) before deciding whether to install it on another unit.
 

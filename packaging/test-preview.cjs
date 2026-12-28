@@ -44,6 +44,10 @@ async function run(){
       });
       assert.equal(n,12);
       assert.equal(await p.locator('#play-and-load-samples').count(),1);
+      assert.equal(await p.locator('#layer-samples-over-drums').count(),1);
+      assert.match(await p.locator('body').innerText(),/T5 PADS/);
+      assert.equal(await p.locator('a[href="#layer-samples-over-drums"]').count(),1);
+      assert.match(await p.locator('article').innerText(),/Still seeing 16 squares/);
       await layout('guide-'+w);
       if(w===1366||w===390)await shot('guide-'+w);
       await open('01-Loop-Studio.html');
