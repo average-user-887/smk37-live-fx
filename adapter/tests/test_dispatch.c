@@ -141,10 +141,25 @@ unsigned groove_pad_note(unsigned t, unsigned p)
         return p < 11 ? drum808_notes[p] : 128;
     return p;
 }
+static int alias_enabled = 1;
+int groove_pad_index(unsigned t, unsigned note)
+{
+    assert(t == pad_track && pad_count == 11);
+    if (!alias_enabled) return -1;
+    switch (note) {
+        case 35: return 0;
+        case 40: return 1;
+        case 43: return 2;
+        case 51: return 8;
+        case 44: return 10;
+        default: return -1;
+    }
+}
 unsigned smk37_screen_pad_key(unsigned p) { (void)p; return 255; }
 void smk37_screen_note(unsigned t, unsigned n) { (void)t; (void)n; }
 void smk37_screen_page(unsigned p) { if (p == SMK37_PAGE_SOURCE) ++source_calls; }
 void smk37_screen_shortcut(unsigned p) { (void)p; }
+int smk37_patch_home(void) { return 0; }
 void smk37_screen_pad_mode(unsigned s, unsigned i) { (void)s; (void)i; }
 int smk37_screen_pad(unsigned p, unsigned v, unsigned s) { (void)p; (void)v; (void)s; return 0; }
 
@@ -558,10 +573,12 @@ static void check_pad_glow(void)
     assert(smk37_pad_color(p, 0) == smk37_pad_color(14, 0));
 }
 
-/* MIDI assertions adapted from 1ee627f. Animation includes silent slots. */
+/* MIDI assertions adapted from 1ee627f. Cover all physical positions on the Pro. */
 static void check_pad_routing(void)
 {
-    /* Verify all 11 valid 808 pads emit balanced Note On/Off and pads 12-16 stay silent. */
+    static const uint8_t expected[16] = {36,38,41,45,48,37,39,56,49,46,42,35,40,43,51,44};
+    static const uint8_t fallback[5] = {36,38,41,49,42};
+    source_id = GROOVE_808;
     smk37_controls_reset();
     pad_track = 7;
     pad_count = 11;
@@ -569,7 +586,7 @@ static void check_pad_routing(void)
     live_play_hits = 0;
     uint32_t hue;
     static const uint8_t velocities[3] = {1, 64, 127};
-    for (unsigned p = 0; p < 11; ++p) {
+    for (unsigned p = 0; p < 16; ++p) {
         for (unsigned v = 0; v < 3; ++v) {
             unsigned base = midi_log_count;
             uint8_t prev_hits = live_play_hits;
@@ -577,20 +594,26 @@ static void check_pad_routing(void)
             smk37_control_event(SMK37_PAD, p, 0);
             assert(live_play_hits == (uint8_t)(prev_hits + 1));
             assert(midi_log_count == base + 2);
-            assert(midi_log[base][0] == 0x97 && midi_log[base][1] == drum808_notes[p] && midi_log[base][2] == velocities[v]);
-            assert(midi_log[base + 1][0] == 0x87 && midi_log[base + 1][1] == drum808_notes[p] && midi_log[base + 1][2] == 0);
+            assert(midi_log[base][0] == 0x97 && midi_log[base][1] == expected[p] && midi_log[base][2] == velocities[v]);
+            assert(midi_log[base + 1][0] == 0x87 && midi_log[base + 1][1] == expected[p] && midi_log[base + 1][2] == 0);
             assert(smk37_pad_color(p, 0) != live_background(live_light_mode, p, live_lights.phase, &hue));
         }
     }
+    assert(live_pad_id == 16 && live_pad_note == 44 && live_pad_velocity == 127);
+    alias_enabled = 0;
     for (unsigned p = 11; p < 16; ++p) {
         unsigned base = midi_log_count;
-        uint8_t prev_hits = live_play_hits;
         smk37_control_event(SMK37_PAD, p, 100);
         smk37_control_event(SMK37_PAD, p, 0);
-        assert(live_play_hits == prev_hits);
-        assert(midi_log_count == base);
-        assert(smk37_pad_color(p, 0) != live_background(live_light_mode, p, live_lights.phase, &hue));
+        assert(midi_log_count == base + 2 && midi_log[base][1] == fallback[p-11]);
+        assert(midi_log[base+1][1] == fallback[p-11]);
     }
+    alias_enabled = 1;
+    source_id = GROOVE_SAMPLE;
+    pad_count = 8;
+    for (unsigned p = 11; p < 16; ++p)
+        assert(live_pad_pitch(pad_track, p) == groove_pad_note(pad_track, p));
+    source_id = GROOVE_DX7;
 
     /* Verify all 16 pads emit balanced Note On/Off on a pitched track. */
     pad_track = KEY_TRACK;
@@ -607,160 +630,80 @@ static void check_pad_routing(void)
     smk37_controls_reset();
 }
 
-static void verify_pad_diagnostic(void)
+static void verify_rc5(void)
 {
-    struct fm1_controls frame;
+    uint8_t out[24], request[5] = {'L','E','D','4',0};
+    unsigned n = 0;
     setup_live(LIVE_PLAY);
     tap_patch();
-    test_millis = UINT32_MAX - 100U;
-    const uint32_t first = test_millis;
+    for (unsigned i=0; i<128; ++i) {
+        request[4]=(uint8_t)i;
+        assert(live_profile(request,5,out,&n) < 0);
+        assert(n == 0 && live_guide == 0 && live_latched);
+    }
+    assert(!live_profile(NULL,0,out,&n) && n==20 && !memcmp(out, "LFX\1",4));
+    assert(!button_frame(0,1));
+    assert(!button_frame(2,1) && live_guide==1);
+    /* Release the modifier first. No synthetic home or save. */
+    assert(!button_frame(0,0) && !button_frame(2,0));
+    for(unsigned i=0; i<3; ++i) {
+        assert(!button_frame(3,1) && live_guide==(i+1)%3+1);
+        assert(!button_frame(3,0));
+    }
+    assert(!button_frame(2,1) && !button_frame(2,0) && !live_guide);
+    /* The board polls BANK before OCT. If a release and new press
+     * debounce together, keep the modified route for this scan only. */
+    assert(!button_frame(0,1));
+    struct fm1_controls frame;
+    live_begin_scan();
+    smk37_control_event(SMK37_BUTTON,0,0);
+    smk37_control_event(SMK37_BUTTON,5,1);
+    smk37_controls_snapshot(&frame);
+    assert(!frame.buttons && live_key_shift==1);
+    assert(!button_frame(5,0));
+    live_begin_scan();
+    smk37_control_event(SMK37_BUTTON,4,1);
+    smk37_controls_snapshot(&frame);
+    assert(frame.buttons == 1 && live_key_shift==1);
+    assert(!button_frame(4,0));
+    assert(!button_frame(0,1));
+    for(unsigned i=0; i<20; ++i) {
+        assert(!button_frame(5,1) && !button_frame(5,0));
+    }
+    assert(live_key_shift==12 && live_latched);
+    assert(!button_frame(0,0));
     midi_log_count = 0;
-    button_frame(0, 1);
-    assert(!(button_frame(2, 1) & HOME_BIT));
-    button_frame(0, 0);
-    button_frame(2, 0);
-    assert(live_latched && !live_daw && live_led_step == LED_WHITE);
-    const uint32_t expected[] = {0, 0x070707, 0x0f0000, 0x000f00, 0x00000f, 0x0e0c00, 0};
-    for (unsigned i = 0; i < 44; ++i) {
-        for (unsigned last = 0; last < 2; ++last) {
-            test_millis = first + i*1024U + last*1023U;
-            smk37_controls_snapshot(&frame);
-            unsigned phase = (i % 22U) + 1U;
-            assert(live_led_step == phase);
-            for (unsigned pad = 0; pad < 16; ++pad) {
-                uint32_t want = phase <= 6 ? expected[phase] : phase == 7 + pad ? 0x101010 : 0;
-                assert(smk37_pad_color(pad, 0) == want);
-                assert(smk37_pad_color(pad, 1) == want);
-            }
-        }
+    smk37_control_event(SMK37_KEY,12,100);
+    assert(midi_log_count==1 && midi_log[0][1]==72);
+    assert(!button_frame(0,1));
+    for(unsigned i=0; i<28; ++i) {
+        assert(!button_frame(4,1) && !button_frame(4,0));
     }
-    turn(0, 1);
-    assert(live_led_step == (LED_HOLD | LED_WHITE));
-    turn(0, -1);
-    assert(live_led_step == (LED_HOLD | LED_LAST));
-    for (unsigned p = 0; p < 16; ++p) {
-        smk37_control_event(SMK37_PAD, p, 100);
-        smk37_control_event(SMK37_PRESSURE, p, 120);
-        smk37_control_event(SMK37_PAD, p, 0);
-        test_millis += 5000;
-        smk37_controls_snapshot(&frame);
-        assert(live_led_step == (LED_HOLD | (LED_FIRST + p)));
-        for (unsigned k = 0; k < 16; ++k)
-            assert(smk37_pad_color(k, 0) == (k == p ? 0x101010U : 0U));
-    }
-    turn(1, 3); turn(7, 3); slide(0, 0); slide(0, 127);
-    assert(program_id == 10 && !fm_calls && !fx_calls && !mixer_calls);
-    button_frame(1, 1); button_frame(1, 0);
-    assert(!live_daw && live_led_step == LED_WHITE && !midi_log_count);
-    smk37_control_event(SMK37_PAD, 5, 96);
-    button_frame(2, 1); button_frame(2, 0);
-    smk37_control_event(SMK37_PAD, 5, 0);
-    assert(live_latched && !live_led_step && !midi_log_count);
-    assert(smk37_pad_color(5, 0) == smk37_pad_color(4, 0));
-    button_frame(0, 1); button_frame(2, 1); button_frame(2, 0); button_frame(0, 0);
-    assert(live_led_step);
-    smk37_controls_panic();
-    assert(!live_led_step);
-    puts("PASS D1 colors, two complete chases, clock wrap, K1, silent holds, restart and exits");
-}
-
-static int light_request(unsigned mode)
-{
-    uint8_t input[5]={'L','E','D','4',(uint8_t)mode}, out[24];
-    unsigned n=0;
-    int r=live_profile(input, sizeof input, out, &n);
-    if (!r) {
-        assert(n==3 && out[0]==mode && out[1]==live_light_mode && out[2]==focus);
-    }
-    return r;
-}
-
-static void verify_remote_lights(void)
-{
-    struct fm1_controls frame;
-    setup_live(LIVE_PLAY);
-    test_millis=UINT32_MAX-900U;
-    assert(light_request(1));
+    assert(live_key_shift==-12 && live_latched);
+    smk37_control_event(SMK37_KEY,12,0);
+    assert(midi_log_count==2 && midi_log[1][1]==72);
+    assert(!button_frame(4,1) && !button_frame(5,1));
+    assert(!live_key_shift && !button_frame(0,0));
+    assert(!button_frame(5,0) && !button_frame(4,0));
+    assert(!button_frame(0,1) && !button_frame(5,1));
+    assert(!button_frame(0,0) && !button_frame(5,0));
+    assert(live_key_shift==1);
     tap_patch();
-    midi_log_count=0;
-    smk37_control_event(SMK37_KEY,1,77);
-    assert(light_request(1));
-    smk37_control_event(SMK37_KEY,1,0);
-    assert(midi_log_count==2);
-    midi_log_count=0;
-    button_frame(0,1);
-    assert(light_request(1));
-    button_frame(0,0);
-    assert(light_request(LED_BITS));
-    assert(!light_request(1));
-    assert(light_request(1));
-    for(unsigned i=0;i<256;i++)
-        if (i && i!=24 && i!=28 && i!=29 && i!=30) assert(light_request(i));
-    assert(live_led_step==(LED_WHITE|LED_REMOTE));
-    assert(!light_request(LED_BITS));
-    const uint32_t first=test_millis;
-    for(unsigned t=0;t<40960;t+=32) {
-        test_millis=first+t;
-        smk37_controls_snapshot(&frame);
-        for(unsigned i=0;i<16;++i) {
-            unsigned expected=((i>>3)==((t>>12)&1U))?14+((t>>11)&1U):0;
-            assert(smk37_pad_color(i,1)==expected);
-        }
-    }
-    assert(!light_request(LED_GLOW));
-    for(unsigned i=0;i<16;++i) {
-        unsigned soft=0;
-        for(unsigned trial=0;trial<2;trial++) {
-            test_millis=live_led_start+(2*i+trial)*1024;
-            smk37_controls_snapshot(&frame);
-            unsigned peak=smk37_pad_color(i,0)&255U;
-            if(trial) assert(peak>soft);
-            else { soft=peak; assert(peak>15); }
-            for(unsigned p=0;p<16;p++)
-                assert((smk37_pad_color(p,0)!=0)==(p==i));
-            test_millis+=252U;
-            smk37_controls_snapshot(&frame);
-            unsigned held=smk37_pad_color(i,0)&255U;
-            assert(held && held<peak);
-            test_millis+=145U;
-            smk37_controls_snapshot(&frame);
-            unsigned fade=smk37_pad_color(i,0)&255U;
-            assert(fade && fade<held);
-            test_millis+=147U;
-            smk37_controls_snapshot(&frame);
-            assert(!smk37_pad_color(i,0));
-        }
-    }
-    test_millis=live_led_start+32768;
-    smk37_controls_snapshot(&frame);
-    for(unsigned p=0;p<16;p++)assert(!smk37_pad_color(p,0));
-    assert(!light_request(LED_TRACKS));
-    assert(smk37_pad_color(focus,0)==0x183030);
-    assert(!light_request(LED_ROWS));
-    for(unsigned t=0;t<38400;t+=100) {
-        test_millis=live_led_start+t;
-        smk37_controls_snapshot(&frame);
-        for(unsigned p=0;p<16;p++) {
-            uint32_t hue;
-            assert(smk37_pad_color(p,0)==live_background(0,p,t,&hue));
-        }
-    }
-    test_millis=live_led_start+50000;
-    smk37_controls_snapshot(&frame);
-    assert(!live_led_step && live_latched);
-    assert(light_request(LED_BITS));
-    assert(!light_request(1));
-    test_millis+=180000;
-    smk37_controls_snapshot(&frame);
-    assert(!live_led_step);
-    assert(!light_request(1));
-    assert(!light_request(0));
-    assert(!live_led_step && live_latched);
-    assert(!light_request(1));
-    button_frame(2,1);button_frame(2,0);
-    assert(!live_led_step && live_latched && !midi_log_count);
-    assert(!fm_calls && !fx_calls && !mixer_calls);
-    puts("PASS RC4 USB session, busy input, invalid modes, wrap, timeouts, 32 glows, tracks, rows and exits");
+    smk37_control_event(SMK37_KEY,0,100);
+    smk37_control_event(SMK37_KEY,0,0);
+    assert(midi_log[2][1]==48 && midi_log[3][1]==48);
+    tap_patch();
+    assert(!button_frame(0,1) && !button_frame(2,1));
+    assert(!button_frame(2,0) && !button_frame(0,0) && live_guide);
+    /* LEFT is the guide exit. Pressing SEQ PLAY while still holding
+     * LEFT must deliver the original emergency chord to OPEN. */
+    assert(!button_frame(2,1) && !live_guide);
+    unsigned both = HOME_BIT | (1U << 12);
+    assert((button_frame(16,1) & both) == both);
+    button_frame(2,0);button_frame(16,0);
+    smk37_controls_panic();
+    assert(!live_guide && !live_key_shift && !live_pad_id);
+    puts("PASS RC5 guide, transpose boundaries, note ownership and obsolete USB request rejection");
 }
 
 int main(void)
@@ -823,7 +766,6 @@ int main(void)
     puts("PASS: PATCH toggle, A-D banks, K5-K8, FX faders, navigation and safety gates");
     check_pad_glow();
     check_pad_routing();
-    verify_pad_diagnostic();
-    verify_remote_lights();
+    verify_rc5();
     return 0;
 }

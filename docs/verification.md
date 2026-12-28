@@ -1,98 +1,71 @@
-# Live FX Pro verification
+# Live FX RC5 verification
 
-**Live FX RC4 · 28 December 2026.** This candidate has passed offline checks. The D1 reference was installed on one Pro and passed the [diagnostic chase](pad-diagnostics.md#verification-boundary). RC4 has no physical installation, power, audio or recovery result. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
-
-## RC4 lighting build
-
-This branch builds on [RC3](https://github.com/average-user-887/smk37-live-fx/tree/v0.1.0-rc.3) and keeps the MIDI assertions adapted from [1ee627f](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22). RC4 changes the [SPI1 guard and diagnostic controls](rgb-driver.md). The four lighting layouts, saved format, RGB order, scanner, MIDI router, audio output, transfer implementation and SDK are unchanged from RC3. See [the full auto procedure](pad-diagnostics.md#full-auto).
-
-Two clean source preparations produced matching Pro firmware and simulator bytes with Windows PowerShell 5.1. The native application uses 453,508 of 453,921 available bytes, leaving 413 bytes. The SDK reports 247,372 runtime heap bytes. All 128 factory voices and the reserved regions remain intact.
-
-Eleven C suites and the WebAssembly application exercise every light, shortcut priority, all 11 assigned 808 pads, the five silent positions, all 16 pitched pads, and held-note ownership. Diagnostic tests check two cycles across a timer wrap, manual stepping, isolated strikes, reset, no extra MIDI and no simulated storage edits. The PC suite uses virtual MIDI. These checks do not measure electrical output, physical SPI timing, audio headroom or real recovery.
-
-The [retained RC3 lighting checks](../tools/test-rc3.cjs) verify idle animation before the first input, K6 end stops, saved modes after restart, silent diagnostics in each mode, adjacent pad isolation and immediate KNOB BANK takeover. With the earlier D1 simulator they also verify an imported octave setting, rejection of a bad CRC and the effect of downgrading with a non-default mode saved. Only one panel data byte and its checksum differed between the tested records. This does not predict whether a real installer will preserve user content.
-
-The [RC4 simulator check](../tools/test-rc4.cjs) starts before the first physical or virtual keypress. It checks the application USB path, eight blue windows, LCD repaint, 32 silent probes, actual shift colors, one complete 38.4 s split cycle, cancellation, refusal to resume after USB re-enumeration and unchanged storage. The host suite checks the diagnostic timer. The production SPI1 service was also compiled against [register doubles](../adapter/tests/test_rgb.c). It preserves all data after the 256-byte zero prefix. The PI32 link map allocates 0x280 bytes (640) for the RGB buffer. The measured application size includes the new label packing. Host checks covered 296 direct captions and 212 menu strings on two starts. Across 68 ordinary LCD captures from 12 display pages, all pixels matched the RC3 reference.
-
-The unmodified update scripts ran against virtual devices. The forward and reverse runs each passed 26 scenarios, including RC3 to RC4, RC4 to D1, stock V016 restoration, loader resume and rejection of incorrect builds, refused writes and busy targets. Repeated scenarios overlap. The source archive plus pinned kit restored all 179 build inputs byte for byte.
-
-## Build record
-
-| Check | Evidence |
-| --- | --- |
-| M-VAVE source | [SMK37 OPEN V01, 931d8c0](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db). The preparation tool verifies the source tree digest and the SDK manifest before applying the adapter. |
-| Native toolchain | Official JieLi PI32 2.5.3 distribution, Pro profile, original linker and packager |
-| Application | 453,508 bytes, startup entry and application callbacks verified |
-| Offline package | Fits 1 MiB. The image area is 471,040 bytes. VM has 32,768 bytes, BTIF has 4,096 bytes and the user area has 536,576 bytes. The SDK reports no board access. |
-| Transports | BLE peripheral and central support, USB MIDI, USB audio playback and capture linked. These checks cover the image layout and symbols. |
-| Native build ID | `1bfa29e8774d69e449af9872d4f90de2205825a4c7b20eb1a3f6cb748d2844bc` |
-| Default Pro package | 492,084 bytes. SHA-256 `58a3257db98fe16e9a183424d8d80806d0799b7e299cd69c0cf9d23488ed264b` |
-| Virtual instrument | WASI SDK 27. The test module has no imports. No physical MIDI or radio interface is attached. |
-| Simulator SHA-256 | `0170ff27ebccd4152ee27b67f98a853cb721b608e6b37b47052d76ef160674ee` |
-| [Corresponding source](https://github.com/average-user-887/smk37-live-fx/releases/download/v0.1.0-rc.4/SMK37-Live-FX-RC4-corresponding-source.zip) | SHA-256 `25063bc533bdee55910beef3fd905d26e9f28b6b11569bddce671f9ced3d55b7` · 174 text files with the build recipe and notices. Nine SDK dependencies come from the pinned manufacturer kit. |
+**28 December 2026 · SMK-37 Pro · OPEN Live default profile.** The vendor’s generated certification flags are unchanged.
 
 ## Windows USB check
 
-The workbench reported firmware and sample bank ready. A fresh connection returned `SMK-37 Pro_8000001` and matched the full RC1 build ID at that time. RC2, D1 and RC3 booted later. RC3 passed four slow chase cycles, then showed unintended changes in normal use. See [the diagnosis and limits](rgb-driver.md). RC4 is still a candidate. The version label alone is shared with other OPEN builds. The [SDK connection check](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/WebUpdate.js#L363-L374) compares the device's reported build with the loaded package.
+**RC5 preview `5bfce77f`.** The test Pro ran [RC4](https://github.com/average-user-887/smk37-live-fx/tree/v0.1.0-rc.4) before installing the preview through the normal OPEN update path. The full preview ID was read back separately. The player heard all 16 pad positions, saw the last-hit line, and read PAD 08 MIDI 056 and PAD 16 MIDI 044 at the far end of each row. A fresh receive-only USB run covered all 16 expected pitches on channel 10, with 99 attacks, 99 releases, velocities 1–127, two pads held at once and final pressure zero. Seven key attacks and seven releases arrived on channel 1, with up to four keys held. All four DAW controllers CC20–23 reached USB. No unmatched releases or held notes remained.
 
-With the updater closed, Windows showed a healthy composite USB device, one USB-Midi input and one output, and USB-Audio playback and recording endpoints. A model-name search can miss this configuration. To list the generic entries too, run the following command on Windows.
+The player also reached the sequencer and preset browser when trying the PATCH shortcuts. The preview could leave the playing layer off on return. The revised build gives PATCH a direct return, fixes overlapping shortcuts and the SEMI repaint, and adds the PATCH SELECT heading and STEPS note line.
 
-```powershell
-python tools/usb_inventory.py --include-generic
-```
+**Release candidate `495fbac4`.** The same physical SMK-37 Pro returned the preview’s full ID immediately before installation. Its model was checked on the instrument. The verified Pro workbench completed the normal USB update through the OTA handoff and automatic reboot. It reported firmware and sample bank ready at 100%. After closing the workbench, a separate read-only USB identity request matched all 32 bytes of the build ID below and reported OPEN idle. The measurements below are from the revised build.
 
-This optional check reads Windows metadata without opening a MIDI port. It reports generic USB-Midi ports and USB ID `3654:7756` independently. Other devices can share either value. Never select a target for firmware installation from these labels alone.
+**Exploratory playing on the release build.** Two receive-only USB windows covered the keyboard, pads and timing on one SMK-37 Pro. The player explored the instrument freely. These observations are separate from the scripted simulator tests.
 
-The player observed on-screen movement from faders and encoders and saw pad colors change while holding KNOB BANK. This confirms visual feedback only. Audio paths, MIDI event delivery and complete panel behavior need separate tests. Factory restore and resuming from the loader were rehearsed offline. No physical rollback was attempted.
+| Input | Observation |
+| --- | --- |
+| 808 pads, channel 10 | All 16 expected MIDI numbers. Each had matched attacks and releases, including 44 on pad 16. Total 78 attacks and 78 releases, velocities 13–127 and up to three pads down together. Final pressure zero in both windows. |
+| Keys, channel 1 | Up to four keys held simultaneously. The first window contained 69 balanced strikes before a partial chord. The second contained 95 balanced strikes after three initial releases. No keys were down at the second checkpoint. |
+| Capture boundary | The first window ended mid-chord at 72 attacks and 71 releases. The second opened during play and counted three releases before its first attack. The recorder was unavailable between windows, so the boundary events cannot be paired. |
+| Timing | The second window carried 9,579 MIDI clock pulses in about 200 seconds, approximately 48 pulses per second. |
+
+**Controls and display.** The player explored the revised software. The physical session did not follow a controlled shortcut sequence. PATCH SELECT, one-tap return, the help pages, the chord readout and semitone up and reset were verified in the compiled simulator. The USB sample did not establish the three-strike semitone pattern on hardware. Check these on your own unit before relying on them live.
+
+The counts describe the observed sessions. They do not measure analog output, electrical timing or all possible combinations. No camera data, individual key histories, device identifiers or personal content are included in this release.
+
+## Build record
+
+Two clean, independently prepared Pro trees produced byte-identical firmware packages, simulator modules and integrated workbenches. Both used the [pinned M-VAVE OPEN revision](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db), Windows PowerShell 5.1, the native JieLi 2.5.3 toolchain and WASI SDK 27.
+
+| Artifact | Reference |
+| --- | --- |
+| Pro build ID | `495fbac4bab1813231935b192843ea467971852919c0014e276291724a4bb6aa` |
+| Firmware package, 492,084 bytes | SHA-256 `ad6022f77d7fd3c782daaca0ce277803854a86b376590f4a5283303229753729` |
+| Pro workbench, 2,665,048 bytes | SHA-256 `d5baadd1aff49a1b2d330c0d75597163bc911763bd85ff0718566f1f476f1c24` |
+| Simulator | SHA-256 `e61dea050058c070da7b210b27111664b9d377de487094f80f3ec616f2114974` |
+| Factory Pro V016 restore reference | SHA-256 `2d98ce72530e71d617384963423820536f094501299e2cfec0a8d3c3fb6bcfb0` |
+
+The embedded firmware, original loader, V016 restore resource and WebAssembly module were compared against their independent references. Reconstructing the [corresponding source](https://github.com/average-user-887/smk37-live-fx/releases/download/v0.1.0-rc.5/SMK37-Live-FX-RC5-corresponding-source.zip) with the pinned development kit reproduced all 178 input files, including nine unchanged manufacturer binary dependencies. A native rebuild from that reconstructed tree matched the two original firmware packages, simulator modules and integrated workbenches byte for byte.
+
+## Space reclaimed
+
+| Pro native application | Bytes | Change |
+| --- | ---: | --- |
+| RC4 | 453,508 | Previous release |
+| Intermediate build with LED diagnostics removed | 452,260 | 1,248 recovered |
+| RC5 with the performance additions | 453,636 | 1,376 used, 128 larger than RC4 |
+
+The SDK’s Pro layout permits 453,921 application bytes with the current resources. The remaining margin is **285 bytes**. The runtime heap is 246,732 bytes. The SDK passed startup, SRAM and transport checks. The 471,040-byte image, 32,768-byte VM, 4,096-byte BTIF and 536,576-byte user areas are unchanged.
+
+The four saved lighting modes, [SPI1 timing](rgb-driver.md), scanner, audio output, MIDI router, project format, transfer implementation, SDK and recovery assets are retained. The test-only USB command, periodic diagnostic refresh and light test pages are absent. The manual and remote light benches remain available in the RC4 source history.
 
 ## Acceptance results
 
-| Scope | Passed offline | Still requires the instrument |
-| --- | --- | --- |
-| P1, P9 · Startup | A01, the first key produces audio, stopped transport, 16 empty performance starters, all 128 distinct factory voices. Packed voices match every original field on two shuffled passes. | Cold boot, saved A01 recall and restore on the actual unit |
-| P2, P3 · Panel and LCD | PATCH toggle, K1–4 banks, K5–8 parameters, octave and transport retention, non-FM focus, held keys, chord labels, inversions and display bounds | Encoder direction, detents, simultaneous gestures, display contrast and redraw cost |
-| P4 · Sound | Bit-exact bypass, smoothing, stereo independence, saturation and bounded simulator audio. An isolated synthetic note had RMS 0.0758 dry, 0.00705 at minimum cutoff and 0.3896 with drive at 100. | Audible response, headroom at full polyphony, CPU budget, clipping and external audio isolation on the board |
-| P5, P6 · Faders | Soft pickup, changed owners, calibration and navigation guards, held mixer, USB-only CC20–23 and a fresh baseline on reconnect | ADC noise, travel, physical bank indicator and actual DAW reception |
-| P7, P8 · Mapping | All 22 targets, USB-only volatile profile exchange, physical arming, rejection of invalid input, readback, power-cycle reset and no flash mutation in the exercised flows | A known running Live FX application and explicit authorization for a device-side profile transfer |
-| P9a · MIDI | Simulated key and pad attacks and releases on channels 1, 3 and 10. Disabled destinations, no stale replay after reconnect, queue saturation, meter rollover and note release after BLE clock congestion. | Radio notification delivery, real transport buffers, host compatibility and latency |
-| P10 · Build | 11 C suites, 27 Python cases, 86 PC tests including the editor and synthetic camera browser runs, plus the firmware simulator checks | Target timing, bootloader and power-cycle behavior |
-| P11 · Board qualification | Factory image and resource checks, recovery and loader-resume rehearsals | Physical rollback, independent cold boot and the remaining physical checks above |
-
-## Reference comparison
-
-The [package checks](../tests/test_candidate.py) use the default hardware build. The positive case verifies the full build and the standalone file. Negative cases cover a stock reference, a short file, a changed byte, another model, a smaller VM partition and a partial report. Changes exist only in the reader during the test. A match identifies the reviewed files. It confers no installation approval.
-
-## Display and shortcuts
-
-The [display test](../tools/test-display.cjs) reads the actual 240 × 240 RGB565 framebuffer. It checks a link changing without another keypress, separate availability and mute indications, simulated congestion and recovery, output channel changes and the Bluetooth settings page. The KNOB BANK help view restores a held chord and the current controls when released. Changing a link while reading help is reflected on return. The PC editor's separate help and virtual link controls have browser tests with simulated MIDI.
-
-The compressed screen table preserves 418 distinct captions in 2,683 bytes with 5,821 bytes of fixed working space at startup. The C decoder reproduces every byte twice. The repacked 128-voice table uses 7,243 bytes before decoder code and alignment. The C test compares all 128 raw bytes of each voice against the original in two shuffled passes. Both transforms operate on verified build inputs.
-
-## Physical notes and external MIDI
-
-Counting matching attacks and releases alone missed a timing problem. Switching a local FM program used to send releases for every held key. The simulator now checks that a held chord survives all four bank selectors on each virtual output. The low-level router marks a reset queued synchronously by the panel program change and leaves the physical owner's MIDI gate in place. The local synth can still stop a voice when loading another patch. The test also checks an octave overlap, ARP takeover and a BLE disconnect. Real SDK callback timing needs a board check.
-
-With keys and pads on the same 808 track, a second physical hit on the same pitch used to leave a counting receiver with one unmatched attack. The router closes its own earlier gate before the retrigger when no separate owner shares the pitch. All four combinations of press order and release order finish with an empty PC note display. When T1 and T8 share a destination channel and pitch the second physical owner joins the same outgoing gate, so both release orders end correctly. Pattern retriggers remain separate.
-
-Each physical key or pad tracks which outputs heard it for each layer. A port recovering from a disconnect and a track taken over by the arpeggiator both discard only their previous ownership. The original key can stay held through an octave change while a second physical key plays the same pitch. Each port gets one release when its own final owner lets go. All three ports and both release orders were tested.
-
-## Packaged simulator stress test
-
-The [performance test](../tools/test-performance.cjs) verifies the embedded WebAssembly digest, rejects runtime imports and exercises the application without a MIDI or audio device. The default profile passed 4,474 input events. It swept all 128 voices with a chord held through four FX edits, all 592 key and channel combinations, 96 fader mode switches and three sets of 37 simultaneous physical keys with shuffled releases. Each virtual port saw 1,087 matching attacks and releases. Only USB saw the 192 DAW controller messages. All 8,995,328 rendered channel samples were finite and in range. Analog headroom and real-time scheduling still need a board test.
-
-The [profile test](../tools/test-boot-profile.cjs) reads the compiled initial map before any assignment change, then checks it again after a soft restart. RC4 was checked with OPEN Live. On RC1, OPEN Live, Motion Lab, Operator Mix and Stage Mix all passed. Each produced a 453,028-byte Pro application with 249,548 bytes of free runtime heap according to the linker report.
-
-## BLE regression
-
-Modeling the Bluetooth state and the MIDI output together exposed a separate reset. The original screen issued a global reset on every lost BLE connection. The routing task now records accepted inbound BLE messages except Active Sensing. A disconnected listener can no longer trigger a global reset on its own. Tests keep USB and DIN playing after an idle or listen-only link is dropped, including a session with unrelated USB input. After the BLE peer supplied notes or sustain the original reset still runs. This conservative fallback can silence other tracks. The router cannot reliably separate remote sustain or transport state after the fact.
-
-A simulated BLE queue that filled between a note attack and its release exposed a router bug. A failed clock tick triggered a stop, controller reset and loss of the original release. The regression test now holds a key through clock-only congestion, permits the queue to recover and verifies a single matching release. Only an SDK queue-full response to a BLE timing tick takes this path. Note and controller failures retain full per-port recovery.
-
-The monitor distinguishes local play requests, accepted attacks, and rejected attacks. It cannot inspect client subscriptions inside the prebuilt SDK or confirm that a phone received a packet.
+| Scope | Evidence |
+| --- | --- |
+| Native host | 11 C suites passed, including dispatch, captions, voice data, lights, SPI, pickup, effects and ownership. All 128 factory VMEM voices were compared byte for byte. |
+| Python | 27 cases passed across preparation resources, captions, profiles, USB inventory and candidate identity. |
+| PC tools | 60 tests passed in the Node test suite. One optional automated browser test was skipped. In desktop Chrome the extracted kit opened locally. The virtual performance panel showed A01, pad 16 at MIDI 44, +1 and reset, and all three guide pages. The editor loaded Virtual Pro and its shortcut dialog. Audio remained off for that browser check. |
+| RC5 simulator | Every pair of 16 drum pads in both release orders, 240 cases on three virtual outputs. Each new trigger produced audio and a matched MIDI pair. Channel pressure returned to zero. |
+| Controls and LCD | Pinned guide, release order, panic, semitone limits and bypass, edited notes, pickup, status refresh and shortcut priority. The virtual session rejected the retired light command and still required physical arming for profile replacement. |
+| Notes and navigation | All 24,576 pitch-class and bass combinations agreed between the host C and PC editor, including 1,044 recognized chord labels. Fifteen simulator regression cases passed for overlapping controls, both guide and semitone handling, return from STEPS, PRESETS, MIX or drum focus and the two live note displays. An 80-cycle run returned to PATCH with a chord held, navigated help, changed and reset the semitone value and verified every note release on three outputs without persistent writes. |
+| [Saved settings and startup](../packaging/test-startup.cjs) | 36 virtual starts passed. Across RC4, the preview and RC5, six starting states were tested twice each. All opened on PATCH ON with A01, zero semitone offset, no auto-play or recording and no change to the copied user storage. |
+| Lighting | 16 pads at each velocity from 1 to 127 in the C tests. The simulated performance sequence covered 144 strikes, 16 two-pad holds and 16 track windows with no storage changes. Delayed lighting saves and D1 compatibility were checked in virtual storage. |
+| Packaged editor | 128 programs, 131 chord checks, 592 key and channel combinations, 96 mode switches and 192 DAW controller events. Each virtual USB, BLE and DIN output saw 1,087 attacks and 1,087 releases. |
+| Offline update and recovery | Four offline sets of 26 scenarios cover RC4 and the RC5 preview to the release build, each reverse direction, V016 migration and restore, resume, refusal, wrong model, busy state, corrupt readback and identity errors. The offline harness recorded all 24 expected completions and all 80 expected stops. No hardware took part in these 104 simulations. |
 
 ## Qualification checklist for each unit
 
-1. Confirm the Pro model and identify the installed application and supported recovery procedure. Preserve device-specific settings and calibration. Follow the [backup and recovery notes](factory.md).
-2. Retain the exact complete source, notices, build scripts and checksums for the candidate. Keep a known recovery path available. Never infer the model from a loader name alone.
-3. With authorization, qualify startup, controls, audio load and transport behavior on a recoverable unit. Verify the effects in both headphones and line output where available. Confirm that shared external playback remains dry.
-4. Check every route with separate receivers. Verify a positive note and its matching release. Disconnect with a key held, reconnect and confirm there is no stale note. Exercise protection against accidental controller jumps and verify recovery before considering a public binary release.
+A release candidate is appropriate for bench testing. A physical factory rollback, loss of power during an update, independent cold-start and long-duration testing, all BLE and DIN receivers, every user project, pedal and wheel combinations, and analog output under sustained load require separate checks. No interruption or destructive rollback was performed for this release. The simulated audio pass measured no full-scale samples in its test stream. Real analog headroom can differ.
+
+See the [hardware checklist](preflight.md), [build and test commands](build.md), [control specification](spec.md) and [Bluetooth interpretation](bluetooth.md).

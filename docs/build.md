@@ -1,6 +1,6 @@
 # Build Live FX for SMK-37 Pro
 
-For the RC4 reference use **Windows PowerShell 5.1** on Windows x64. The SDK sorts source names into its identity hash. PowerShell 7 can order the two factory include names differently and produce another identity from the same files. Keep the unmodified SDK and compare against the matching host build.
+For the RC5 reference use **Windows PowerShell 5.1** on Windows x64. The SDK sorts source names into its identity hash. PowerShell 7 can order the two factory include names differently and produce another identity from the same files. Keep the unmodified SDK and compare against the matching host build.
 
 Use a separate, short, ASCII-only build path with spaces avoided. The native PI32 tools can fail on an otherwise valid path containing non-ASCII characters. Keep the two checkouts separate and create a **new output directory** on each preparation. Commands below start in the Live FX repository. No keyboard is required.
 
@@ -14,11 +14,11 @@ git -C ../smk37_open archive --format=zip --prefix=smk37_open/ -o ../open-v01.zi
 python tools/prepare.py ../open-v01.zip ../pro-live
 ```
 
-Preparation checks the uncompressed names and bytes of the entire release, including compiler scripts and the SDK manifest. It verifies every destination after the D1 patch, after the RC3 lighting patch and after the RC4 RGB adapter, adds the panel modules and creates the compiled map. The original source archive stays unchanged. The output is a source tree. No updater, package transfer or board connection runs.
+Preparation checks the uncompressed names and bytes of the entire release, including compiler scripts and the SDK manifest. It applies the single reviewed RC5 adapter, verifies each destination, adds the panel modules and creates the compiled map. The original source archive stays unchanged. The output is a source tree. No updater, package transfer or board connection runs.
 
 For a custom map use `python tools/prepare.py ../open-v01.zip ../pro-custom --profile pc/profiles/operator-mix.json`. To preserve factory fallback voices outside the board, run `python tools/factory.py ../open-v01.zip ../original-voices`. The latter exports four 32-voice banks with notices. It cannot read a user's keyboard or back up user data.
 
-RC4 uses checked backward copies as well as a shared Huffman table for immutable LCD labels. The [caption packer](../tools/pack_labels.py) runs after the screen source passes its digest check. It compacts constant text into a prefix table, verifies every reference, and leaves writable and fixed-width text arrays alone. The prepared application expands the table at screen initialization and reconstructs 212 menu pointers in static RAM to conserve Pro application space. All 296 direct captions and all menu strings are compared with the source. The C caption test compares every expanded byte with its source across two starts.
+RC5 uses checked backward copies as well as a shared Huffman table for immutable LCD labels. The [caption packer](../tools/pack_labels.py) runs after the screen source passes its digest check. It compacts constant text into a prefix table, verifies every reference, and leaves writable and fixed-width text arrays alone. The prepared application expands the table at screen initialization and reconstructs 218 menu pointers in static RAM to conserve Pro application space. All 346 direct captions and all menu strings are compared with the source. The C caption test compares every expanded byte with its source across two starts.
 
 The normal build keeps 128 unique ROM voices. The original OPEN factory resource is repacked losslessly and validated before the build. The replacement decoder receives only the pinned data. Each of the 65 delta records refers to one of 63 complete records. Decoding takes at most two passes with one 128-byte working array. Sixteen empty performance templates replace the original demo projects. The advanced `--voices` size experiment can deliberately repeat a smaller number of fallback voices if you need more space for development. It never shrinks the 128 saved slots. Use the default 128 for the acceptance tests.
 
@@ -32,9 +32,9 @@ Get-Content ../pro-live/build/pro/firmware-report.json
 Get-Content ../pro-live/build/pro/package-report.json
 ```
 
-Check the output for the fixed Pro entry point, SRAM and transport tests, exact image length and the offline flash layout. A successful link alone is insufficient. Leave the SDK, loader, model, section checks and reserved flash boundaries unchanged. The generated package remains an unqualified local development artifact. Never use an Elite image for the Pro.
+Check the output for the fixed Pro entry point, SRAM and transport tests, exact image length and the offline flash layout. A successful link alone is insufficient. Leave the SDK, loader, model, section checks and reserved flash boundaries unchanged. A custom build is a separate development artifact. The [release verification](verification.md) applies to the specified image only. Never use an Elite image for the Pro.
 
-For the reviewed RC4 default OPEN Live configuration only, compare the native build against the reference before considering any bench work.
+For the reviewed RC5 default OPEN Live configuration only, compare the native build against the reference before considering any bench work.
 
 ```sh
 python tools/check_candidate.py ../pro-live
@@ -46,14 +46,14 @@ The [read-only checker](../tools/check_candidate.py) accepts a local prepared tr
 ## 3. Run offline tests
 
 ```sh
-python tools/test.py --open ../pro-live
+python tools/test.py --compare-chords --open ../pro-live
 python tests/test_factory.py ../open-v01.zip
 python tests/test_caption_tokens.py
 python tests/test_profiles.py
 python tests/test_usb_inventory.py
 ```
 
-For Windows with Zig 0.14.1 use `python tools/test.py --open ../pro-live --zig path/to/zig.exe`. The original binding and note tests are independent of the platform. The dispatcher harness compiles the prepared application against synthetic engine calls and verifies the native control paths. The factory test compares all 128 original VMEM timbres byte for byte.
+For Windows with Zig 0.14.1 use `python tools/test.py --compare-chords --open ../pro-live --zig path/to/zig.exe`. The optional `--compare-chords` check uses Node.js to compare the C note line and PC editor across all 24,576 nonempty pitch-class sets with a designated bass. The dispatcher harness compiles the prepared application against synthetic engine calls and verifies the native control paths. The factory test compares all 128 original VMEM timbres byte for byte.
 
 ## 4. Exercise the virtual instrument
 
@@ -67,7 +67,9 @@ python tools/bundle.py ../Live-FX.html --simulator $env:LIVE_FX_WASM
 node tools/test-display.cjs $env:LIVE_FX_WASM
 node tools/test-pad-lights.cjs $env:LIVE_FX_WASM
 node tools/test-rc3.cjs $env:LIVE_FX_WASM
-node tools/test-rc4.cjs $env:LIVE_FX_WASM
+node tools/test-rc5.cjs $env:LIVE_FX_WASM
+node tools/test-gestures.cjs $env:LIVE_FX_WASM
+node tools/test-hands-free.cjs $env:LIVE_FX_WASM
 node tools/test-performance.cjs ../Live-FX.html
 node tools/test-boot-profile.cjs $env:LIVE_FX_WASM pc/profiles/open-live.json
 $tests = Get-ChildItem pc/tests -Filter '*.test.cjs' | ForEach-Object { $_.FullName }
@@ -76,43 +78,30 @@ node --test --test-concurrency=2 @tests
 
 Use the default mapping for the performance test. It verifies the embedded module checksum, runs the actual synth entirely in memory and checks note ownership at the moment of each edit. To verify a custom startup map, give the boot-profile test the JSON used for that build. It reads all sixteen assignments over a virtual port after a fresh start and a soft restart. It sends no profile replacement.
 
-### RC4 panel
+### RC5 performance panel
 
-The existing filenames keep the RC3 panel path. This branch pins the RC4 simulator. Enter **D1 pad test**, then select **→ Bit shift** to see the new sequence. The LCD renders the same firmware view as the board.
-
-The silent panel reads the built simulator's RGB values and its 240 × 240 display. It opens no MIDI or camera interface. Color diffusion is illustrative. Selecting a mode drives GLOBE and K6 through the simulated panel. **Save & restart simulator** exercises in-memory persistence. Closing or reloading the page loses virtual storage.
+Use the exact RC5 WebAssembly file to build the silent practice panel. The module digest is pinned to the release. The panel runs the real control logic, LCD frames and virtual RGB values. Only the on-screen lighting diffusion is illustrative. It requires no keyboard, MIDI permissions, audio or camera. Reloading starts a new virtual session.
 
 ```powershell
-python tools/bundle-rc3.py $env:LIVE_FX_WASM ../RC4-panel.html
-$env:LIVE_FX_RC4_PANEL = (Resolve-Path ../RC4-panel.html).Path
-node --test pc/tests/pad-rc3.test.cjs
+python tools/bundle-rc5.py $env:LIVE_FX_WASM ../RC5-panel.html
+$env:LIVE_FX_RC5_PANEL = (Resolve-Path ../RC5-panel.html).Path
+node --test pc/tests/pad-rc5.test.cjs
 ```
 
-For the cross-version check, build the separate [D1 release](https://github.com/average-user-887/smk37-live-fx/tree/v0.1.0-diag.1) and pass its simulator as a second argument to `node tools/test-rc3.cjs`. The test copies only virtual storage between instances. It verifies legacy preferences, a lighting edit, the D1 fallback and a rejected CRC. The [earlier design audition](pad-audition.md) still uses D1 as its optional reference.
+The historical file name `test-rc3.cjs` refers to the first saved lighting layout. To test compatibility with [D1](https://github.com/average-user-887/smk37-live-fx/tree/v0.1.0-diag.1), pass a D1 simulator as the second file argument. This copies only virtual storage between instances. The hands-free suite also runs entirely in memory. RC5 has no camera bench or USB light-control endpoint.
 
-### Hands-free pad tests
-
-The camera-only page accepts the pinned D1, RC3 and RC4 simulators. The USB bench requires the exact RC4 module and verifies the connected Pro's full build ID. The bundler refuses to replace an existing file. These commands create two self-contained pages and exercise the simulator without accessing hardware.
-
-```powershell
-node tools/test-hands-free.cjs $env:LIVE_FX_WASM
-python tools/bundle-pad-tests.py $env:LIVE_FX_WASM ../RC4-Auto.html --bench
-python tools/bundle-pad-tests.py $env:LIVE_FX_WASM ../RC4-Camera.html
-$env:LIVE_FX_CAMERA_TEST = '1'
-$env:D1_AUTOMATIC_HTML = (Resolve-Path ../RC4-Camera.html).Path
-$env:LIVE_FX_RC4_BENCH = (Resolve-Path ../RC4-Auto.html).Path
-node --test pc/tests/rc4-optics.test.cjs pc/tests/pad-shift.test.cjs
-node --test pc/tests/rc4-auto.test.cjs
-```
-
-Open the USB bench for the [full unattended sequence](pad-diagnostics.md#full-auto) after installation. Use the other page for the [camera-only workflow](pad-diagnostics.md#optional-camera-comparison). Neither page contains a firmware installer. The unbundled camera template also works for local video without the simulator.
-
-The optional browser tests require Playwright and Chromium. They run against generated video and a simulated USB Pro. The default bench test checks a clean run, an injected green fault, a different build, cancellation and lost acknowledgments. Set `LIVE_FX_REAL_TIME` to `1` for a wall-clock run with a canvas video stream. Tests use synthetic inputs only.
-
-To include the browser interaction test, make Playwright and its Chromium executable available and set `LIVE_FX_HTML` to the new HTML file. `LIVE_FX_CHROME` can select an existing Chromium executable. Tests needing an unavailable optional build are reported as skipped. For the editor alone, run `python tools/bundle.py ../Editor.html` without a simulator. Bundle generation refuses to overwrite an existing file.
+To run the optional browser test, use a local Playwright and Chromium installation. Set `LIVE_FX_HTML` to the absolute editor HTML path and `LIVE_FX_CHROME` if needed. The editor build without a simulator uses `python tools/bundle.py ../Editor.html`. Use a fresh name for each output.
 
 ## 5. Distribution and recovery
 
-A private developer package is different from a redistributable firmware release. Supply the matching, complete application source, build and installation scripts, license text, notices, build identity and exact artifact checksums with any release. The upstream integrated packager also requires a stable, credential-free HTTPS link to the corresponding source archive. Do not treat the base OPEN repository alone as the source for Live FX.
+For the unmodified reference tree, use Windows PowerShell 5.1, the [JieLi 2.5.3 toolchain](https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe) and WASI SDK 27. Set `FM1_PI32_TOOLCHAIN` to the directory containing the toolchain’s bin directory and `FM1_WASI_SDK` to the root of WASI SDK. From the prepared directory, run the following command.
 
-The default development workflow stops before board access. Review [recovery and backups](factory.md) and [the acceptance checklist](spec.md) before arranging a physical test.
+```powershell
+./sdk/Build.ps1 -Model pro -Package -SourceUrl 'https://github.com/average-user-887/smk37-live-fx/releases/download/v0.1.0-rc.5/SMK37-Live-FX-RC5-corresponding-source.zip'
+```
+
+The integrated file is `build/official-web/pro/SMK37-Open-Source.html`. Check its SHA-256 against the [reference](verification.md#build-record). This package includes a firmware installer. The separate editor and practice panel cannot install firmware.
+
+The [corresponding source archive](https://github.com/average-user-887/smk37-live-fx/releases/download/v0.1.0-rc.5/SMK37-Live-FX-RC5-corresponding-source.zip) contains the prepared APP sources plus the editable project and build scripts. Its `assemble.py` verifies the original manufacturer kit and restores only the nine unchanged binary dependencies. Use the archive’s README for this alternative to step 1.
+
+A modified build must link to its own matching, publicly downloadable source. Keep all applicable license files, SDK terms and installation scripts. Publish the exact matching source before distributing a workbench. Review [the backup and installation guide](preflight.md) before connecting hardware.

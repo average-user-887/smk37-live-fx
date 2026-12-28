@@ -42,6 +42,8 @@
     const linkRow = byId("sim-switches");
     const shiftButton = byId("sim-shift");
     let shiftOwner = null;
+    const padButtons = [];
+    const padOwners = new Map();
     const virtualNotes = new Set();
     const positions = [0, 0, 0, 0];
     const targetCells = positions.map(() => document.createElement("span"));
@@ -118,9 +120,9 @@
         button.title = "Simulated " + link.toUpperCase() + (telemetry[link] ? " on" : " off") +
           ". Click to switch. PC MIDI is independent.";
       }
-      shiftButton.disabled = !telemetry.latched;
+      shiftButton.disabled = !telemetry.latched && !telemetry.panelAvailable;
       shiftButton.setAttribute("aria-pressed", String(telemetry.shiftHeld));
-      shiftButton.title = telemetry.latched ? "Hold for onboard shortcuts (Space or Enter)" :
+      shiftButton.title = !shiftButton.disabled ? "Hold for onboard shortcuts and track colors (Space or Enter)" :
         "Select PATCH for onboard shortcuts";
       if (!telemetry.shiftHeld) forgetShift();
     }
@@ -137,7 +139,7 @@
         });
       }
       shiftButton.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || shiftOwner || !virtual || !telemetry.latched) return;
+        if (event.button !== 0 || shiftOwner || !virtual || shiftButton.disabled) return;
         event.preventDefault();
         shiftButton.focus({ preventScroll: true });
         shiftButton.setPointerCapture(event.pointerId);
@@ -152,11 +154,11 @@
       shiftButton.addEventListener("keydown", event => {
         if (!["Enter", "Space"].includes(event.code)) return;
         event.preventDefault();
-        if (event.repeat || shiftOwner || !virtual || !telemetry.latched) return;
+        if (event.repeat || shiftOwner || !virtual || shiftButton.disabled) return;
         shiftOwner = { key: event.code };
         sendVirtual(sim => sim.shift(true));
       });
-      // SHIFT here is a momentary preview. Never bind the computer Shift
+      // KNOB BANK is a momentary preview. Never bind the computer Shift
       // modifier, which is already used for typing and fine adjustments.
       document.addEventListener("keyup", event => {
         if (shiftOwner?.key === event.code) endShift();
@@ -172,13 +174,133 @@
       document.addEventListener("visibilitychange", () => { if (document.hidden) endShift(); });
     }
 
+    const padNumber = value => String(value).padStart(2, "0");
+    const panelOpen = () => virtual && screenDialog.open && telemetry?.panelAvailable;
+
+    function showPanel() {
+      if (!panelOpen()) return;
+      const { latched, guidePage, keyShift, lastPad, shiftHeld, padColors, heldPads } = telemetry;
+      const patchButton = byId("panel-patch");
+      patchButton.setAttribute("aria-pressed", String(latched));
+      patchButton.textContent = latched ? "PATCH on" : "PATCH off";
+      byId("panel-hint").textContent = shiftHeld ?
+        "Track colors show T1–T8 for tracks and M1–M8 for mutes. Release KNOB BANK to return." : latched ?
+        "Pin and OCT hold KNOB BANK for you. Hold KNOB BANK alone for help and track colors." :
+        "Turn PATCH on for the guide and semitone controls. Hold KNOB BANK alone for help and track colors.";
+      const left = byId("guide-left");
+      left.disabled = !latched;
+      left.textContent = guidePage ? "← Exit" : "← Pin guide";
+      left.title = guidePage ? "Left arrow closes the guide" : "Hold KNOB BANK, tap ←, then let go";
+      byId("guide-right").disabled = !guidePage;
+      byId("guide-page").textContent = ["Guide off", "1/3 Play", "2/3 FX", "3/3 Pads"][guidePage];
+      const semitones = (keyShift > 0 ? "+" : "") + keyShift + " st";
+      byId("oct-value").textContent = semitones;
+      byId("oct-reset").setAttribute("aria-label", semitones + " · Reset semitones to zero");
+      for (const id of ["oct-minus", "oct-reset", "oct-plus"]) byId(id).disabled = !latched;
+      const report = lastPad ?
+        "Pad " + padNumber(lastPad.id) + " · MIDI " + lastPad.note + " · Vel " + lastPad.velocity : "Play a pad";
+      if (byId("last-pad").textContent !== report) byId("last-pad").textContent = report;
+      padButtons.forEach((pad, index) => {
+        pad.setAttribute("aria-pressed", String(heldPads.includes(index + 1)));
+        pad.textContent = shiftHeld ? (index < 8 ? "T" : "M") + (index % 8 + 1) : padNumber(index + 1);
+        // The firmware drives dim LEDs. Scale their RGB levels for this screen.
+        const rgb = padColors[index] || 0;
+        const channels = [16, 8, 0].map(bits => Math.min(255, ((rgb >> bits) & 255) * 5));
+        pad.style.setProperty("--led", channels.join(" "));
+      });
+    }
+
+    function releasePad(index, send = true) {
+      const owner = padOwners.get(index);
+      if (!owner) return;
+      padOwners.delete(index);
+      const button = padButtons[index];
+      if (owner.pointer !== undefined && button.hasPointerCapture(owner.pointer)) {
+        button.releasePointerCapture(owner.pointer);
+      }
+      if (send) sendVirtual(sim => sim.pad(index, 0));
+    }
+
+    function releasePads(send = true) {
+      for (const index of [...padOwners.keys()]) releasePad(index, send);
+    }
+
+    function enablePanel() {
+      const velocity = byId("pad-velocity");
+      velocity.addEventListener("input", () => { byId("pad-strength").textContent = velocity.value; });
+      byId("panel-patch").addEventListener("click", () => { if (panelOpen()) choosePage("patch"); });
+      byId("guide-left").addEventListener("click", () => {
+        if (panelOpen() && telemetry.latched) sendVirtual(sim => sim.guide(telemetry.guidePage ? "exit" : "pin"));
+      });
+      byId("guide-right").addEventListener("click", () => {
+        if (panelOpen() && telemetry.guidePage) sendVirtual(sim => sim.guide("next"));
+      });
+      byId("panel-guide").addEventListener("keydown", event => {
+        if (!["ArrowLeft", "ArrowRight"].includes(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        if (!event.repeat) byId(event.code === "ArrowLeft" ? "guide-left" : "guide-right").click();
+      });
+      for (const [id, step] of [["oct-minus", -1], ["oct-reset", 0], ["oct-plus", 1]]) {
+        byId(id).addEventListener("click", () => {
+          if (panelOpen() && telemetry.latched) sendVirtual(sim => sim.transpose(step));
+        });
+      }
+      for (let index = 0; index < 16; index++) {
+        const pad = document.createElement("button");
+        pad.type = "button";
+        pad.setAttribute("aria-label", "Play pad " + (index + 1));
+        pad.title = "Pad " + padNumber(index + 1) + " · Hold Space or Enter";
+        const press = owner => {
+          padOwners.set(index, owner);
+          sendVirtual(sim => sim.pad(index, velocity.valueAsNumber));
+        };
+        pad.addEventListener("pointerdown", event => {
+          if (!panelOpen() || event.button !== 0 || padOwners.has(index)) return;
+          event.preventDefault();
+          pad.setPointerCapture(event.pointerId);
+          press({ pointer: event.pointerId });
+        });
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+          pad.addEventListener(type, event => {
+            if (padOwners.get(index)?.pointer === event.pointerId) releasePad(index);
+          });
+        }
+        pad.addEventListener("keydown", event => {
+          if (!["Enter", "Space"].includes(event.code) || !panelOpen()) return;
+          event.preventDefault();
+          if (!event.repeat && !padOwners.has(index)) press({ key: event.code });
+        });
+        pad.addEventListener("keyup", event => {
+          if (padOwners.get(index)?.key === event.code) {
+            event.preventDefault();
+            releasePad(index);
+          }
+        });
+        pad.addEventListener("blur", () => {
+          if (padOwners.get(index)?.key) releasePad(index);
+        });
+        // Assistive technology can activate a button without down/up events.
+        pad.addEventListener("click", event => {
+          if (event.detail || event.pointerType || !panelOpen() || padOwners.has(index)) return;
+          press({});
+          releasePad(index);
+        });
+        padButtons.push(pad);
+        byId("pad-grid").append(pad);
+      }
+      window.addEventListener("blur", () => releasePads());
+      document.addEventListener("visibilitychange", () => { if (document.hidden) releasePads(); });
+    }
+
     function drawTelemetry() {
       if (!virtual || !telemetry) return;
       const title = telemetry.screen || (page === "quick" ? "DX7 Quick" : "Track FX");
       const screen = byId("sim-screen");
-      screen.textContent = title;
-      screen.title = title;
+      screen.textContent = telemetry.panelAvailable && !telemetry.guidePage ? "Pads ↗" : title;
+      screen.title = telemetry.panelAvailable ? title + " · Open display, guide, pitch and pads" : "Enlarge " + title;
+      screen.setAttribute("aria-label", screen.title);
       showSwitches();
+      showPanel();
       drawBanks();
       for (const slot of strips) {
         updateControl(slot);
@@ -210,6 +332,7 @@
 
     function stopVirtual(error) {
       forgetShift();
+      releasePads(false);
       if (screenDialog.open) screenDialog.close();
       const old = engine;
       engine = null;
@@ -297,17 +420,26 @@
     if (embedded) {
       byId("sim-targets").append(...targetCells);
       enableSwitches();
+      enablePanel();
       // Move the existing canvas into the enlarged display. The firmware
       // continues to draw directly to it, without a second render loop.
       const lcd = byId("sim-lcd");
       const openScreen = byId("zoom-screen");
-      openScreen.addEventListener("click", () => {
+      function openPanel() {
+        if (!virtual || screenDialog.open) return;
         byId("large-screen").append(lcd);
-        screenDialog.append(linkRow);
+        byId("screen-links").append(linkRow);
+        byId("pro-controls").hidden = !telemetry.panelAvailable;
+        screenDialog.classList.toggle("has-panel", telemetry.panelAvailable);
         screenDialog.showModal();
-      });
+        screenDialog.scrollTop = 0;
+        showPanel();
+      }
+      openScreen.addEventListener("click", openPanel);
+      byId("sim-screen").addEventListener("click", openPanel);
       screenDialog.addEventListener("close", () => {
         endShift();
+        releasePads();
         openScreen.append(lcd);
         byId("sim-caption").before(linkRow);
       });
@@ -812,6 +944,7 @@
       if (next === "patch" && page === next) next = previousPage;
       if (next === page) return;
       if (next === "patch") previousPage = page;
+      releasePads();
       page = next;
       learning = null;
       sendVirtual(sim => { sim.setPage(page); seedFaders(sim); });
@@ -1012,6 +1145,7 @@
 
     function clearNotes(everySource) {
       if (everySource) {
+        releasePads(false);
         tracker.reset();
         virtualNotes.clear();
         sendVirtual(sim => { sim.clear(); seedFaders(sim); });

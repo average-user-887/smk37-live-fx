@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // A silent test of the actual OPEN simulator module. No system MIDI or audio.
 "use strict";
-async function exerciseD1(bytes, progress=()=>{}) {
+async function exercisePads(bytes, progress=()=>{}) {
   const wasm=new WebAssembly.Module(bytes);
   if(WebAssembly.Module.imports(wasm).length)throw Error("Expected an isolated simulator");
   const e=new WebAssembly.Instance(wasm,{}).exports;
   e._initialize();
   const stats={source:"simulator",physicalInputs:false,padStrikes:0,velocityLevels:[1,16,32,48,64,80,96,112,127],
-    physicalPositions:16,bankWindows:0,heldPairs:0,diagnosticHolds:0,attacksPerPort:[0,0,0],releasesPerPort:[0,0,0],storageChanges:0};
+    physicalPositions:16,bankWindows:0,heldPairs:0,guideHits:0,attacksPerPort:[0,0,0],releasesPerPort:[0,0,0],storageChanges:0};
   function check(ok,why){if(!ok)throw Error(why);}
   const send=(kind,id,value)=>check(e.sim_smk37(kind,id,value)===0,"Rejected control "+[kind,id,value]);
   const frame=()=>Array.from({length:16},(_,i)=>e.sim_live_pad_rgb(i));
@@ -41,7 +41,7 @@ async function exerciseD1(bytes, progress=()=>{}) {
   const yieldUI=async name=>{progress(name);await new Promise(r=>setTimeout(r,0));};
   boot();
   const idle=frame(),revision=e.sim_flash_revision();
-  const notes=[36,38,41,45,48,37,39,56,49,46,42];
+  const notes=[36,38,41,45,48,37,39,56,49,46,42,35,40,43,51,44];
   const expectIsolated=(i,phase)=>{
     const f=frame();
     check(f.every((x,j)=>j===i?energy(x)>energy(idle[i]):x===idle[j]),"Neighbor or missed light at pad "+(i+1)+" during "+phase);
@@ -61,8 +61,8 @@ async function exerciseD1(bytes, progress=()=>{}) {
       tick(178);expectIsolated(i,"held");
       hit(i,0);tick(48);expectIsolated(i,"release");tick(245);
       check(same(frame(),idle),"Residual light at pad "+(i+1));
-      check(messages.length===(i<11?6:0),"Unexpected event count at pad "+(i+1));
-      for(let port=0;port<3&&i<11;port++){
+      check(messages.length===6,"Unexpected event count at pad "+(i+1));
+      for(let port=0;port<3;port++){
         check(same(messages[port],[port,0x99,notes[i],velocity]),"Wrong virtual attack");
         check(same(messages[3+port],[port,0x89,notes[i],0]),"Wrong virtual release");
         stats.attacksPerPort[port]++;stats.releasesPerPort[port]++;
@@ -97,21 +97,24 @@ async function exerciseD1(bytes, progress=()=>{}) {
   messages.length=0;
   button(0,1);button(2,1);button(2,0);button(0,0);
   for(let i=0;i<16;i++){
-    hit(i,96);tick(24);hit(i,0);tick([2,10].includes(i)?1250:40);
-    check(frame().every((x,k)=>x===(i===k?0x101010:0)),"Incorrect isolated selection "+(i+1));
-    stats.diagnosticHolds++;await yieldUI("Silent holds · "+(i+1)+" / 16");
+    hit(i,96);tick(30);hit(i,0);tick(320);
+    check((e.sim_live_panel()&3)===1,"Guide closed during pad input");
+    check(messages.length===6 && messages[0][2]===notes[i],"Wrong pitch while reading guide");
+    check(same(frame(),idle),"Stale color during guide");
+    messages.length=0;
+    stats.guideHits++;
   }
   button(2,1);button(2,0);tick(160);
-  check(same(frame(),idle)&&messages.length===0,"D1 isolation emitted MIDI or failed to exit");
+  check(same(frame(),idle)&&messages.length===0,"Guide navigation emitted MIDI or failed to exit");
   stats.storageChanges=e.sim_flash_revision()-revision;
   check(stats.storageChanges===0,"Unexpected simulated storage mutation");
   return stats;
 }
 if(typeof module!=="undefined"){
-  module.exports=exerciseD1;
+  module.exports=exercisePads;
   if(require.main===module){
     const fs=require("node:fs");
-    exerciseD1(fs.readFileSync(process.argv[2])).then(s=>console.log(JSON.stringify(s,null,2)))
+    exercisePads(fs.readFileSync(process.argv[2])).then(s=>console.log(JSON.stringify(s,null,2)))
       .catch(e=>{console.error(e.message);process.exitCode=1;});
   }
 }

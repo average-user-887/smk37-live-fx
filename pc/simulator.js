@@ -90,12 +90,13 @@
     let portMask = 7; // Virtual DIN, USB and BLE, independent of Web MIDI.
     let shiftHeld = false;
     const keys = new Set();
+    const heldPads = new Set();
     const monitor = globalThis.LiveAudio?.create({
       render() {
         const address = vm.sim_render();
         return new Float32Array(vm.memory.buffer, address, 256);
       },
-      held: () => keys.size > 0 || heldPedal,
+      held: () => keys.size > 0 || heldPads.size > 0 || heldPedal,
       draw: () => draw(vm),
       changed: () => { if (vm && profile) publish(); }
     });
@@ -126,6 +127,18 @@
     function tap(button) {
       send(0, button, 1);
       send(0, button, 0);
+    }
+    // These are physical SMK-37 Pro button IDs, not browser key codes.
+    // Always release the modifier, including on an unsuccessful second tap.
+    function withButton(id, action) {
+      send(0, id, 1);
+      try { action(); }
+      finally { send(0, id, 0); }
+    }
+    function checkPanel(needsPatch = true) {
+      checkReady();
+      if (!vm.sim_live_panel) throw new Error("Updated virtual panel unavailable");
+      if (needsPatch && page !== "patch") throw new Error("Turn PATCH on first");
     }
     function changePage(next) {
       checkPage(next);
@@ -180,7 +193,7 @@
       const bridge = !(portMask & 2);
       if (bridge) vm.sim_midi_ports(portMask | 2, 0);
       try {
-        send(0, 0, 1); // Virtual SHIFT + BANK.
+        send(0, 0, 1); // Virtual KNOB BANK + FADER BANK.
         try {
           send(0, 1, 1);
           try { verify(exchange(checked)); }
@@ -204,6 +217,9 @@
         pickup: Array(4).fill(false), targets: Array(4).fill(null), values: Array(8).fill(null),
         screen: "", program: null, daw: false, latched: false, patchAvailable: false,
         portsAvailable: typeof vm?.sim_midi_ports === "function", shiftHeld,
+        panelAvailable: typeof vm?.sim_live_panel === "function",
+        guidePage: 0, keyShift: 0, lastPad: null, padColors: [],
+        heldPads: Array.from(heldPads).sort((a, b) => a - b),
         usb: !!vm && !!(portMask & 2), ble: !!vm && !!(portMask & 4)
       };
       state.audioAvailable = state.audioAvailable && !!vm && vm.sim_block_frames?.() === 128;
@@ -221,7 +237,18 @@
         ? new Uint8Array(vm.memory.buffer, vm.sim_state() + 9 + 20 * track, 1)[0]
         : (flags >> 17) & 127;
       const mask = vm.sim_smk37_state() >> 8;
-      state.screen = shiftHeld ? "SHORTCUTS" : patch ? "PATCH" : page === "quick" ? "DX7 QUICK EDIT" : "TRACK FX";
+      if (state.panelAvailable) {
+        const panel = vm.sim_live_panel() >>> 0;
+        state.guidePage = panel & 3;
+        state.keyShift = ((panel >> 2) & 31) - 12;
+        const pad = (panel >> 7) & 31;
+        if (pad) state.lastPad = { id: pad, note: (panel >> 12) & 127, velocity: (panel >> 19) & 127 };
+        if (vm.sim_live_pad_rgb) {
+          state.padColors = Array.from({ length: 16 }, (_, i) => vm.sim_live_pad_rgb(i) & 0xffffff);
+        }
+      }
+      state.screen = state.guidePage ? "GUIDE " + state.guidePage + "/3" :
+        shiftHeld ? "SHORTCUTS" : patch ? "PATCH" : page === "quick" ? "DX7 QUICK EDIT" : "TRACK FX";
       state.pickup = state.pickup.map((_, i) => !!(mask & (1 << i)));
       const slots = patch ? [...profile.fx.slice(0, 4), ...profile.quick.slice(4)] : profile[page];
       state.values = readValues(vm, track, slots, flags);
@@ -263,6 +290,7 @@
       vm = profile = null;
       heldPedal = false;
       keys.clear();
+      heldPads.clear();
     }
     async function load(input, next, nextPage = "quick") {
       const run = ++epoch;
@@ -314,12 +342,42 @@
       },
       shift(down) {
         checkReady(true);
-        if (typeof down !== "boolean") throw new TypeError("SHIFT state must be boolean");
-        if (down && page !== "patch") throw new Error("Onboard help requires PATCH");
+        if (typeof down !== "boolean") throw new TypeError("KNOB BANK state must be boolean");
+        if (down && page !== "patch" && !vm.sim_live_panel) throw new Error("Onboard help requires PATCH");
         if (down !== shiftHeld) {
           send(0, 0, down ? 1 : 0);
           shiftHeld = down;
         }
+        return publish();
+      },
+      guide(command) {
+        checkPanel();
+        // Bare arrows go to HOME and SAVE, so never guess the guide state.
+        const pinned = vm.sim_live_panel() & 3;
+        if (command === "pin") {
+          if (!pinned) withButton(0, () => tap(2));
+        } else if (command === "next" || command === "exit") {
+          if (pinned) tap(command === "next" ? 3 : 2);
+        } else throw new RangeError("Choose pin, next or exit");
+        return publish();
+      },
+      transpose(step) {
+        checkPanel();
+        integer(step, -1, 1, "Semitone step");
+        withButton(0, () => {
+          if (step === 0) withButton(4, () => tap(5));
+          else tap(step < 0 ? 4 : 5);
+        });
+        return publish();
+      },
+      pad(index, velocity = 96) {
+        checkPanel(false);
+        integer(index, 0, 15, "Pad index");
+        integer(velocity, 0, 127, "Velocity");
+        if (velocity) monitor?.trigger();
+        send(3, index, velocity);
+        if (velocity) heldPads.add(index + 1);
+        else heldPads.delete(index + 1);
         return publish();
       },
       async audio(enabled) {
@@ -383,6 +441,7 @@
           // keeping every virtual key and the pedal released.
           changePage(page);
           keys.clear();
+          heldPads.clear();
           heldPedal = false;
         }
         return publish();

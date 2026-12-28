@@ -1,20 +1,21 @@
 # Live FX Pro firmware specification
 
-Revision 6 · RC4 · SMK-37 Pro · 28 December 2026
+Revision 7 · RC5 · SMK-37 Pro · 28 December 2026
 
 The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
 
 ## Pro panel labels
 
-Use the printed names below when playing the Pro. RC4 uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
+Use the printed names below when playing the Pro. RC5 uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
 
 | Printed Pro control | Live FX action |
 | --- | --- |
 | KNOB BANK | Hold for help on PATCH, Quick or track FX. Release to return. |
-| KNOB BANK + left arrow | From PATCH ON, enter [pad diagnostics](pad-diagnostics.md) when step mode is off. Left arrow exits. |
+| KNOB BANK + left arrow | On PATCH ON with step mode off, pin [PLAY, FX and PADS](play.md#keep-help-on-the-screen). Use → for the next page and ← to exit. |
+| KNOB BANK + OCTAVE − / + | Transpose new pitched key strikes by a semitone. Hold both OCTAVE buttons with KNOB BANK to reset. |
 | KNOB BANK + pads 1–8 / 9–16 | Select a track / toggle mute. Release KNOB BANK to play pads. |
 | FADER BANK | Switch between FX and USB DAW controls on a performance page. |
-| PATCH / KNOB BANK + PATCH | Toggle the Live FX layer / open the source selector. |
+| PATCH / KNOB BANK + PATCH | Return to the FM keyboard from STEPS, PRESETS or MIX, or toggle the layer on the playing screen / open the source selector. |
 | Left arrow / right arrow | HOME / SAVE in OPEN. |
 | PARA / FX | EDIT / FX. |
 | NOTE REPEAT / KNOB BANK + NOTE REPEAT | PAD / STEP. |
@@ -35,17 +36,19 @@ Tap **GLOBE** from PATCH. Turn **K6** on the mixer until the LCD shows the desir
 
 One breath lasts 4.8 s. The eight colors repeat every 38.4 s. The hue changes at black, with the other row lit in Split Rows. The logical 0–255 envelope is scaled to a maximum idle RGB component of 15. A hard hit can reach 48. A single glow holds its peak for 48 ms and settles to a held level by 240 ms. The struck hue stays fixed across a row color change. Release fades to the moving idle color over 288 ms. Pressure does not retrigger. The clock uses unsigned deltas across timer wrap.
 
-The light follows the physical pad, even on a silent drum slot. KNOB BANK, step lights and navigation indicators take precedence over performance lights. Diagnostic fields take precedence over all of them. RC4 [extends the SPI1 reset](rgb-driver.md). The LED order, MIDI routing and audio outputs remain as in D1. The integer idle curve has 695 ms of black per row each 4.8 s, with no simultaneous blackout in Split Rows.
+The light follows the physical pad, even on a silent drum slot. KNOB BANK, step lights and navigation indicators take precedence over performance lights. RC5 keeps the [longer SPI1 reset](rgb-driver.md), LED order and routing from RC4. The integer idle curve has 695 ms of black per row each 4.8 s, with no simultaneous blackout in Split Rows.
 
-**Diagnostics.** Keep D1 available through KNOB BANK + ←. In PAD LIGHTS, → starts BIT SHIFT. The USB bench may start a temporary light session only when the player is idle. No physical input is required during [the automatic test](pad-diagnostics.md#full-auto). Stop or ← restores the play display. Losing the host lets the session expire. No test-generated notes, profile replacements, changes to the chosen layout or flash saves are allowed.
+**Performance controls.** All 16 physical positions must trigger the default 808 kit. The last five are alternate triggers for existing lanes, with distinct live MIDI numbers when supported by the kit. The LCD retains the last hit independently of the held key line. The [player’s guide](play.md#play-all-16-pads) lists the exact map. Remove the D1 and RC4 light tests, timer and temporary USB control. Reject old light messages without changing a profile.
 
-**Saving.** RC4, like RC3, uses bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 or RC4 layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
+**Transpose and guide.** Apply a session offset from −12 to +12 on PATCH ON only. It must leave the original release pitch, octave buttons without a modifier, sample slots and drum triggers intact. Clearing the offset, browsing help or leaving it must never commit a preference, send a program change or start the sequencer. Keep the panic chord available.
+
+**Saving.** RC5, like RC3 and RC4, uses bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 or later layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
 
 ## The first screen
 
-**P1 · Play on power-up.** Select the keyboard track, DX7 bank A slot 01, using the saved A01 timbre if present. Start on the PATCH screen with local keys available, no demo playback, no forced wireless connection and no project chooser. No startup animation delays input. Do not silently restore the last project over the starting voice. Preserve saved projects, voice banks, routing preferences, calibration and sample data. An intentional local mute or unavailable source must have a visible explanation.
+**P1 · Play on power-up.** Select the keyboard track, DX7 bank A slot 01, using the saved A01 timbre if present. Start on PATCH SELECT with local keys available, no demo playback, no forced wireless connection and no project chooser. No startup animation delays input. Do not silently restore the last project over the starting voice. Preserve saved projects, voice banks, routing preferences, calibration and sample data. An intentional local mute or unavailable source must have a visible explanation.
 
-**P2 · One tap changes the panel.** PATCH toggles a control layer. Releasing the button does not exit it. A second press restores the underlying controls. A different page exits the layer. The left arrow remains HOME. KNOB BANK + PATCH opens OPEN's source selector. A key release always belongs to its original key and channel. The layer never sustains a note.
+**P2 · One tap changes the panel.** From STEPS, PRESETS or MIX, a plain PATCH returns to the FM keyboard track, falling back to the first FM track. It must leave an all-non-FM project intact and offer source selection. On the playing view PATCH toggles a control layer. Releasing the button does not exit it. A second press restores the underlying controls. A different page exits the layer. The left arrow retains HOME outside the pinned help gesture and guide. KNOB BANK + PATCH opens OPEN's source selector. A key release always belongs to its original key and channel. The layer never sustains a note.
 
 | Printed control | PATCH on | PATCH off on HOME |
 | --- | --- | --- |
@@ -61,7 +64,7 @@ Use the bank's current slot number as a starting point and apply the signed enco
 
 Octave changes and normal transport use keep the latch and track-level assignment active. Selecting a non-FM track leaves PATCH. Holding the mixer overlay gives the faders to the mixer once the switch has settled.
 
-**P3 · Readable status.** Show the active bank, slot, voice name, edits, slider mode, assignments and values. Display physical key names and recognize common chord shapes, including inversions. Use held keys for this view. The sustain pedal still belongs to the sound engine. Unknown chords keep their note list. On PATCH, Quick and track FX, show the track number, output channel, USB and BLE MIDI availability, route and recovery states, cumulative BLE attack count Q and FX or DAW mode. Refresh both links with no panel activity. A ready output never certifies receipt by an app. Hold KNOB BANK to read the shortcut overlay. Releasing it restores the current view, including all held keys, without an extra button press. Preserve calibration and binding feedback. Keep physical play, SDK queue acceptance and failed attempts visible as separate counters on the Bluetooth screen. [Reading the BLE display](bluetooth.md) explains the limits.
+**P3 · Readable status.** Show the active bank, slot, voice name, edits, slider mode, assignments and values. Display physical key names and recognize 26 chord shapes, including inversions. The PATCH line and STEPS footer use the same recognition rules as the PC editor. Use held keys for this view. The sustain pedal still belongs to the sound engine. Unknown chords keep their note list. On PATCH, Quick and track FX, show the track number, output channel, USB and BLE MIDI availability, route and recovery states, cumulative BLE attack count Q and FX or DAW mode. Refresh both links with no panel activity. A ready output never certifies receipt by an app. Hold KNOB BANK to read the shortcut overlay. Releasing it restores the current view, including all held keys, without an extra button press. Preserve calibration and binding feedback. Keep physical play, SDK queue acceptance and failed attempts visible as separate counters on the Bluetooth screen. [Reading the BLE display](bluetooth.md) explains the limits.
 
 ## Effects and DAW
 

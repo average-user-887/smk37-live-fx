@@ -23,8 +23,22 @@ static void check(const char *expected, const unsigned char *notes, unsigned n)
     check(label, notes, sizeof notes); \
 } while (0)
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--chord-matrix")) {
+        for (unsigned bass = 48; bass < 60; ++bass) {
+            for (unsigned mask = 1; mask < 4096; mask += 2) {
+                unsigned char keys[12];
+                unsigned count = 0;
+                for (unsigned i = 0; i < 12; ++i)
+                    if (mask & (1u << i)) keys[count++] = (unsigned char)(bass + i);
+                char line[36];
+                live_notes_text(line, keys, count);
+                puts(line);
+            }
+        }
+        return 0;
+    }
     check("", NULL, 0);
     CASE("", 128, 255);
     CASE("C4", 255, 60, 60);
@@ -42,6 +56,24 @@ int main(void)
     CASE("C7 C4 E4 G4 A#4", 60, 64, 67, 70);
     CASE("CMAJ7/B B3 C4 E4 G4", 59, 60, 64, 67);
     CASE("CMIN7 C4 D#4 G4 A#4", 60, 63, 67, 70);
+    CASE("CMINMAJ7 C4 D#4 G4 B4", 60, 63, 67, 71);
+    CASE("CMIN7B5 C4 D#4 F#4 A#4", 60, 63, 66, 70);
+    CASE("CDIM7 C4 D#4 F#4 A4", 60, 63, 66, 69);
+    CASE("C6 C4 E4 G4 A4", 60, 64, 67, 69);
+    CASE("CMIN6 C4 D#4 G4 A4", 60, 63, 67, 69);
+    CASE("C7SUS4 C4 F4 G4 A#4", 60, 65, 67, 70);
+    CASE("C7B5 C4 E4 F#4 A#4", 60, 64, 66, 70);
+    CASE("C7#5 C4 E4 G#4 A#4", 60, 64, 68, 70);
+    CASE("CADD9 C4 E4 G4 D5", 60, 64, 67, 74);
+    CASE("CMINADD9 C4 D#4 G4 D5", 60, 63, 67, 74);
+    CASE("C9 C4 E4 G4 A#4 D5", 60, 64, 67, 70, 74);
+    CASE("CMAJ9 C4 E4 G4 B4 D5", 60, 64, 67, 71, 74);
+    CASE("CMIN9 C4 D#4 G4 A#4 D5", 60, 63, 67, 70, 74);
+    CASE("C7B9 C4 E4 G4 A#4 C#5", 60, 64, 67, 70, 73);
+    CASE("C7#9 C4 E4 G4 A#4 D#5", 60, 64, 67, 70, 75);
+    CASE("C6/9 C4 E4 G4 A4 D5", 60, 64, 67, 69, 74);
+    CASE("CMIN6/9 C4 D#4 G4 A4 D5", 60, 63, 67, 69, 74);
+    CASE("AMIN7/E E4 G4 A4 C5", 64, 67, 69, 72);
     CASE("A# A#3 D4 F4", 58, 62, 65);
     CASE("C4 C#4 D4", 60, 61, 62);
     unsigned char all[37];

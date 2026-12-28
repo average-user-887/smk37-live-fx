@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Live FX RC5 · SMK-37 Pro player’s card</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:light}body{margin:0;background:#e8e9e5;color:#182123;font:16px/1.53 "Segoe UI",system-ui,sans-serif}
+main{width:min(1080px,100%);margin:24px auto 60px;background:#fffefa;box-shadow:0 12px 40px #19242510}
+header{background:#101b20;color:#fff;padding:26px 4.5% 31px;border-top:6px solid #65e9c3}
+.head,.row,nav,.pads,.split{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.head{justify-content:space-between;font:700 12px/1.4 Consolas,monospace;text-transform:uppercase;letter-spacing:1.75px;color:#84efd5}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5.4vw,60px);letter-spacing:-.05em;line-height:1.13;font-weight:680;margin:21px 0 8px}h1 b{color:#7eeed3;font-weight:480}
+header p{color:#c6d2d7;font-size:17px}nav{gap:10px;margin-top:24px}a{color:#046055;text-underline-offset:3px}nav a{font-size:15px;line-height:1.4;color:white;font-weight:600;text-decoration:none;padding:10px 15px;border:1px solid #647c86;border-radius:6px}nav a:first-child{background:#7eeed3;color:#0c2821;border-color:#7eeed3}
+a:focus-visible{outline:3px solid #e86928;outline-offset:3px}a:hover{text-decoration:underline}nav a:hover{background:white;color:#101b20}section,aside,footer{margin:0 4.5%;padding:26px 0;border-bottom:1px solid #cdd8d8}h2{font-size:23px;line-height:1.2;letter-spacing:-.03em;margin-bottom:10px;color:#142529}h3{font-size:16px;color:#02534c}img{display:block;width:100%;margin-top:19px;border-radius:6px;image-rendering:auto;background:#000}.caption{font-size:13px;margin-top:6px;color:#46605f}
+.split{align-items:flex-start;column-gap:4%;row-gap:24px}.col{flex:1 1 350px}
+dl{margin:0}dt{font-weight:680;font-size:15px;color:#123633;line-height:1.35}dd{margin:1px 0 13px}dd:last-child{margin:1px 0 0}
+kbd{font:650 .9em/1.7 "Segoe UI",sans-serif;border:1px solid #b2c4c0;background:#f3f6f4;border-radius:4px;padding:1px 5px;white-space:nowrap}strong{font-weight:650}
+.pads{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin:13px 0}
+.pad{display:grid;grid-template-columns:1fr auto;align-content:space-between;padding:9px 10px 11px;background:#ddf6f1;border-top:3px solid #128478;border-radius:4px;line-height:1.3}
+.pad:nth-child(n+9){background:#eceafc;border-color:#7664bd}.pad b,.pad i{font:600 14px/1.3 Consolas,monospace}.pad i{justify-self:end;color:#44545c;font-weight:400}.pad span{grid-column:span 2;font-size:14px;font-weight:600;margin-top:13px}
+aside{margin-top:22px;border:1px solid #dfcfad;border-left:4px solid #9c6019;background:#fff6e2;padding:18px 22px}aside h2{color:#6b4009}aside p+p{margin-top:8px}aside a{font-weight:600;color:#694109}footer{font-size:14px;line-height:1.6;border:none;color:#415554}footer a{display:inline-block}small{font-size:13px}
+@media(max-width:820px){main{margin:0 auto}.pad{padding:7px}.pad span{font-size:13px}.col{flex-basis:100%}}
+@media(max-width:710px){.pads{grid-template-columns:repeat(4,1fr)}.pad:nth-child(9){margin-top:6px}.pad:nth-child(n+10):nth-child(-n+12){margin-top:6px}body{font-size:15px}.head{font-size:11px}nav{gap:7px}nav a{font-size:14px}}
+@page{size:A4 portrait;margin:11mm}
+@media print{body,main,header{background:white;color:black}body{font-size:9.5pt;line-height:1.3}main{width:100%;margin:0;box-shadow:none}header{padding:0 0 2mm;border:none}.head,.head span,header p,h1 b{color:#172924}.head{font-size:8pt}h1{font-size:23pt;margin:1mm 0}header p{font-size:10pt}nav,aside,footer,.caption,.screenonly{display:none}section{margin:0;padding:3mm 0;break-inside:avoid}h2{font-size:13pt;margin-bottom:2mm}img{margin:3mm auto 0;width:95%;border-radius:0}.split{display:grid;grid-template-columns:1fr 1fr;gap:6mm}dt{font-size:9.5pt}dd{margin-bottom:2mm}.pads{grid-template-columns:repeat(8,1fr);gap:1mm;margin:2mm 0}.pad:nth-child(n){margin:0;padding:1mm;border:1px solid #737373}.pad span,.pad i,.pad b{font-size:8pt}.pad span{margin-top:1mm}kbd{padding:0;border:0;line-height:1.2}small{font-size:8pt}}
+</style></head>
+<body><main><header>
+<div class="head"><span>SMK-37 PRO &nbsp; / &nbsp; PLAYER’S CARD</span><span>Release candidate 5 &nbsp; · &nbsp; 495fbac4</span></div>
+<h1>Live FX <b>RC5</b></h1>
+<p>Play A01 at low volume on PATCH SELECT. Hold a chord to see its name and notes. In STEPS or PRESETS, tap PATCH once to return.</p>
+<nav aria-label="Offline tools"><a href="02-RC5-Performance-Panel.html">Try the silent panel →</a><a href="03-RC5-Editor.html">Open the sound editor</a><a href="#install">Installation &amp; recovery</a><a href="04-RC5-Handbook.html">Handbook</a><a href="Live-FX-RC5-Shortcuts.pdf">Print card ↗</a></nav>
+</header>
+<section>
+<h2>Leave the guide open while you play</h2>
+<p>On PATCH ON with step mode off, hold <kbd>KNOB BANK</kbd>, tap <kbd>←</kbd>, then let go of both. Tap <kbd>→</kbd> to turn the page and <kbd>←</kbd> to exit. Hold KNOB BANK alone for quick help and track colors.</p>
+<img src="data:image/png;base64,%%GUIDE%%" width="1440" style="height:auto" alt="The three LCD guide pages. PLAY shows voice selection, octave shortcuts and tracks. FX shows pickup and binding. PADS shows light modes, pad assignments and panic.">
+<p class="caption">Rendered by the RC5 simulator. This example shows a −02 shift. The keyboard starts at 00. Print this page for a one-sheet reference.</p>
+</section>
+<section class="split">
+<div class="col"><h2>Play &amp; shape</h2>
+<dl><dt>K1–4 &nbsp; / &nbsp; Voice banks A–D</dt><dd>Turn the knob for the bank you want. Each has 32 programs.</dd>
+<dt>K5–8 &nbsp; / &nbsp; Algorithm, feedback, mono/poly, level</dt><dd>Turn to edit. Read the actual assignment on the display.</dd>
+<dt>F1–4 &nbsp; / &nbsp; Cutoff, drive, reverb, delay</dt><dd>Meet or cross the target to take control. Full cutoff and zero drive are neutral. Reverb and delay use track sends.</dd>
+<dt>FADER BANK &nbsp; / &nbsp; FX or USB DAW</dt><dd>On a performance page tap once for CC20–23. Move the faders. Tap again to return to FX.</dd>
+<dt>KNOB BANK + OCTAVE − / +</dt><dd>Shift new pitched key strikes by a semitone, up to ±12. Press both OCTAVE buttons while holding KNOB BANK to reset. PATCH OFF bypasses the shift.</dd></dl></div>
+<div class="col"><h2>Bind &amp; navigate</h2>
+<dl><dt>KNOB BANK + turn K5–8 on PATCH</dt><dd>Reassign the matching slider. Add FADER BANK while turning to reassign the knob. Use K1–4 on PARA Quick or track FX. Restart clears these edits.</dd>
+<dt>KNOB BANK + pad &nbsp; / &nbsp; Tracks &amp; mutes</dt><dd>Upper row selects a track. Lower row toggles mute. Release KNOB BANK to play again.</dd>
+<dt>GLOBE, then K6 &nbsp; / &nbsp; Pad colors</dt><dd>Split Rows, Together, Rainbow Glow or D1 Shimmer. Exit MIX with GLOBE and return to PATCH.</dd>
+<dt>KNOB BANK + PATCH, SEQ or NOTE REPEAT</dt><dd>Choose the source, edit track MIDI or toggle steps. CHORD opens the envelope. Add KNOB BANK for LFO.</dd>
+<dt>← + SEQ PLAY &nbsp; / &nbsp; Panic</dt><dd>Press together to stop a stuck note.</dd></dl></div></section>
+<section>
+<h2>808 pads &nbsp; <small>Position on the left · MIDI number on the right</small></h2>
+<p>Count from the LCD end. The first eight pads sit by the knobs, the last eight by the keys.</p>
+<div class="pads">%%PADS%%</div>
+<p>Pads 12–16 play the sounds of 01, 02, 03, 09 and 11. The live MIDI pitches differ. The sequencer uses the underlying drum lanes. Check the last pad, pitch and velocity below the held notes.</p>
+</section>
+<section class="screenonly"><h2>Practice on the computer</h2>
+<p><strong>Silent panel</strong> &nbsp; Play the rows with Q W E R T Y U I and A S D F G H J K. Keys 1–8 play the piano. Hold B for KNOB BANK, tap ← to pin the guide and → to turn pages. Esc releases all.</p>
+<p style="margin-top:8px"><strong>Sound editor</strong> &nbsp; Press ? for help. Choose Virtual Pro, enable sound at low volume and play. Export JSON to keep your assignments. Audio starts off. MIDI input is optional.</p>
+<img src="data:image/png;base64,%%PATCH%%" width="1440" style="height:auto" alt="The startup screen, a C chord held while playing pad 15, and momentary help.">
+<p class="caption">Virtual Pro display. The link indicators describe the simulator session. Check a physical receiver independently.</p></section>
+<aside id="install"><h2>Before installing on an SMK-37 Pro</h2>
+<p><strong>Release candidate for Pro only. Never use on Elite.</strong> Check the model on the physical label. Back up sounds, projects, settings and samples. Keep the matching recovery tools. An update can replace content. A lost loader can require service.</p>
+<p>Read <a href="04-RC5-Handbook.html#preflight">the installation and recovery steps</a> and <a href="04-RC5-Handbook.html#verification">the test record</a>. Compare the SHA-256 digest with <a href="SHA256SUMS.txt">the file list</a>. Use stable power and direct USB, keep other MIDI clients closed and leave the device connected until the firmware and sample bank checks finish. A return to factory V016 was tested offline only.</p>
+<p><a href="01-Live-FX-RC5-Pro.html">Open the Pro firmware workbench →</a> &nbsp; This is the only one of these pages that can update a keyboard. Use desktop Chrome or Edge.</p></aside>
+<footer>Independent SMK-37 Pro project · <a href="https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5">Release and test record</a> · <a href="SMK37-Live-FX-RC5-corresponding-source.zip">Matching source</a> · <a href="LIVE-FX-LICENSE.txt">MIT components</a> · <a href="LICENSE.md">OPEN application terms</a> · <a href="THIRD_PARTY.md">SDK and third-party notices</a></footer>
+</main></body></html>

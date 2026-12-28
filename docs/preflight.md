@@ -1,25 +1,39 @@
-# SMK-37 Pro hardware readiness
+# Installing or recovering Live FX RC5
 
-**Hold installation until the checks below have evidence.** RC1 through RC3 and D1 have booted on one Pro. RC4 awaits board verification. [That result](verification.md#windows-usb-check) does not qualify a different unit or confirm physical rollback. An ordinary MIDI connection proves only that the instrument can exchange music data. It does not establish a working update or recovery protocol.
+**SMK-37 Pro only.** Check the label on the instrument. A loader name alone cannot identify the hardware. One Pro was updated from RC4 to an RC5 preview, then from that preview to this build. The workbench verified the firmware and sample bank. A separate USB read matched the full build ID. USB captured keys and all 16 pad numbers during free play. Compare IDs when both screens say RC5. See the [actual test record](verification.md) before deciding whether to install it on another unit.
+
+If you only want to explore, open **02-RC5-Performance-Panel.html** or **03-RC5-Editor.html**. Neither page can flash a device. The workbench in **01-Live-FX-RC5-Pro.html** can.
 
 ## Before changing anything
 
-1. **Identify the physical unit.** Read SMK-37 Pro on its enclosure. Record the current firmware family and version from its own display or a supported information screen. Keep identifying photos private. Stop if the model, installed version or supported update path is unclear. Never choose a model on the strength of a loader name alone.
-2. **Capture a baseline.** With the existing application, check a key and release, a chord, a pad, both wheels, the pedal if used, all eight knobs, four faders and both banks. Record the key and pad channels, local sound, headphones, USB and BLE behavior. Note any faults before evaluating a new build.
-3. **Protect personal material.** Follow the [factory and OPEN backup guide](factory.md#before-any-device-write) for the application actually installed. On stock firmware preserve the eight controller setups, MIDI assignments, custom sounds, edited parameters, sequences and global settings that matter. Export supported data. Keep original files and readable photos of settings without an export. On OPEN save projects, LIVE sounds, all four DX7 groups and the independent sample bank. Do not rely on a project for sample audio.
-4. **Verify recovery of that material.** Reopen the files offline, verify counts, slots and checksums, and keep a second copy elsewhere. Distinguish an original factory library from a personal backup. Stop if any irreplaceable material lacks a restoration method.
-5. **Keep the recovery tools offline.** Use the [official Pro workbench](https://open.m-vave.com/releases/smk37/V01-fa2b726-07f2269d67d5/pro/smk37-workbench) and its matching source and notices. Independently compare the Pro V016 package with the [recovery reference](factory.md#recovery-boundaries). V016 restores a factory application and resources. It cannot recreate a user's data or guarantee a return to the exact previous revision.
-6. **Check the route back.** Review [M-VAVE's update and recovery procedure](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#updates-and-recovery) for the exact hardware. Confirm loader entry, host compatibility and a recovery route supported for that installed revision. Prefer a separately authorized rehearsal on a recoverable matching unit. Verifying a recovery file alone leaves actual recovery untested.
-7. **Pin one candidate.** Record the source revision, target Pro, mapping, build ID, firmware length and SHA-256. Run the [reference comparison](build.md#2-build-the-target) on the default candidate. Verify the SDK manifest, matching complete source, original partition limits, offline package checks and [tests](verification.md). Use only a packaging and installation path documented for that image. A workbench containing official OPEN will write its own firmware. The Live FX HTML simulator cannot install a candidate.
-8. **Prepare the bench.** Use a direct known-good USB data cable and stable power. Stop playback, close DAWs and other MIDI clients, finish transfers and isolate the intended keyboard. Verify the host can remain awake. No other unit should be available to the updater.
-9. **Decide separately.** Production-to-OPEN migration can erase data and uses the vendor's force-mode flow. Require explicit approval for the exact unit, candidate, potential loss and recovery plan. Do not start a transfer while there are unresolved checks. A connection error or loader mismatch is a reason to stop and identify the cause.
+1. **Identify the instrument and its current application.** Read SMK-37 Pro on the enclosure. Confirm the installed version and whether you have factory firmware or OPEN. Stop if the model or the supported update route is unclear.
+2. **Back up anything you want to keep.** Follow the [factory and OPEN backup guide](factory.md#before-any-device-write). On OPEN include projects, LIVE sounds, all four DX7 banks and the independent sample bank. A project does not contain sample audio. Reopen your backups and keep a second copy.
+3. **Keep a recovery copy.** Retain your previous matching workbench and the [official Pro workbench](https://open.m-vave.com/releases/smk37/V01-fa2b726-07f2269d67d5/pro/smk37-workbench). Check the [V016 reference](factory.md#recovery-boundaries). V016 restores the factory software and resources. Your personal material must come from separate backups. An interrupted update that loses the USB loader may require service.
+4. **Verify the release.** Get the Pro ZIP and SHA256SUMS.txt from the [RC5 release](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). Verify the ZIP digest, extract everything, then verify the workbench against [the reference hashes](verification.md#build-record). On Windows PowerShell, run these commands from the respective folders.
 
-## First board test after a separately authorized installation
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath 'SMK37-Live-FX-RC5-Pro.zip'
+Get-FileHash -Algorithm SHA256 -LiteralPath '01-Live-FX-RC5-Pro.html'
+```
 
-- Allow firmware, resource and sample verification to finish before power cycling. For a failed transfer retain the exact workbench, diagnostics and original cable connection. Follow vendor recovery guidance. Avoid random retries or switching model profiles.
-- For RC4, read back the full build ID and sample status, close the updater and use the [hands-free light bench](pad-diagnostics.md#full-auto) before touching the keyboard. Use a fresh camera grid if the setup moved. Record which rows were visible and any color warnings. Check that the bench exits and releases the camera.
-- Begin with monitoring volume low. Check cold boot, A01, local audio, release behavior, PATCH latch, K1–4 and K5–8, F1–4 pickup and help by holding KNOB BANK (SHIFT in RC1). Verify wheel calibration and the saved controller setup. Test the screen, MIDI settings and safe return to HOME.
-- Test each transport separately. On USB verify CC20–23 in DAW mode and a fresh baseline after reconnection. On BLE check the keyboard counters and actual Note On and Off on the receiver. Drop a listening peer while holding a key and verify the other outputs keep playing until release. Test a sending peer separately for cleanup.
-- Exercise a loud chord with effects and shared returns, confirm acceptable audio load, check direct USB and Bluetooth playback, and verify recovery of personal material. Record every failure before proceeding. A successful first boot is only the first hardware result.
+5. **Prepare the connection.** Use reliable power and a direct USB data cable. Disconnect other MIDI instruments, stop playback, close DAWs and other MIDI clients, and prevent sleep. Keep the keyboard idle throughout the transfer.
 
-Keep instrument-specific evidence and personal data off public issue trackers. If recovery is unclear, stop and consult [M-VAVE support](https://forum.m-vave.com/).
+## From RC4 on a Pro
+
+Use this normal OPEN path for an identified RC4 or earlier RC5 preview. A pending transfer must be finished with the same build.
+
+1. Open the extracted **01-Live-FX-RC5-Pro.html** in a desktop browser with Web MIDI and SysEx support. Use Chrome or Edge. If local files are blocked, use a trusted loopback server serving only the extracted release folder. Keep the same URL through the update. Select **Device update**.
+2. Click **Connect device** and review the browser’s MIDI permission request. Verify the Pro and the firmware details. The manufacturer’s page title and V01 version refer to the OPEN base. Match the RC5 build ID beginning with `495fbac4`. A factory, unknown or mismatched target needs separate identification.
+3. Only after verifying backups, check the backup box and choose **Start update**. Leave migration, factory restore and forced updates closed. Do not disconnect, switch images or navigate away during a write.
+4. If the workbench explicitly reports **OTA mode is ready** and asks to reopen, keep power and USB connected. Reopen that exact page. Choose **Connect device** again. Verify the physical label and the single target again before acknowledging the model and resuming **Start update**. An OTA loader label cannot independently certify the hardware.
+5. Wait for automatic reboot and completion of the firmware and sample bank checks. The OTA instructions at the top may still describe the earlier handoff. Read the current completion status below the buttons. Once the firmware and sample bank are ready, close the updater. No extra sample initialization is needed for a healthy bank.
+
+## Coming from stock or recovering
+
+Factory-to-OPEN migration is a different procedure and may replace settings, resources or samples. Follow [M-VAVE’s update and recovery instructions](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#updates-and-recovery) for your exact model and version. Do not force an unknown device or use a Pro package on an Elite.
+
+If a transfer stalls or fails, keep power and USB steady, save the error privately and follow **Help → Device update** in the same version of the workbench. Use the supported resume route only when instructed. **Restore factory V16** is a separate, destructive operation. The offline checks do not prove physical recovery on your device. If the loader is unavailable or the model cannot be identified, stop and contact [M-VAVE support](https://forum.m-vave.com/).
+
+## First play check
+
+At low volume, verify PATCH SELECT, PATCH ON, A01 and a clean key release. Open STEPS or PRESETS and tap PATCH alone to return. Check held notes and a familiar chord. Try the [player’s guide](play.md), 16 drum pads, last-hit line, semitone up and reset, KNOB BANK overlay, fader pickup and FX/DAW switch. Test USB and BLE with independent receivers. Check each saved project and sample you rely on before taking the instrument on stage.

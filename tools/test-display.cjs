@@ -112,6 +112,9 @@ for(const bit of [2,4]) {
 console.log("PASS independent virtual USB / BLE, routing, busy recovery, channel and idle LCD refresh");
 
 boot();
+const prompt=crop(8,150,224,14);
+ink(prompt,dim);
+ink(crop(8,8,144,14),cyan);
 for(const id of [12,16,19]) send(1,id,91);
 const held=main(), pitches=crop(8,150,224,14);
 ink(pitches,white);
@@ -120,12 +123,14 @@ assert.equal(events.length,9);
 const before=e.sim_live_effects();
 events=[];
 send(0,0,1);
-ink(crop(8,39,204,14),cyan);
+ink(crop(8,39,110,14),cyan); // RC5 HELP
+ink(crop(166,42,24),dim); // SEMI
+ink(crop(202,42,18),cyan); // current shift
 ink(crop(8,64,200,7),white);
 const patchHelp=main();
 assert.notDeepEqual(patchHelp,held);
 send(0,0,0);
-assert.deepEqual(main(),held,"SHIFT release restores held pitches, faders, values and labels");
+assert.deepEqual(main(),held,"KNOB BANK release restores held pitches, faders, values and labels");
 assert.equal(e.sim_live_effects(),before);
 assert.deepEqual(events,[],"Reading help changed external voices");
 send(0,0,1);
@@ -134,7 +139,7 @@ send(0,0,0);
 status(false,dim,true,green);
 assert.deepEqual(crop(8,150,224,14),pitches);
 for(const id of [12,16,19]) send(1,id,0);
-assert.ok(crop(8,150,224,14).every(x=>!x));
+assert.deepEqual(crop(8,150,224,14),prompt,"Release must restore the note prompt");
 for (const id of [13,14]) {
   boot();
   tap(id);
@@ -142,7 +147,7 @@ for (const id of [13,14]) {
   const surface=main();
   status(true,green,true,green);
   send(0,0,1);
-  assert.deepEqual(crop(0,32,240,180),patchHelp.slice(0,240*180));
+  assert.deepEqual(crop(0,58,240,154),patchHelp.slice(240*26,240*180));
   assert.notDeepEqual(main(),patchHelp,"Binding hint must match the active surface");
   send(0,0,0);
   assert.deepEqual(main(),surface);
@@ -154,4 +159,4 @@ port(3);
 ink(crop(8,39,220),amber);
 port(7);
 ink(crop(8,39,220),green);
-console.log("PASS shortcut overlay, held chord, SHIFT release, Quick and FX hints, Bluetooth page");
+console.log("PASS shortcut overlay, held chord, KNOB BANK release, Quick and FX hints, Bluetooth page");

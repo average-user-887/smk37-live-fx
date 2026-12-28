@@ -19,8 +19,9 @@ const alternate = { ...classic, name: "Operator controls",
   quick: ["op1_level", "op2_level", "op3_level", "op4_level", "op5_level", "op6_level", "algorithm", "feedback"] };
 const file = process.env.LIVE_FX_WASM;
 const moduleBytes = file && fs.readFileSync(file);
-const hasPatch = moduleBytes && WebAssembly.Module.exports(new WebAssembly.Module(moduleBytes))
-  .some(entry => entry.name === "sim_live_effects");
+const exportsList = moduleBytes && WebAssembly.Module.exports(new WebAssembly.Module(moduleBytes));
+const hasPatch = exportsList?.some(entry => entry.name === "sim_live_effects");
+const hasPanel = exportsList?.some(entry => entry.name === "sim_live_panel");
 const withBuild = (name, fn) => test(name, { skip: file ? false : "Set LIVE_FX_WASM" }, fn);
 
 test("virtual links and momentary help stay inside the simulator", async () => {
@@ -51,6 +52,10 @@ test("virtual links and momentary help stay inside the simulator", async () => {
   const sim = scope.LiveSimulator.create();
   const start = await sim.load(new Uint8Array(), null, "patch");
   assert.ok(start.usb && start.ble && start.portsAvailable);
+  assert.equal(start.panelAvailable, false);
+  assert.throws(() => sim.guide("pin"), /unavailable/);
+  assert.throws(() => sim.transpose(1), /unavailable/);
+  assert.throws(() => sim.pad(0, 100), /unavailable/);
   assert.deepEqual(calls, [["ports", 7, 0]]);
   for (const [usb, ble] of [[false, true], [true, false], [false, false]]) sim.ports(usb, ble);
   assert.deepEqual(calls.slice(1), [["ports", 5, 0], ["ports", 3, 0], ["ports", 1, 0]]);
@@ -68,6 +73,47 @@ test("virtual links and momentary help stay inside the simulator", async () => {
   ]);
   assert.equal(sim.snapshot().usb, false);
   assert.equal(sim.snapshot().ble, false);
+  // Only a firmware build with panel readback may accept new gestures.
+  let panel = 12 << 2;
+  target.sim_live_panel = () => panel;
+  const before = calls.length;
+  sim.guide("next");
+  sim.guide("exit");
+  assert.throws(() => sim.guide("bad"), /Choose/);
+  assert.throws(() => sim.transpose(2), /Semitone/);
+  assert.throws(() => sim.pad(-1), /Pad/);
+  assert.throws(() => sim.pad(16), /Pad/);
+  assert.throws(() => sim.pad(0, 128), /Velocity/);
+  assert.equal(calls.length, before, "Never send HOME or SAVE with the guide closed");
+  const button = id => [[0, id, 1], [0, id, 0]];
+  const combo = id => [[0, 0, 1], ...button(id), [0, 0, 0]];
+  sim.guide("pin");
+  assert.deepEqual(calls.slice(-4), combo(2));
+  panel |= 1;
+  sim.guide("next");
+  sim.guide("exit");
+  assert.deepEqual(calls.slice(-4), [...button(3), ...button(2)]);
+  sim.transpose(-1);
+  sim.transpose(1);
+  sim.transpose(0);
+  assert.deepEqual(calls.slice(-14), [
+    ...combo(4), ...combo(5), [0, 0, 1], [0, 4, 1], ...button(5), [0, 4, 0], [0, 0, 0]
+  ]);
+  panel = (13 << 2) | (12 << 7) | (35 << 12) | (120 << 19);
+  sim.shift(true);
+  const state = sim.pad(11, 120);
+  assert.equal(state.keyShift, 1);
+  assert.deepEqual(Object.values(state.lastPad), [12, 35, 120]);
+  sim.pad(11, 0);
+  assert.deepEqual(calls.slice(-3), [[0, 0, 0], [3, 11, 120], [3, 11, 0]]);
+  const normal = target.sim_smk37;
+  target.sim_smk37 = (...args) => {
+    normal(...args);
+    return args[1] === 5 && args[2] === 1 ? 1 : 0;
+  };
+  assert.throws(() => sim.transpose(0), /refused/);
+  assert.deepEqual(calls.slice(-2), [[0, 4, 0], [0, 0, 0]], "Release both held modifiers on failure");
+  target.sim_smk37 = normal;
   sim.shift(true);
   sim.destroy();
   assert.deepEqual(calls.at(-1), [0, 0, 0]);
@@ -102,8 +148,82 @@ test("PATCH releases help before controls, page changes, remapping and clear", {
   }
   sim.shift(true);
   assert.equal(sim.setPage("quick").shiftHeld, false);
-  assert.throws(() => sim.shift(true), /PATCH/);
+  if (start.panelAvailable) {
+    assert.equal(sim.shift(true).screen, "SHORTCUTS");
+    assert.equal(sim.shift(false).screen, "DX7 QUICK EDIT");
+  } else assert.throws(() => sim.shift(true), /PATCH/);
   sim.destroy();
+});
+
+test("onboard guide, track LEDs and semitone gestures use firmware readback", {
+  skip: hasPanel ? false : "Needs a Live FX build with panel telemetry"
+}, async () => {
+  const sim = create();
+  const start = await sim.load(moduleBytes, presets[0], "patch");
+  assert.equal(start.guidePage, 0);
+  assert.equal(start.keyShift, 0);
+  assert.equal(start.lastPad, null);
+  const help = sim.shift(true);
+  assert.equal(help.screen, "SHORTCUTS");
+  assert.equal(help.padColors.length, 16);
+  assert.notDeepEqual(help.padColors, start.padColors);
+  assert.equal(sim.shift(false).screen, "PATCH");
+  sim.key(60, 85);
+  assert.equal(sim.guide("pin").guidePage, 1);
+  assert.equal(sim.guide("pin").guidePage, 1);
+  for (const page of [2, 3, 1]) {
+    const next = sim.guide("next");
+    assert.equal(next.guidePage, page);
+    assert.deepEqual(next.notes, [60]);
+    assert.equal(next.shiftHeld, false);
+  }
+  assert.equal(sim.guide("exit").guidePage, 0);
+  assert.equal(sim.guide("next").latched, true);
+  assert.equal(sim.guide("exit").latched, true);
+  sim.guide("pin");
+  assert.equal(sim.transpose(1).guidePage, 0);
+  for (let n = 2; n <= 14; n++) assert.equal(sim.transpose(1).keyShift, Math.min(12, n));
+  assert.deepEqual(sim.snapshot().notes, [60]);
+  assert.equal(sim.transpose(0).keyShift, 0);
+  for (let n = 1; n <= 14; n++) assert.equal(sim.transpose(-1).keyShift, Math.max(-12, -n));
+  assert.equal(sim.setPage("fx").keyShift, -12);
+  assert.throws(() => sim.transpose(0), /PATCH/);
+  assert.throws(() => sim.guide("pin"), /PATCH/);
+  assert.equal(sim.setPage("patch").keyShift, -12);
+  assert.equal(sim.transpose(0).keyShift, 0);
+  assert.deepEqual(sim.key(60, 0).notes, []);
+  sim.guide("pin");
+  assert.equal(sim.knob(4, 1).guidePage, 0);
+  assert.equal(sim.snapshot().audible, false);
+  sim.destroy();
+});
+
+test("808 pads keep their own MIDI pitches, velocity and release ownership", {
+  skip: hasPanel ? false : "Needs a Live FX build with panel telemetry"
+}, async () => {
+  const sim = create();
+  await sim.load(moduleBytes, presets[0], "patch");
+  sim.transpose(1);
+  sim.guide("pin");
+  const pitches = [36, 38, 41, 45, 48, 37, 39, 56, 49, 46, 42, 35, 40, 43, 51, 44];
+  for (const [index, note] of pitches.entries()) {
+    const velocity = 127 - index;
+    const pressed = sim.pad(index, velocity);
+    assert.deepEqual(pressed.lastPad, { id: index + 1, note, velocity });
+    assert.equal(pressed.guidePage, 1);
+    assert.deepEqual(pressed.heldPads, [index + 1]);
+    const released = sim.pad(index, 0);
+    assert.deepEqual(released.heldPads, []);
+    assert.deepEqual(released.lastPad, pressed.lastPad);
+  }
+  sim.pad(15, 70);
+  assert.deepEqual(sim.pad(1, 100).heldPads, [2, 16]);
+  assert.deepEqual(sim.pad(1, 0).heldPads, [16]);
+  assert.deepEqual(sim.clear().heldPads, []);
+  assert.equal(sim.snapshot().guidePage, 0);
+  assert.equal(sim.transpose(0).keyShift, 0);
+  assert.equal(sim.snapshot().audible, false);
+  assert.equal(sim.destroy().lastPad, null);
 });
 
 test("unloaded or incompatible modules cannot accept panel commands", async () => {
@@ -179,6 +299,29 @@ withBuild("canvas receives genuine OPEN pixels, page switches and held keys", as
   assert.deepEqual(cleared.profile, alternate);
   assert.equal(cleared.page, "quick");
   assert.deepEqual(cleared, states.at(-1));
+  if (hasPanel) {
+    // Compare the firmware's note strip, independently of the wrapper's
+    // untransposed key identities. A held key must keep its original pitch.
+    sim.setPage("patch");
+    sim.key(60, 100);
+    const c4 = notePixels(lcd);
+    sim.transpose(1);
+    assert.deepEqual(notePixels(lcd), c4);
+    sim.key(60, 0);
+    sim.key(60, 100);
+    const raised = notePixels(lcd);
+    assert.notDeepEqual(raised, c4);
+    sim.key(60, 0);
+    sim.setPage("quick");
+    sim.key(60, 100);
+    assert.deepEqual(notePixels(lcd), c4);
+    sim.key(60, 0);
+    sim.setPage("patch");
+    sim.transpose(0);
+    sim.key(61, 100);
+    assert.deepEqual(notePixels(lcd), raised);
+    sim.key(61, 0);
+  }
   assert.equal(sim.destroy().ready, false);
   assert.equal(lcd, null);
 });

@@ -15,7 +15,7 @@ import re
 # Consume each whole string before filtering. A short label such as
 # "SINE" must never donate its closing quote to the next comma and space.
 TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"')
-TEXT = re.compile(r'"([A-Z0-9 .?!:+=>/<()&\-_,*#%]{5,})"')
+TEXT = re.compile(r'"([A-Z0-9 .?!:+=>/<()&\-_,*#%]{3,})"')
 ARRAY = re.compile(r'\bchar\s+\w+\s*(?:\[[^]]*\]\s*)+=')
 START = '#include "live_labels.h"\n'
 END = '#ifdef FM1_HOST_TEST\nint groove_screen_preset('

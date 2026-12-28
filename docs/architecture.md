@@ -36,22 +36,13 @@ The indices refer to the **expanded in-memory voice**, never raw firmware offset
 - **MIDI.** Local edits and outgoing messages have [separate gates](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/midi_router.c#L126-L140). After pickup, the mixer can edit volume locally and independently emit [CC7 on the track output channel](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/midi_router.c#L351-L356) to [enabled, ready destinations](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/midi_router.c#L235-L246), including USB. Reusing the mixer send for a patch edit could change external volume. [Incoming short messages](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/midi_router.c#L370-L381) take a separate route through the engine and optional Thru. No return loop is required for a panel edit.
 - **Projects.** The [Save action](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/screen.c#L2459-L2478) invokes [slot capture, write and tuning save](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/project.c#L567-L608). The [record writer](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/project.c#L449-L467) writes its commit marker after the payload and reads the sector back. The [voice library](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/fm_library.c#L153-L181) has a separate staged writer. Keep both flash paths out of slider callbacks. [LIVE timbres and sample data](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#L13-L16) need separate handling when [backing up](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/README.md#L55-L63).
 
-## RC4 temporary light tests
+## RC5 performance controls
 
-The [USB bench](../pc/rc4-link.js) is optional. It checks that there is one matching connected USB MIDI pair. It asks for the existing OPEN application identity (17) and capability (49), verifies the Pro product, family 8, normal state, expected loader protocol, geometry, no error and the full 32-byte RC4 build ID. Only then can it send the following five-byte request body to the existing USB application command `0x3e`. Other transports and busy transfers are rejected by OPEN. This extension does not alter OPEN's updater.
+The [Pro adapter](../adapter/page-faders.patch) handles printed buttons before OPEN translates aliases into common navigation bits. When PATCH is on, the KNOB BANK and OCTAVE gesture adjusts a signed, session-only offset. Only a new pitched keyboard strike uses that offset. Releases keep the original note owner. The three persistent help pages occupy a transient display state. An arrow used for help is consumed until released. The paired panic gesture remains available.
 
-| Application body | Purpose | Duration limit from entry |
-| --- | --- | --- |
-| ASCII `LED4` + byte 1 | Begin a RAM session, run D1 | 180 s |
-| Same tag + 24 | Alternate upper and lower blue 14/15 | 50 s |
-| Same tag + 28 | Soft and firm light probes | 50 s |
-| Same tag + 29 | Render the KNOB BANK overlay | 50 s |
-| Same tag + 30 | Play a known Split Rows cycle | 50 s |
-| Same tag + 0 | Exit, return to the saved play mode | Immediate |
+The default 808 source has eleven lanes. The last five pads request notes 35, 40, 43, 51 and 44 only when the engine maps them to lanes 0, 1, 2, 8 and 10 respectively. Otherwise the adapter asks for the original lane note. The sequencer still addresses a lane. The LCD stores the physical position, selected note and velocity independently of the held-key set. See the [map and playback details](play.md#play-all-16-pads).
 
-Values in the table are decimal. A successful response contains the standard status byte, the requested mode, the existing lighting preset (0–3) and selected track (0–7). The PC displays tracks as 1–8. The renderer uses the same pad color functions as normal play. There are no synthetic pad or key events. A separate local WASM instance owns the simulated strike tests.
-
-The start requires PATCH ON, step mode off, no diagnostic session, no held notes, keys or buttons and no conflicting transfer. Follow-up operations require an active remote session. Profile replacements during the session are rejected. The regular physically armed 20-byte profile format and empty read request are unchanged. The keyboard's left arrow exits on its own. The bench attempts exit on completion, cancellation or loss of the visible page. The board timer is the fallback when the host disappears. See the [timing and evidence](rgb-driver.md).
+The [lighting driver](rgb-driver.md) keeps the reset interval, wire order and four saved presets. There is no light test page, bench timer or remote LED command. An empty USB profile request reads the current map. A physically armed replacement still requires the complete validated profile. Read the [protocol boundary](profiles.md#host-protocol-boundary) before working on USB.
 
 ## How to verify
 

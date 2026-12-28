@@ -1,0 +1,40 @@
+SMK-37 Pro  /  Live FX RC5  /  build 495fbac4
+
+Extract this folder before you start. Open 00-Start-here.html for the
+playing guide. You can try the instrument without connecting anything.
+
+02-RC5-Performance-Panel.html   Practice the controls and see the LCD.
+                              This simulator is silent.
+03-RC5-Editor.html             Choose Virtual Pro for sound at low volume.
+                              Import any of the four profiles as a starting
+                              point. Your exported file stays on your PC.
+04-RC5-Handbook.html           Player's guide, installation and recovery,
+                              test results, controls and build instructions.
+Live-FX-RC5-Shortcuts.pdf      One-page A4 reference for printing.
+
+On the keyboard
+Play A01 on PATCH SELECT. The faders control cutoff, drive, reverb send
+and delay send. Tap FADER BANK for USB DAW control. Tap it again to return.
+Tap PATCH alone to get back from PRESETS or STEPS. On PATCH ON with steps
+off, hold KNOB BANK, tap the left arrow and let go of both. The right
+arrow turns help pages. The left arrow exits help.
+
+Before installing
+01-Live-FX-RC5-Pro.html is the firmware workbench. Only use it with an
+M-VAVE SMK-37 Pro. Never use it with an Elite. Check the physical label,
+back up everything you need, and read the handbook before connecting.
+An interrupted update could require service. Physical rollback is untested.
+Keep stable power and direct USB connected through the final sample check.
+Do not start a second transfer after a successful update.
+
+Verify the downloaded ZIP against the release checksums. The SHA256SUMS.txt
+inside this folder covers the extracted files. BUILD-ID.txt identifies the
+reference firmware, workbench, simulator and matching source. The matching
+source ZIP is included here. Keep the notices with any copy you share.
+
+Independent Live FX components are MIT licensed. The OPEN application and
+integration use GPLv3 with the manufacturer's SDK linking permission.
+Read LIVE-FX-LICENSE.txt, LICENSE.md and THIRD_PARTY.md for the terms.
+This community release is independent of M-VAVE.
+
+https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5

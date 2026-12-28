@@ -13,6 +13,15 @@ enum live_control_id {
     LIVE_CUTOFF, LIVE_DRIVE, LIVE_MONO, LIVE_PARAMETER_COUNT
 };
 
+/* OCT buttons move by a semitone only while KNOB BANK owns the gesture.
+ * Pressing both resets the offset. Neither action retunes a held note. */
+static inline int live_key_step(int current, unsigned up, unsigned both)
+{
+    if (both) return 0;
+    int next = current + (up ? 1 : -1);
+    return next < -12 ? -12 : next > 12 ? 12 : next;
+}
+
 /* Return the destination in the 128-slot library, never wrap a bank.
  * A signed encoder step changes the same ordinal in the requested bank. */
 static inline unsigned live_program(unsigned current, unsigned bank, int delta)

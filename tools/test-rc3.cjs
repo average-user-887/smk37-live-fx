@@ -89,7 +89,7 @@ for (const target of [0,1,2,3,0]) {
   tick(930);
   if (target >= 2) assert.deepEqual(frame(), first);
   else assert.notDeepEqual(frame(), first);
-  // All positions, including five empty 808 slots, must track their own pad.
+  // All positions, including the five alternate 808 pitches, must track their own pad.
   for (let id=0; id<16; id++) {
     const initial = frame();
     hit(id, 117);
@@ -117,18 +117,16 @@ for (const target of [0,1,2,3,0]) {
   hit(3,0); hit(4,0); tick(340);
   messages.length = 0;
   button(0,1); tap(2); button(0,0);
-  assert.deepEqual(frame(), Array(16).fill(0x070707));
-  hit(5,106); hit(5,0); tick(1200);
-  assert.deepEqual(frame(), Array.from({length:16}, (_,i)=>i===5?0x101010:0));
-  tap(1);
-  assert.deepEqual(frame(), Array(16).fill(0x070707));
+  assert.equal(e.sim_live_panel() & 3, 1);
+  tap(3); assert.equal(e.sim_live_panel() & 3, 2);
+  tap(3); assert.equal(e.sim_live_panel() & 3, 3);
   tap(2); tick(360);
   assert.ok(patchOn());
   assert.equal(mode(),target);
   assert.equal(revision(),before);
   assert.deepEqual(messages,[]);
 }
-console.log("PASS All four saved modes, single crest vs D1 shimmer, isolation, KNOB BANK and silent diagnostics");
+console.log("PASS All four saved modes, single crest vs D1 shimmer, isolation, KNOB BANK and silent shortcut guide");
 tap(10); turn(-1); assert.equal(mode(),0);
 turn(3); turn(1); assert.equal(mode(),3);
 const rev = revision();

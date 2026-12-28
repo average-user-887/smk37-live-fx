@@ -70,7 +70,7 @@ assert.equal(rgb(0),idle[0]);
 assert.notEqual(rgb(8),idle[8]);
 hit(8,0); tick(300);
 assert.deepEqual(frame(),idle);
-console.log("PASS all 16 pads including unsounded slots, velocity, glint, holds, independent releases");
+console.log("PASS all 16 pads velocity, glint, holds, independent releases");
 
 boot();
 const revision = e.sim_flash_revision();
@@ -118,8 +118,8 @@ console.log("PASS NOTE REPEAT step mode, GLOBE mixer, Home, panic and reboot");
 
 // MIDI regression coverage from 1ee627f with the RC2 lighting assertions.
 boot();
-// Default A01 pads route to T8 GROOVE_808 (channel 10 -> 0x99/0x89), 11 valid drums.
-const drumNotes = [36, 38, 41, 45, 48, 37, 39, 56, 49, 46, 42];
+// Default A01 pads route to T8 GROOVE_808 (channel 10 -> 0x99/0x89), 11 lanes and five alternate pitches.
+const drumNotes = [36, 38, 41, 45, 48, 37, 39, 56, 49, 46, 42, 35, 40, 43, 51, 44];
 for (let i = 0; i < 16; i++) {
   for (const v of [1, 64, 127]) {
     events.length = 0;
@@ -132,14 +132,10 @@ for (let i = 0; i < 16; i++) {
     hit(i, 0);
     tick(80);
     assert.ok(sum(rgb(i)) > sum(idle[i]));
-    if (i < 11) {
-      assert.deepEqual(events, [
+    assert.deepEqual(events, [
         [0, 0x99, drumNotes[i], v], [1, 0x99, drumNotes[i], v], [2, 0x99, drumNotes[i], v],
         [0, 0x89, drumNotes[i], 0], [1, 0x89, drumNotes[i], 0], [2, 0x89, drumNotes[i], 0]
-      ]);
-    } else {
-      assert.deepEqual(events, []);
-    }
+    ]);
   }
 }
 
@@ -155,7 +151,7 @@ assert.deepEqual(events, [
   [0, 0x89, 36, 0], [1, 0x89, 36, 0], [2, 0x89, 36, 0],
   [0, 0x89, 49, 0], [1, 0x89, 49, 0], [2, 0x89, 49, 0]
 ]);
-console.log("PASS 808 valid pads 1-11, silent unassigned 12-16, active RGB, independent releases");
+console.log("PASS 808 pads 1-11, alternate hits 12-16, active RGB, independent releases");
 
 // Switch pads to pitched T1 DX7 (channel 1 -> 0x90/0x80) and verify all 16 pads.
 boot();
@@ -174,54 +170,3 @@ for (let i = 0; i < 16; i++) {
   ]);
 }
 console.log("PASS pitched T1 DX7 routing across all 16 pads");
-
-// D1 exercises the regular physical dispatch entry points, no debug RPC.
-const solid = color => Array(16).fill(color);
-const spot = pad => solid(0).map((_, i) => i === pad ? 0x101010 : 0);
-const enter = () => { bank(1); tap(2); bank(0); };
-boot();
-const fxBefore = e.sim_live_effects(), flashBefore = e.sim_flash_revision();
-assert.ok(fxBefore & (1 << 16));
-enter();
-const fields = [0x070707, 0x0f0000, 0x000f00, 0x00000f, 0x0e0c00, 0];
-const sequence = [...fields.map(solid), ...Array.from({ length: 16 }, (_, i) => spot(i))];
-for (const expected of sequence) {
-  assert.deepEqual(frame(), expected);
-  tick(1024);
-}
-assert.deepEqual(frame(), sequence[0]);
-send(4, 0, -1); tick(180);
-assert.deepEqual(frame(), spot(15));
-for (const expected of sequence) {
-  send(4, 0, 1); tick(160);
-  assert.deepEqual(frame(), expected);
-}
-for (let i = 0; i < 16; ++i) {
-  hit(i, i + 20); tick(15); send(2, i, 80); tick(20);
-  hit(i, 0); tick(i === 3 ? 2500 : 20);
-  assert.deepEqual(frame(), spot(i));
-}
-send(4, 2, 1); send(4, 7, -1); send(7, 0, 0); send(7, 0, 127);
-tap(1);
-assert.deepEqual(frame(), sequence[0]);
-hit(4, 100); tap(2); hit(4, 0); tick(120);
-assert.deepEqual(frame(), idle);
-assert.equal(e.sim_live_effects(), fxBefore);
-assert.equal(e.sim_flash_revision(), flashBefore);
-assert.deepEqual(events, []);
-bank(1); assert.deepEqual(frame(), tracks); bank(0);
-assert.deepEqual(frame(), idle);
-console.log("PASS D1 automatic fields and chase, K1 wrap, isolation, exit, no writes or MIDI");
-
-boot();
-hit(0, 100); tick(10);
-enter();
-hit(0, 0); tick(40); hit(1, 84); hit(1, 0); tap(2); tick(300);
-assert.deepEqual(events, [
-  [0,0x99,36,100],[1,0x99,36,100],[2,0x99,36,100],
-  [0,0x89,36,0],[1,0x89,36,0],[2,0x89,36,0]
-]);
-assert.deepEqual(frame(), idle);
-enter(); e.sim_panic(); tick(350); assert.deepEqual(frame(), idle);
-boot(); enter(); boot(); assert.deepEqual(frame(), idle);
-console.log("PASS D1 held-note ownership, panic, startup and normal performance lighting");

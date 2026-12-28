@@ -22,7 +22,7 @@ The individual FM offsets are expanded voice fields. The six operator records ru
 * Select the built-in profile closest to the intended performance. Use the menus under each fader and knob to assign another target. Duplicate assignments are legal. After an encoder changes the value, a fader must pick up the new position.
 * Export JSON for the firmware build. A profile stores **assignments only**. Voice data, slider positions, preview values and learned host controller numbers are separate. A compiled map is the initial state at power-on. Hardware assignments made during play last for that session.
 * For DAW control, use FADER BANK. USB CC20–23 follow the selected track's MIDI output channel. Use the DAW's MIDI Learn feature for each control. Only live output with USB enabled can carry them. No value is sent by the toggle itself. An unconnected USB destination cannot acknowledge reception.
-* For manual binding, hold KNOB BANK (SHIFT on the RC1 LCD) first. Turn the matching parameter knob to select a fader target. Add FADER BANK to select a knob target. Release both before playing. This changes neither the current timbre nor storage.
+* For manual binding, hold KNOB BANK first. Turn the matching parameter knob to select a fader target. Add FADER BANK to select a knob target. Release both before playing. This changes neither the current timbre nor storage.
 
 The fields are `version` (integer 1), `name` (1–32 ASCII letters, digits, spaces, plus, underscore or hyphen), `quick` and `fx` (exactly eight known keys each). Both arrays place four faders before four knobs. Use a [supplied preset](../pc/profiles/) as a starting point. The build tool discards the name and compiles exactly 16 IDs.
 
@@ -32,6 +32,6 @@ The [codec](../pc/profile-codec.js) is a pure encoder/decoder. The test harness 
 
 The custom OPEN application supports command `0x3e` inside the existing USB frame. A query has an empty payload. A RAM replacement carries the three ASCII bytes `LFX`, the version byte 1 and the 16 IDs. All IDs, the version and the complete size are validated before applying. A successful response returns the active map. Names and user content stay on the PC. Each new transaction needs a fresh token because OPEN caches retries.
 
-RC4 also recognizes the separate five-byte [temporary LED test](architecture.md#rc4-temporary-light-tests) in the USB application. The dedicated light bench uses this payload only after confirming the Pro build. It never uses the profile setter. A diagnostic session blocks profile replacements.
+RC5 accepts the existing profile query and physically armed replacement. The five-byte RC4 light command has been removed. The [dispatcher test](../tools/test-rc5.cjs) verifies rejection without changing the map.
 
 Profile writes require a physical KNOB BANK + FADER BANK hold on a performance surface. Transfers in progress block writes. The custom command is discarded on non-USB transports. The stock application does not implement this extension. **Do not probe a generic loader or unknown device.** The vendor warns that a loader can interpret the manufacturer byte as a download command. See the [upstream workbench](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/WebUpdate.js#L646). A device name alone is insufficient to identify a running custom application.

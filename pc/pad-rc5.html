@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SMK-37 Pro · Live FX RC5 · Performance panel</title>
+<link rel="stylesheet" href="pad-rc5.css">
+</head>
+<body>
+<main id="instrument">
+  <header>
+    <div><p class="eyebrow"><i aria-hidden="true"></i>SMK-37 PRO &nbsp; / &nbsp; LIVE FX RC5</p>
+      <h1>Performance panel</h1></div>
+    <div class="identity"><strong>Silent simulator</strong><span id="build">Starting…</span></div>
+  </header>
+  <fieldset id="panel" disabled aria-label="Virtual SMK-37 Pro">
+    <div class="lighting">
+      <div><h2>Pad lights</h2><p>GLOBE · K6</p></div>
+      <div id="looks" role="group" aria-label="Light layout">
+        <button data-mode="0" aria-pressed="false"><i aria-hidden="true"></i>Split rows</button>
+        <button data-mode="1" aria-pressed="false"><i aria-hidden="true"></i>Together</button>
+        <button data-mode="2" aria-pressed="false"><i aria-hidden="true"></i>Rainbow glow</button>
+        <button data-mode="3" aria-pressed="false"><i aria-hidden="true"></i>D1 shimmer</button>
+      </div>
+    </div>
+    <div class="chassis">
+      <section class="display" aria-label="Keyboard screen">
+        <div class="label"><strong id="patch">PATCH</strong><span id="track"></span></div>
+        <div class="bezel"><canvas id="lcd" width="240" height="240" aria-label="Live 240 by 240 firmware LCD"></canvas></div>
+      </section>
+      <div class="matrix">
+        <div class="label"><strong id="rowName">808 PADS</strong><span id="padHelp">Q – I &nbsp; / &nbsp; A – K</span></div>
+        <div id="pads" role="group" aria-label="Sixteen velocity-sensitive pads"></div>
+      </div>
+      <div class="readout" role="status" aria-live="polite">
+        <span id="lastPad">Play a pad</span>
+        <span id="level"></span>
+        <span id="guidePage"></span>
+      </div>
+      <div id="piano" role="group" aria-label="Piano keys. Play the center octave with number keys 1 to 8."></div>
+    </div>
+    <div class="controls">
+      <section>
+        <div class="line"><h2><label for="velocity">Velocity</label></h2><output id="strength" for="velocity">96</output></div>
+        <input type="range" min="1" max="127" value="96" step="1" id="velocity">
+        <div class="rangeEnds"><span>Soft · 1</span><span>127 · Hard</span></div>
+      </section>
+      <section>
+        <div class="line"><h2>Key shift</h2><output id="shift" aria-live="polite">0 st</output></div>
+        <div class="actions">
+          <button id="minus" aria-label="Lower the keys by one semitone">−1</button>
+          <button id="zero" aria-label="Reset key shift to zero">Reset</button>
+          <button id="plus" aria-label="Raise the keys by one semitone">+1</button>
+        </div>
+        <p>KNOB BANK + OCT− or OCT+. Both reset.</p>
+      </section>
+      <section>
+        <div class="line"><h2>Shortcuts</h2><span id="bankState">Hold B or click to latch</span></div>
+        <div class="actions">
+          <button id="bank" aria-keyshortcuts="B" aria-pressed="false">KNOB BANK</button>
+          <button id="guide" aria-pressed="false">← Pin guide</button>
+          <button id="next" disabled>Next →</button>
+        </div>
+        <p id="guideHint">Hold KNOB BANK and tap ← to pin the guide.</p>
+      </section>
+    </div>
+    <div class="bar">
+      <button id="home" hidden>Return to T1 · PATCH</button>
+      <button id="restart">Save lights &amp; restart</button>
+      <button id="release" aria-keyshortcuts="Escape">Release all <kbd>Esc</kbd></button>
+    </div>
+  </fieldset>
+  <div id="warning" role="alert" hidden></div>
+  <details>
+    <summary>Playing tips &amp; pad map</summary>
+    <div class="tips">
+      <div><h2>Play</h2>
+        <p>Use <kbd>Q W E R T Y U I</kbd> and <kbd>A S D F G H J K</kbd> for the two pad rows. Play the piano with <kbd>1</kbd> through <kbd>8</kbd>. You can hold several notes together.</p>
+        <p>Pad labels show the 808 sound and pitch number. Pads 12–16 use alternate pitches for the sounds on 01, 02, 03, 09 and 11. Changing key shift leaves pad pitches alone.</p>
+      </div>
+      <div><h2>Control</h2>
+        <p>Hold <kbd>B</kbd> or click <b>KNOB BANK</b>. The upper pads select tracks. The lower pads toggle mute. Release the bank to play. If a track leaves PATCH, use <b>Return to T1</b>.</p>
+        <p>While on PATCH, hold <kbd>B</kbd> and tap <kbd>←</kbd> to pin the guide. Tap <kbd>→</kbd> to cycle Play, FX and Pads. Tap <kbd>←</kbd> to exit. You can play with the guide open.</p>
+      </div>
+      <div><h2>Adjust</h2>
+        <p>Hold <kbd>B</kbd> and tap <kbd>−</kbd> or <kbd>=</kbd> to shift one semitone, up to 12 in either direction. Hold both with <kbd>B</kbd> to reset.</p>
+        <p>The lighting buttons use GLOBE and K6, then return to PATCH. A soft restart checks the saved layout. Reloading this page clears the simulator’s memory.</p>
+      </div>
+    </div>
+  </details>
+  <footer>Offline · The simulator renders the LCD and pad values. Screen glow is illustrative. No physical device connection.</footer>
+</main>
+<!-- RC5-MODULE -->
+<script src="pad-rc5.js"></script>
+</body>
+</html>

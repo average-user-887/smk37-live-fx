@@ -9,11 +9,11 @@ import pack_labels
 
 class Captions(unittest.TestCase):
     def test_short_name_beside_long_name(self):
-        row = '{"SQUARE",   "SINE",     "S/HOLD"};'
+        row = '{"SQUARE", "FM",   "SINE", "OFF",     "S/HOLD"};'
         tokens = [m.group() for m in pack_labels.TOKEN.finditer(row)]
-        self.assertEqual(tokens, ['"SQUARE"', '"SINE"', '"S/HOLD"'])
+        self.assertEqual(tokens, ['"SQUARE"', '"FM"', '"SINE"', '"OFF"', '"S/HOLD"'])
         self.assertEqual([x for x in tokens if pack_labels.TEXT.fullmatch(x)],
-                         ['"SQUARE"', '"S/HOLD"'])
+                         ['"SQUARE"', '"SINE"', '"OFF"', '"S/HOLD"'])
 
 
     def test_caption_copies_repeat_deterministically(self):

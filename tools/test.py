@@ -16,6 +16,8 @@ def main():
     cc.add_argument("--cc", default=os.environ.get("CC", "cc"), help="C99 compiler executable")
     cc.add_argument("--zig", type=Path, help="Zig 0.14.1 executable, limited to two jobs")
     parser.add_argument("--open", type=Path, help="Prepared OPEN tree for the dispatcher test")
+    parser.add_argument("--compare-chords", action="store_true",
+                        help="Check all pitch-class sets against the PC editor with Node.js")
     args = parser.parse_args()
     cases = [
         ("intent", ["src/live_fx_intent.c", "tests/test_live_fx_intent.c"]),
@@ -30,7 +32,7 @@ def main():
     if args.open:
         app = args.open.resolve() / "app"
         for name, origin in [("live_faders.c", "src"), ("live_faders.h", "src"),
-                             ("live_panel.h", "src"), ("live_pad_lights.h", "src"), ("live_pad_test.h", "src"), ("live_tone.h", "src"), ("live_notes.c", "src"), ("live_notes.h", "src"),
+                             ("live_panel.h", "src"), ("live_pad_lights.h", "src"), ("live_tone.h", "src"), ("live_notes.c", "src"), ("live_notes.h", "src"),
                              ("live_faders.inc", "adapter/app"), ("live_labels.h", "adapter/app")]:
             if (app / name).read_bytes() != (ROOT / origin / name).read_bytes():
                 raise SystemExit("Prepared tree is stale. Use prepare.py with a new output directory.")
@@ -46,9 +48,9 @@ def main():
             includes = ["-Isrc", "-Iadapter/app"]
             if name == "rgb":
                 # Use the exact target declarations and functions with register doubles.
-                from prepare import RC4_PATCHED
+                from prepare import PATCHED
                 board = (app / "board/panel.c").read_bytes()
-                if hashlib.sha256(board).hexdigest() != RC4_PATCHED["app/board/panel.c"]:
+                if hashlib.sha256(board).hexdigest() != PATCHED["app/board/panel.c"]:
                     raise SystemExit("Prepared RGB driver does not match the reviewed patch.")
                 region = board[board.index(b"enum { RGB_RESET"):board.index(b"/* PH8")]
                 body = board[board.index(b"void smk37_rgb_set("):]
@@ -69,6 +71,8 @@ def main():
                 cmd = [args.cc, *flags, *includes, *sources, "-o", str(binary)]
             subprocess.run(cmd, check=True, cwd=ROOT)
             subprocess.run([str(binary)], check=True, cwd=ROOT)
+            if name == "notes" and args.compare_chords:
+                subprocess.run(["node", "tools/test-chord-match.cjs", str(binary)], check=True, cwd=ROOT)
             print(f"{name} passed", flush=True)
     print(f"{len(cases)} host suites passed. No hardware exercised.")
 

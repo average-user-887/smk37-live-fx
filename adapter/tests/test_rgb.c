@@ -7,7 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "live_pad_lights.h"
-#include "live_pad_test.h"
 
 #define BIT(n) (1U << (n))
 static struct { volatile uint32_t CON, BAUD, BUF, ADR, CNT; } spi;
@@ -15,11 +14,9 @@ static struct { volatile uint32_t CON1; } map;
 #define JL_IOMAP (&map)
 #define JL_SPI1 (&spi)
 enum { REST = (1U<<17) | (1U<<7), ACK = BIT(14) };
-uint8_t live_led_step, live_light_mode;
-static uint32_t now, fm1_lcd_timeouts;
+static uint32_t fm1_lcd_timeouts;
 static unsigned deselected, waits, sent, fenced, fail;
 static int pending;
-static uint32_t fm1_millis(void) { return now; }
 static int fm1_screen_pending(void) { return pending; }
 static void fm1_lcd_deselect(void)
 {
@@ -125,25 +122,10 @@ int main(void)
         service(); verify(expected);
     }
     puts("PASS 695 black ticks per 4.8 s per row, no shared blackout in Split Rows");
-    for(unsigned phase=24;phase<28;phase++) {
-        live_led_step=(uint8_t)(phase|LED_REMOTE);
-        for(unsigned i=0;i<16;++i) {
-            expected[i]=((i>=8)==(phase>=26)) ? 14U+(phase&1U) : 0U;
-            assert(live_led_pixel(live_led_step,i)==expected[i]);
-            smk37_rgb_set(i,expected[i]);
-        }
-        service();verify(expected);
-        unsigned prior=sent;
-        now+=32; service(); assert(sent==prior+1);
-        now+=31; service(); assert(sent==prior+1);
-        now+=1; service(); assert(sent==prior+2);
-        verify(expected);
-    }
-    live_led_step=LED_HOLD|LED_BITS;
+    /* Unchanged steady fields must not cause repeated transfers. */
     unsigned prior=sent;
-    now+=1000;service();assert(prior==sent);
-    now=UINT32_MAX-1;live_led_step=LED_BITS;service();
-    now+=32;service();assert(sent==prior+2);
+    for (unsigned i=0; i<128; ++i) service();
+    assert(sent==prior);
     puts("PASS SPI1 256-byte reset, LCD deferral, timeout recovery, GRB order and 38,400 Split Rows ticks");
     return 0;
 }

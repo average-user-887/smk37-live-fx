@@ -14,6 +14,7 @@ typedef struct {
 int live_move(live_pickup *state, unsigned position, unsigned current, unsigned maximum);
 unsigned live_position(unsigned current, unsigned maximum);
 unsigned smk37_live_page(void);
+int smk37_patch_home(void);
 void live_begin_scan(void);
 /* RAM-only, modulo 256. Physical play requests, SDK-accepted BLE attacks,
  * SDK-rejected attacks and the current output gate, low byte first. */
@@ -31,6 +32,8 @@ int live_midi_local(const uint8_t *m, size_t n, uint32_t *routes);
 const char *live_target_label(unsigned index);
 const char *live_keys(void);
 extern unsigned live_latched, live_daw;
+extern uint8_t live_light_mode, live_guide, live_pad_id, live_pad_velocity, live_pad_note;
+extern int8_t live_key_shift;
 void live_daw_send(unsigned track, unsigned cc, unsigned value);
 unsigned live_binding(unsigned slot);
 struct groove_view;

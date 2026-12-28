@@ -6,6 +6,20 @@ const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const path = require("node:path");
 
+test("the shortcut sheet lists the hardware guide, transpose limits and 808 sound pairs", () => {
+  const markup = require("node:fs").readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const text = markup.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  assert.match(text, /KNOB BANK alone for help and track colors/);
+  assert.match(text, /Hold KNOB BANK first, tap ← , then let go.*→ to cycle.*← to exit/);
+  assert.match(text, /KNOB BANK \+ OCT − \/ OCT \+ .*one semitone/);
+  assert.match(text, /KNOB BANK \+ both OCT Reset to zero/);
+  assert.match(text, /new pitched keyboard notes in PATCH only \(±12 semitones\)/);
+  assert.match(text, /Pad 12 13 14 15 16 MIDI 35 40 43 51 44 Sound 01 02 03 09 11/);
+  assert.match(text, /last pad, MIDI note and velocity/);
+  const ids = Array.from(markup.matchAll(/\sid="([^"]+)"/g), match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, "Unique button and label IDs");
+});
+
 const html = process.env.LIVE_FX_HTML;
 test("Live FX single-file editor", {
   skip: !html && "Set LIVE_FX_HTML to a local editor bundle",
@@ -53,8 +67,8 @@ test("Live FX single-file editor", {
     await click("#help");
     assert.equal(await guide.isVisible(), true);
     const hardware = guide.locator(".sheet-panel.hardware");
-    assert.match(await hardware.locator(".sheet-tip").innerText(), /KNOB BANK.*[\s\S]*SHIFT/);
-    assert.equal(await hardware.locator("dt kbd").filter({hasText: /^KNOB BANK$/}).count(), 6);
+    assert.match(await hardware.locator(".sheet-tip").innerText(), /KNOB BANK first, tap ←, then let go/);
+    assert.ok(await hardware.locator("dt kbd").filter({hasText: /^KNOB BANK$/}).count() >= 8);
     assert.equal(await hardware.locator("dt kbd").filter({hasText: /^SHIFT$/}).count(), 0);
     assert.equal(await page.textContent("#guide-input"), "No input selected");
     await page.keyboard.press("Tab");
@@ -201,6 +215,41 @@ test("Live FX single-file editor", {
         await checkShift(true);
         await page.keyboard.up("Space");
         await checkShift(false);
+        if ((await state()).panelAvailable) {
+          const pads = page.locator("#pad-grid button");
+          assert.equal(await pads.count(), 16);
+          await click("#guide-left");
+          assert.equal((await state()).guidePage, 1);
+          await page.keyboard.press("ArrowRight");
+          assert.equal((await state()).guidePage, 2);
+          await click("#guide-right");
+          assert.equal((await state()).guidePage, 3);
+          await click("#guide-left");
+          assert.equal((await state()).guidePage, 0);
+          await click("#oct-plus");
+          assert.equal((await state()).keyShift, 1);
+          const pad = pads.nth(11);
+          await pad.focus();
+          await page.keyboard.down("Space");
+          assert.deepEqual((await state()).heldPads, [12]);
+          assert.deepEqual((await state()).lastPad, { id: 12, note: 35, velocity: 96 });
+          await page.keyboard.up("Space");
+          assert.deepEqual((await state()).heldPads, []);
+          await pad.hover();
+          await page.mouse.down();
+          assert.deepEqual((await state()).heldPads, [12]);
+          await page.mouse.move(1, 1);
+          await page.mouse.up();
+          assert.deepEqual((await state()).heldPads, []);
+          await click("#oct-reset");
+          assert.equal((await state()).keyShift, 0);
+          await click("#panel-patch");
+          assert.equal(await page.locator("#oct-plus").isDisabled(), true);
+          assert.equal(await page.locator("#guide-left").isDisabled(), true);
+          await click("#panel-patch");
+          assert.equal((await state()).latched, true);
+          assert.equal((await state()).audible, false);
+        }
         if ((await state()).portsAvailable) {
           assert.equal((await state()).usb, true);
           assert.equal((await state()).ble, true);
@@ -254,6 +303,13 @@ test("Live FX single-file editor", {
     for (const width of [1366, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 768 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      if ((await state())?.panelAvailable) {
+        await click("#sim-screen");
+        const dialog = page.locator("#screen-dialog");
+        assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), "Fit panel at " + width);
+        await page.keyboard.press("Escape");
+        await page.waitForSelector("#zoom-screen #sim-lcd");
+      }
     }
     if (await state()) {
       await click("#simulate");

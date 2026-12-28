@@ -89,27 +89,7 @@ const char *live_target_label(unsigned index)
 int live_profile(const uint8_t *input, unsigned n, uint8_t *out, unsigned *length)
 {
     static const uint8_t tag[4] = {'L','F','X',1};
-    /* RC4. The existing transport gates command 3e to USB and rejects busy
-     * transfers. Five-byte LED4 requests cannot change profile data. */
-    if (n == 5 && !memcmp(input, "LED4", 4)) {
-        unsigned mode = input[4];
-        if (mode == LED_WHITE) {
-            if (live_led_step || !live_latched || physical_buttons || step_pads || panel.keys)
-                return -1;
-            for (unsigned i = 0; i < 53; ++i)
-                if (held_notes[i].note < 128) return -1;
-        } else if (!(live_led_step & LED_REMOTE) || (mode && mode != LED_BITS &&
-                   mode != LED_GLOW && mode != LED_TRACKS && mode != LED_ROWS)) return -1;
-        live_led_step = mode ? (uint8_t)(LED_REMOTE | mode) : 0;
-        live_led_start = fm1_millis();
-        out[0] = (uint8_t)mode;
-        out[1] = live_light_mode;
-        out[2] = (uint8_t)smk37_screen_track();
-        *length = 3;
-        return 0;
-    }
     if (n) {
-        if (live_led_step & LED_REMOTE) return -1;
         unsigned current_page = smk37_live_page();
         if (n != 20 || memcmp(input, tag, 4) || physical_buttons != 3 ||
             !current_page || current_page > LIVE_PLAY) return -1;
@@ -286,7 +266,7 @@ static void live_voice(unsigned id, int value)
 /* Coalesce only sound-shaping controls. Do not delay key / pad releases,
  * transport, the master outside PATCH, or either wheel. */
 static struct {
-    unsigned active, latched, changed, mask;
+    unsigned active, latched, changed, mask, bank_down;
     int data[12];
 } live_batch;
 
@@ -294,6 +274,7 @@ void live_begin_scan(void)
 {
     live_batch.mask = live_batch.changed = 0;
     live_batch.latched = live_latched;
+    live_batch.bank_down = physical_buttons & 1U;
     live_batch.active = 1;
 }
 

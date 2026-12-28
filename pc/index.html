@@ -127,20 +127,54 @@
                 <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>
               </button>
             </div>
-            <button type="button" id="large-screen" class="close" aria-label="Return to controls"></button>
-            <p id="sim-port-help">These links are simulated. PC MIDI is separate. In PATCH, hold KNOB BANK for help.</p>
+            <div class="screen-deck">
+              <div class="screen-lcd">
+                <button type="button" id="large-screen" class="close" aria-label="Return to controls"></button>
+                <div id="screen-links"></div>
+                <p id="sim-port-help">USB and BLE are simulated. PC MIDI is separate.</p>
+              </div>
+              <section id="pro-controls" aria-labelledby="panel-title" hidden>
+                <div class="panel-top">
+                  <h3 id="panel-title">Performance</h3>
+                  <button type="button" id="panel-patch" aria-pressed="false" title="Toggle performance mode (P)">PATCH off</button>
+                </div>
+                <p id="panel-hint">Pin and OCT hold KNOB BANK for you. Hold KNOB BANK alone for help and track colors.</p>
+                <div id="panel-guide" class="panel-row" role="group" aria-label="Onboard guide">
+                  <button type="button" id="guide-left">← Pin guide</button>
+                  <output id="guide-page" aria-label="Guide page">Guide off</output>
+                  <button type="button" id="guide-right" disabled>Next →</button>
+                </div>
+                <div class="panel-row" role="group" aria-label="Pitch of new PATCH keyboard notes">
+                  <button type="button" id="oct-minus" aria-label="Down one semitone" title="KNOB BANK + OCT −">OCT −</button>
+                  <button type="button" id="oct-reset" title="KNOB BANK + both OCT buttons">
+                    <span id="oct-value">0 st</span> <span>Reset</span>
+                  </button>
+                  <button type="button" id="oct-plus" aria-label="Up one semitone" title="KNOB BANK + OCT +">OCT +</button>
+                </div>
+                <p class="panel-key-note">±12 semitones for new pitched keys in PATCH. Held notes, pads and drum or sample keys stay unchanged.</p>
+                <div class="panel-top pad-heading">
+                  <h3>808 pads</h3>
+                  <output id="last-pad" aria-label="Last pad">Play a pad</output>
+                </div>
+                <div id="pad-grid" role="group" aria-label="Virtual pads"></div>
+                <label class="pad-velocity">Velocity
+                  <input id="pad-velocity" type="range" min="1" max="127" value="96" aria-label="Pad velocity">
+                  <output id="pad-strength" for="pad-velocity">96</output>
+                </label>
+              </section>
+            </div>
           </dialog>
           <div class="sim-telemetry">
             <div class="sim-title"><span class="light"></span><h2>Simulated</h2></div>
-            <div id="sim-screen"></div>
+            <button type="button" id="sim-screen" aria-haspopup="dialog" aria-controls="screen-dialog"></button>
             <div id="sim-switches" role="group" aria-label="Simulated links and onboard help">
               <button type="button" id="sim-usb" aria-pressed="true" aria-label="Simulated USB link">USB</button>
               <button type="button" id="sim-ble" aria-pressed="true" aria-label="Simulated Bluetooth LE link">BLE</button>
-              <button type="button" id="sim-shift" aria-pressed="false" aria-label="Hold KNOB BANK for onboard PATCH shortcuts">KNOB BANK<span aria-hidden="true">?</span></button>
+              <button type="button" id="sim-shift" aria-pressed="false" aria-label="Hold KNOB BANK for onboard shortcuts and track colors">KNOB BANK<span aria-hidden="true">?</span></button>
             </div>
             <div id="sim-caption" class="sim-caption">Pickup targets</div>
             <div id="sim-targets" aria-label="Fader pickup targets"></div>
-            <p>Hold KNOB BANK for help on PATCH.</p>
+            <p>Hold KNOB BANK for help in PATCH.</p>
           </div>
         </section>
         <div class="strip-group rotaries">
@@ -282,20 +316,27 @@
             </svg>
             SMK-37 Pro <span>Hardware</span>
           </h3>
-          <p class="sheet-tip">Hold <kbd>KNOB BANK</kbd> for help and pad colors.<br>Release it to play. RC1 shows SHIFT on its display.</p>
+          <p class="sheet-tip">Hold <kbd>KNOB BANK</kbd> alone for help and track colors. Release to return.
+            <strong>Pin the guide with PATCH on</strong>
+            Hold <kbd>KNOB BANK</kbd> first, tap <kbd>←</kbd>, then let go. Use <kbd>→</kbd> to cycle through Play, FX and Pads. Press <kbd>←</kbd> to exit.
+          </p>
           <dl>
             <div><dt><kbd>PATCH</kbd></dt><dd>Toggle performance</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>K5–K8</kbd></dt><dd>Assign faders F1–F4</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>FADER BANK</kbd> + <kbd>K5–K8</kbd></dt><dd>Assign knobs K5–K8</dd></div>
+            <div><dt><kbd>KNOB BANK</kbd> + <kbd>OCT −</kbd> / <kbd>OCT +</kbd></dt><dd>Step down or up one semitone in PATCH</dd></div>
+            <div><dt><kbd>KNOB BANK</kbd> + <kbd>both OCT</kbd></dt><dd>Reset to zero in PATCH by pressing both together</dd></div>
+            <div><dt><kbd>KNOB BANK</kbd> + <kbd>K5–K8</kbd></dt><dd>Assign PATCH faders F1–F4</dd></div>
+            <div><dt><kbd>KNOB BANK</kbd> + <kbd>FADER BANK</kbd> + <kbd>K5–K8</kbd></dt><dd>Assign PATCH knobs K5–K8</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>PATCH</kbd></dt><dd>Choose a source</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>PAD 1–8</kbd></dt><dd>Select a track</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>PAD 9–16</kbd></dt><dd>Mute or unmute a track</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>SEQ</kbd></dt><dd>Open MIDI settings</dd></div>
             <div><dt><kbd>FADER BANK</kbd></dt><dd>Toggle USB CC 20–23</dd></div>
-            <div><dt><kbd aria-label="Left arrow">←</kbd></dt><dd>Return to HOME</dd></div>
+            <div><dt><kbd aria-label="Left arrow">←</kbd></dt><dd>Return to HOME with the guide closed</dd></div>
           </dl>
+          <p class="sheet-note">Transpose affects new pitched keyboard notes in PATCH only (±12 semitones). Held notes, pads and drum or sample keys keep their pitch.</p>
         </section>
 
+        <div class="sheet-stack">
         <section class="sheet-panel computer" aria-labelledby="computer-title">
           <h3 id="computer-title">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
@@ -312,14 +353,27 @@
             <div><dt><kbd>P</kbd></dt><dd>Toggle PATCH</dd></div>
             <div><dt><kbd>Z</kbd> / <kbd>X</kbd></dt><dd>Shift octave down / up</dd></div>
             <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Move between piano keys</dd></div>
-            <div><dt><kbd>Enter</kbd> / <kbd>Space</kbd></dt><dd>Play the focused key</dd></div>
+            <div><dt><kbd>Enter</kbd> / <kbd>Space</kbd></dt><dd>Play a focused key or virtual pad</dd></div>
             <div><dt><kbd>↓</kbd> / <kbd>↑</kbd></dt><dd>Adjust a focused control</dd></div>
             <div><dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Jump to minimum / maximum</dd></div>
             <div><dt><kbd>Tab</kbd></dt><dd>Move to the next control</dd></div>
             <div><dt><kbd>?</kbd></dt><dd>Open this sheet</dd></div>
-            <div><dt><kbd>Esc</kbd></dt><dd>Close help, cancel Learn or clear notes in the editor</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Close a dialog, cancel Learn or clear notes</dd></div>
           </dl>
         </section>
+        <section class="sheet-pads" aria-labelledby="pads-title">
+          <h3 id="pads-title">808 alternate pitches</h3>
+          <p>Count from the LCD end. Each alternate pad shares a sound with the pad in the last row.</p>
+          <table aria-label="808 alternate pad pitches">
+            <thead><tr><th scope="col">Pad</th><th scope="col">12</th><th scope="col">13</th><th scope="col">14</th><th scope="col">15</th><th scope="col">16</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">MIDI</th><td>35</td><td>40</td><td>43</td><td>51</td><td>44</td></tr>
+              <tr><th scope="row">Sound</th><td>01</td><td>02</td><td>03</td><td>09</td><td>11</td></tr>
+            </tbody>
+          </table>
+          <p>The LCD shows the last pad, MIDI note and velocity.</p>
+        </section>
+        </div>
       </div>
       <section class="sheet-input" aria-labelledby="input-title">
         <div><h3 id="input-title">MIDI input</h3><span id="guide-input" role="status">No input selected</span></div>
@@ -329,12 +383,13 @@
         <summary>Bindings, presets &amp; playing tips</summary>
         <div>
           <p><strong>PATCH</strong> lets K1–K4 browse four banks of 32 voices. F1–F4 share the Track FX faders. K5–K8 share the DX7 Quick knobs. The plain editor previews your selection.</p>
-          <p><strong>Bindings</strong> are set under each control. Drag up or down to adjust values. Global effects apply to all tracks. Mono applies to FM voices.</p>
+          <p><strong>Hardware bindings</strong> use K5–K8 in PATCH and K1–K4 in PARA (Quick) or FX. Hold KNOB BANK and turn a knob to assign its fader. Add FADER BANK to assign the knob itself.</p>
+          <p><strong>Editor bindings</strong> are set under each control. Drag up or down to adjust values. Global effects apply to all tracks. Mono applies to FM voices.</p>
           <p><strong>Save as</strong> keeps both binding pages in this browser. Export JSON saves a portable copy. Control values and learned CC links stay in this session.</p>
           <p><strong>Connect MIDI</strong> and select an input. Click Learn, then move an absolute CC control. Click its linked CC to unlink. The editor never writes to the hardware.</p>
           <p><strong>Hold</strong> sustains local notes. Opening help releases them. Click the note range to enlarge the middle octave. Chord names are suggestions, especially for inversions.</p>
           <p id="sim-guide" hidden><strong>Virtual Pro</strong> responds to C3–C6. Move faders across the gold marks for pickup. The speaker enables low-level sound. Clear or leaving the tab mutes it. Reset values restarts the simulation.</p>
-          <p id="link-guide" hidden><strong>Virtual links</strong> change only the simulated LCD. Toggle USB or BLE, or hold KNOB BANK in PATCH for shortcuts. Use Space or Enter on the focused KNOB BANK button. Click the LCD to enlarge it. PC MIDI input is independent.</p>
+          <p id="link-guide" hidden><strong>Virtual panel</strong> opens when you click the LCD. Hold the focused KNOB BANK button with Space or Enter. On supported builds, try the guide, semitone controls and pads. USB and BLE switches affect the simulation only.</p>
         </div>
       </details>
     </div>
