@@ -95,7 +95,8 @@ assert.deepEqual(fx(), [64,47]);
 assert.equal(project()[2048+11+209], 0x8f);
 tap(12);
 assert.ok(patchOn());
-turn(4, saved[134] > 0 ? -1 : 1);
+turn(4,1);
+turn(0, saved[134] > 0 ? -1 : 1);
 assert.notEqual(patch()[134], saved[134]);
 key(12,0);
 const events = drain();
@@ -305,17 +306,21 @@ assert.deepEqual(notesOnly(drain(),2),[[2,128,60,0]]);
 assert.deepEqual(meter(),[2,2,0,0]);
 console.log("PASS physical pad CH10 and held key release across BLE clock congestion");
 
-// The unlatched K8 is the master. Octave and ordinary transport must never
-// transfer a sound edit to that global gain by accident.
+// K8 is always master. Only PATCH SOUND K4 adjusts the track level.
 for (const id of [4,5,6,16,17]) {
   boot();
-  const master = e.sim_smk37_state() >>> 16;
   const level = read()[10];
   tap(id);
-  assert.ok(patchOn(), "PATCH lost after button " + id);
+  if(id===17)assert.deepEqual([read()[1],read()[4],read()[14]],[1,1,1]);
+  else assert.ok(patchOn(), "PATCH lost after button " + id);
   turn(7,-8);
-  assert.equal(e.sim_smk37_state() >>> 16,master);
-  assert.equal(read()[10],level-8);
+  assert.equal(e.sim_smk37_state() >>> 16,64);
+  assert.equal(read()[10],level);
+  if(id!==17){
+    turn(4,1);turn(3,-8);
+    assert.equal(read()[10],level-8);
+    assert.equal(e.sim_smk37_state() >>> 16,64);
+  }
 }
 for (const pad of [1,7]) {
   boot();

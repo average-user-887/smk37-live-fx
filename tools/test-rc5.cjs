@@ -36,7 +36,7 @@ const pad=(id,v)=>{send(3,id,v);tick(5)};
 const key=(id,v)=>{send(1,id,v);tick(5)};
 const read=()=>e.sim_live_panel();
 const offset=()=>((read()>>>2)&31)-12;
-const guide=()=>read()&3;
+const guide=()=>(read()&3) | ((read()>>>24)&4);
 const octave=()=>(e.sim_smk37_instruments()>>>14)&7;
 const patch=()=>!!(e.sim_live_effects() & (1<<16));
 const state=()=>new Uint8Array(e.memory.buffer,e.sim_state(),168);
@@ -78,7 +78,7 @@ console.log("PASS all 120 drum pairs, two release orders, three outputs, channel
 boot();
 const oct=octave(), revision=e.sim_flash_revision();
 open();tap(3);assert.equal(guide(),2);tap(3);assert.equal(guide(),3);
-tap(3);assert.equal(guide(),1);assert.equal(state()[1],0);
+tap(3);assert.equal(guide(),4);tap(3);assert.equal(guide(),1);assert.equal(state()[1],0);
 assert.deepEqual(events,[]);
 key(12,61);pad(15,107);tap(2);assert.equal(guide(),0);assert.ok(patch());
 pad(15,0);key(12,0);

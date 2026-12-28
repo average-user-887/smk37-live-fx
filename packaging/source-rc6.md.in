@@ -1,0 +1,18 @@
+# Live FX RC6 · corresponding source for SMK-37 Pro
+
+**Offline preview 040332b4.** This archive contains the editable project and the prepared source for the native application and WebAssembly simulator. It includes no compiled firmware or vendor binary. Hardware testing and recovery are still pending. The published RC5 installer belongs to a different revision.
+
+## Structure
+
+- Open [the project](project/README.md) for the controls, player’s guide, simulator, editor, four profiles, tests, changes to OPEN, and build scripts.
+- The [prepared application](source/) includes all 169 text inputs to the reference Pro build. Its upstream README documents the manufacturer’s release. [CHANGES.txt](CHANGES.txt) gives the Git revision, full build ID and changed file list.
+- [INPUTS.json](INPUTS.json) pins all 178 inputs. Nine unchanged SDK dependencies come from the manufacturer. The assembly script verifies the kit and the inputs before creating a new directory. It does not install firmware or access a device.
+
+## Reassemble offline
+
+1. Obtain the [original M-VAVE development kit](https://open.m-vave.com/releases/smk37/V01-fa2b726-07f2269d67d5/sources/SMK37-Open-V01-Development-Kit-07f2269d67d5.zip). Use Python 3.10 or later from a short ASCII-only path.
+2. Run `python assemble.py SMK37-Open-V01-Development-Kit-07f2269d67d5.zip pro-rc6`. The destination must be new.
+3. See [the build guide](project/docs/build.md) and [verification record](project/docs/verification.md) for the tools, output digests and tests. The reference build uses Windows PowerShell 5.1, the JieLi 2.5.3 toolchain and WASI SDK 27. The optional package uses a reserved future source URL for reproducibility. The URL is not a live release.
+4. To change the instrument, edit the project sources and regenerate a separate tree from the pinned [OPEN Git source](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db). The original candidate checks intentionally match only the reviewed inputs.
+
+The independent Live FX components are MIT licensed. The OPEN application and adapter are covered by GPLv3 with the vendor’s additional linking permission. SDK files and third-party material keep their own terms. Retain [the OPEN license](source/LICENSE.md), [the Live FX license](source/LIVE-FX-LICENSE.txt), [third-party notices](source/THIRD_PARTY.md) and individual notices.

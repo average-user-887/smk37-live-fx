@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Test two consecutive starts after copying only virtual user storage.
-// The first module must be RC5. Additional modules supply earlier storage layouts.
+// The first module must be RC6. Additional modules supply earlier storage layouts.
 'use strict';
 const fs = require('node:fs');
 const eq = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const modules = process.argv.slice(2);
-if (!modules.length) throw Error('Usage: node packaging/test-startup.cjs rc5.wasm [older.wasm ...]');
+if (!modules.length) throw Error('Usage: node packaging/test-startup.cjs rc6.wasm [older.wasm ...]');
 eq.equal(createHash('sha256').update(fs.readFileSync(modules[0])).digest('hex'),
-  'e61dea050058c070da7b210b27111664b9d377de487094f80f3ec616f2114974',
-  'Expected the reference RC5 simulator as the first argument');
+  'bbfe7e8e2b2855ee7412b8f1976172b988fab89f35f9fa5316efc48265701ce7',
+  'Expected the reference RC6 simulator as the first argument');
 
 function make(file) {
   const wasm = new WebAssembly.Module(fs.readFileSync(file));
@@ -41,7 +41,7 @@ const setups=[
   ['step pads',b=>{b.send(0,0,1);b.tap(7);b.send(0,0,0)}]];
 let checked=0;
 for (const [i, file] of modules.entries()) {
-  const parent = i === 0 ? 'RC5' : 'input ' + (i + 1);
+  const parent = i === 0 ? 'RC6' : 'input ' + (i + 1);
   const a=make(file);
   const b=make(modules[0]);
   for(const [page,start] of setups) {
@@ -55,7 +55,8 @@ for (const [i, file] of modules.entries()) {
       eq.equal(b.state()[9],0,'slot');
       eq.equal(b.state()[4],0,'stopped');
       eq.equal(b.state()[14],0,'no recording');
-      eq.equal(b.e.sim_live_panel() & 3,0,'guide');
+      eq.equal(b.e.sim_live_panel() & (3 | (1 << 26)),0,'guide');
+      eq.equal(b.e.sim_smk37_state()>>>16,129,'volume 016');
       eq.equal(((b.e.sim_live_panel()>>2)&31)-12,0,'SEMI');
       eq.equal(Buffer.compare(b.flash(),saved),0,'startup modified storage');
       ++checked;

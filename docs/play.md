@@ -1,62 +1,99 @@
-# Live FX RC5 · Player’s guide
+# Live FX RC6 · Playing the SMK-37 Pro
 
-**SMK-37 Pro** · [Quick start](../README.md) · [Control profiles](profiles.md) · [Install and recover](preflight.md)
+This is the guide for the **RC6 preview, build 040332b4**. The last hardware release is [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). Its controls differ. See [the RC5 shortcuts](#if-the-keyboard-still-runs-rc5) if you have not changed firmware.
 
-## Play the first sound
+## Record your first loop
 
-Start at low volume. Look for **PATCH SELECT** and **PATCH ON**, then play a key. The keyboard starts on A01 with the current A01 voice. The factory fallback is PIANO 1. PATCH stays on when you let go. Tap PATCH once to leave the layer, then once to bring it back. You can play without a computer.
+1. Start with the amplifier low. For headphones use the audio output. The MIDI OUT jack carries data. PATCH SELECT opens on A01 with master volume **016 / 127**. Turn **K8** from any playing page to adjust it. A digital level cannot predict headphone loudness.
+2. Tap **SEQ**. On page **1/7 PLAY**, turn **K2** down three clicks from 64 to **16**. Check **T1 KEYS**. Turn **K3** to hear a different FM voice as you play. K4 changes the internal tempo.
+3. **Hold SEQ PLAY, press SEQ REC and release both.** Either button can go first. Both must be down together. Watch **CNT 4 → 3 → 2 → 1**. Start when **REC** appears. This restarts the shared transport at step **01**. The keyboard only admits new local notes for the track in focus during this kind of take.
+4. Tap **SEQ REC** to finish the take and leave the loop playing. Tap **NOTE REPEAT** once. Check **T8 PADS**. Set **K2** to 16 there too. A pending length is marked **NEXT** until that track wraps.
+5. For a fresh count and a downbeat together, press **PLAY + REC** again. To join the running loop immediately, tap **REC** alone. Play the kit. Tap **REC** to finish. **PLAY** pauses. A single PLAY resumes a paused position.
 
-**Seeing PRESETS or the sequencer?** Tap **PATCH** alone once. From PRESETS, STEPS or MIX, this returns to the FM keyboard track and leaves step entry without loading a highlighted preset or starting playback. In the playing view, PATCH toggles the latch. A plain **←** handles normal navigation outside the guide. It can take you to PRESETS. Hold **KNOB BANK** first for a shortcut.
+![Count the beats, start on REC and tap REC again to keep the loop playing](images/rc6-count-in.png)
 
-If the keyboard track is no longer FM, PATCH picks the first available FM track. If the project has none, the LCD asks you to use **KNOB BANK + PATCH** to choose a source. The return shortcut does not overwrite your project. Leave an active editor or save dialog first. While the transport or external clock is active, timing information can replace the idle heading.
+A counted start preserves the pattern. A solo PLAY or REC tap takes effect when you release the button. New pitched input can replace the chord on the step you play. Drum hits add parts. The transport is shared, so the other tracks also return to their beginnings. For external MIDI clock, start the clock source first. The four-beat shortcut uses the engine’s existing clock and click. It leaves the page 3 count setting as you found it.
 
-![PATCH ON, held keys with a drum hit and the momentary KNOB BANK overlay](images/patch.png)
+## Choose a way to record
 
-These are RC5 simulator frames. The USB and BLE indicators describe the virtual session in these pictures. On the Pro, check the [link display](bluetooth.md) and the receiving device independently.
+| Starting point | Gesture | Result |
+| --- | --- | --- |
+| PATCH or overview | Tap SEQ REC | Open SEQ and start live recording on a fresh project. Keys and pads can layer together. |
+| PATCH, SEQ, MIX, FM Quick or EFFECTS | Overlap SEQ PLAY and SEQ REC | Restart with a four-beat count, then record the focused part. K6 or NOTE REPEAT moves the focus. |
+| Stopped in SEQ | Tap SEQ REC | STEP entry. Play a note, chord or group of pads. The last release advances one step. |
+| Playing with NO REC | Tap SEQ REC | Overdub keys and pads at the current position. |
+| Counting | Tap either REC or PLAY | Cancel the count and leave recording off. |
+| Recording live | Tap REC or PLAY | REC ends the take and keeps playback going. PLAY ends the take and pauses. |
+| Idle in SEQ | Hold KNOB BANK, tap NOTE REPEAT | Toggle the 16-step GRID. Do this after ending the take. REC returns to playable pads. |
+| Stopped in STEP | Turn K7 | Move the cursor and end step entry. Press REC to continue. |
+| Stuck notes | Hold ← and tap SEQ PLAY | Panic, stop and rewind. This also cuts held notes. |
 
-## Read notes and chords
+When you start an ordinary take with REC, the keys and pads keep their own track assignments. The default is **T1** for keys and **T8** for pads. Use **NOTE REPEAT** to switch which one the screen edits. In a counted take, the other local part waits until you move focus. This filter applies to new physical key and pad attacks. External MIDI and tracks sharing an input channel still follow OPEN routing. Use separate input channels for independent parts.
 
-Hold C, E and G together. **C C4 E4 G4** means a C major chord followed by its three keys in octave 4. Move the lowest C above the G to see **C/E**. A slash followed by a pitch names the bass. The screen uses sharps and uppercase names such as **MIN**, **MAJ7** and **MIN7B5**. The editor uses mixed case for the same chords.
+## Read the controls
 
-The display follows physically held pitched keys, including on the STEPS footer. Releasing a key removes it from the list even when the pedal sustains its sound. Drum hits have a separate line on PATCH. If a long note list ends in **+**, more notes are down.
+**K1–K4** match the four fields at the bottom of the LCD. **K5** changes the page on multi-page views. **K6** selects a track on the performance views. **K7** follows the screen. **K8** is master. A page may label a dedicated editing function, such as a character position or a slot.
 
-There are 26 exact shapes. They cover major, minor, diminished, augmented, sus2, sus4, 6, minor 6, 7, major 7, minor 7, minor-major 7, half-diminished, diminished 7, 7sus4, 7 flat 5, 7 sharp 5, add9, minor add9, 9, major 9, minor 9, 7 flat 9, 7 sharp 9, 6/9 and minor 6/9. Duplicate octaves count once for recognition. Ambiguous shapes favor a root in the bass, so C–E–G–A reads C6 and A–C–E–G reads A minor 7. Unrecognized combinations show the notes alone.
+| View | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| PATCH · Banks | A | B | C | D |
+| PATCH · Sound, default map | Algorithm | Feedback | Mono / Poly | Track level |
+| SEQ · Play | Track level | Length | FM voice, drum, sample slot or note | BPM |
+| SEQ · Rhythm/Rec | Swing | Click | Count-in | Length |
+| SEQ · Sync/Loop | Clock | BPM | Length | Clock input |
+| EFFECTS · Assigned, default map | Reverb time | Delay feedback | Return | Track level |
+| EFFECTS · Shared | Reverb time | Time / division | Feedback | Return |
+| EFFECTS · Delay | Sync | Time / division | BPM | Feedback |
 
-## Keep help on the screen
+The track level affects just one track. If K8 is above zero but the keyboard is quiet, check the selected track’s LEVEL, MUTE, SOLO, role and local routing. T6 and T7 start muted in the blank project. Hold **KNOB BANK** and tap pad **14** or **15** to unmute them.
 
-1. With **PATCH ON** and step mode off, hold **KNOB BANK**. The first help screen and track colors stay up while you hold it.
-2. Keep holding it, tap **←**, then let go of both buttons. **1/3 PLAY** stays open. Keys and pads still play.
-3. Tap **→** for **2/3 FX**, again for **3/3 PADS**, and again to start over. Tap **←** by itself to leave. Other navigation or edits can also close the guide.
+### Length, meter and count
 
-![Three pinned pages showing PLAY, FX and PADS](images/guide.png)
+![FM voice directly on K3, a second track and the rhythm page](images/rc6-sequencer.png)
 
-The **SEMI** value in this example is −02. A fresh start shows 00. In the guide, the arrows navigate help. Exit first if you need their ordinary HOME and SAVE actions.
+The grid is **4/4** with four sixteenth-note cells per beat. K2 on the first SEQ page chooses 16, 32, 48 or 64 steps per track, giving one to four bars. There is no 3/4 or 6/8 switch. Different track lengths can loop together. Shortening a track changes its playback boundary. Steps beyond that boundary become available again when you lengthen it.
+
+Turn K5 two clicks right from page 1 for **3/7 RHYTHM/REC**. K2 controls the metronome and K3 selects OFF or one bar for a normal armed start from the beginning. K4 is another way to set length. **PLAY + REC** gives one count even if the ordinary setting is OFF. Browsing all seven pages preserves an active take. End REC before editing STEP INFO or LOCKS. K7 cannot move the playhead during a running take.
+
+### Change tracks and instruments
+
+Turn **K6** or hold **KNOB BANK** and tap pads **01–08** to choose T1–T8. The lower pads **09–16** mute or unmute the matching tracks. Changing the track for the keys leaves the pad track assigned separately. Select the kit with NOTE REPEAT before changing its track.
+
+For another **FM sound** on that track, use **K3** on SEQ page 1 with GRID off. The name appears above the grid and the bank code appears below. On PATCH, K1–K4 select a bank and move within its 32 slots. K7 moves within the current bank. **PARA → K7 → PARA** also browses FM programs and returns to SEQ.
+
+For another **engine**, finish recording first. Hold **KNOB BANK** and tap **PATCH**. K1 previews the source. **→** applies it and **←** backs out. **K2 changes the role immediately**, even if you cancel the source preview. Select **PROJECT** to record or change loop length. LIVE plays without recording to the pattern. OFF disables the part. **Switching between a pitched and a drum engine can clear that track’s steps.** Save a copy first. A voice change within FM keeps the pattern.
+
+## Program the drum grid
+
+![The default kick part, a step with layered drums and explicit GRID editing](images/rc6-layers.png)
+
+The kit shares a track. A single cell can contain **11 different 808 parts**, or up to **eight slots** on a sample track. Each cell has one shared velocity. The latest hit on that step sets it.
+
+- To enter a stack while stopped, select T8, tap SEQ REC and press the pads together. Release the last pad to advance.
+- To place hits without recording, end REC, then hold KNOB BANK and tap NOTE REPEAT for **GRID**. On SEQ page 1 use K3 to select the part. Press the pads for the steps where you want it. Tapping the same step again removes only that part. OCTAVE − / + switches 16-step groups.
+- **K S H O** mean kick, snare, closed hat and open hat. **L M T R C B Y** indicate low, mid and high toms, rim, clap, bell and cymbal. The selected lane is highlighted. The other parts stay visible.
+- In GRID on a pitched FM track, K3 edits the note. On pages 2 and 4 a pad selects a step for editing. Repeat the GRID shortcut to return to playable pads.
 
 ## Shape the sound
 
-| Control on PATCH | OPEN Live default | Playing tip |
-| --- | --- | --- |
-| K1–4 | Select and browse banks A, B, C and D | Each bank contains 32 programs. The LCD shows the active slot and name. |
-| K5 | FM algorithm | Changes how the operators interact. A small turn can make a large change. |
-| K6 | Feedback | Adds edge to the selected voice. |
-| K7 | Mono or poly | Use poly for chords and mono for single lines. |
-| K8 | Track level | Watch the patch level when switching programs. |
-| F1 | Cutoff | Start at the top, then pull down to darken the sound. |
-| F2 | Drive | Start at zero and bring it up slightly. |
-| F3 | Reverb send | Sets how much of the selected track reaches reverb. |
-| F4 | Delay send | Sets the selected track’s echo send. |
+![PATCH SELECT, PATCH SOUND and recognition of a held chord](images/rc6-strip.png)
 
-**Pickup.** When a slider points to a different value from its target, follow the direction on the display. Meet or cross the target to take control. This protects the sound after switching a program, changing an assignment or leaving DAW mode. The cutoff and drive process the internal stereo synth mix. The two sends address the focused track.
+On a fresh PATCH, F1 is cutoff, F2 drive, F3 reverb send and F4 delay send. Cross the saved position for pickup. Tap **FADER BANK** on a performance page for USB DAW CC20–23 and again for FX. A master adjustment with FADER BANK held consumes its tap. K8 works by itself.
 
-**DAW.** Tap **FADER BANK** on a performance page to send USB CC20, CC21, CC22 and CC23 on the track’s output channel. Move each slider to give your DAW a value. USB live output must be enabled. Tap again to return to FX. On the mixer, the same button selects mixer banks.
+Press the printed **EFFECTS** button. K5 moves through **Assigned**, **Shared** and **Delay**. Turn K1–K4 for the four fields. In Delay, tap SEQ for tempo. Press EFFECTS again to go back. A plain PATCH returns to the FM keyboard when a take is finished.
 
-**Bind a slider.** On PATCH, hold **KNOB BANK** first and turn **K5**, **K6**, **K7** or **K8** to choose a new target for **F1**, **F2**, **F3** or **F4** respectively. Release the button before editing. To change the matching knob instead, also hold **FADER BANK** while turning. On PARA Quick and track FX, do this with K1–4. Assignments last until restart. The [editor](profiles.md) helps design and export a startup profile.
+![Three EFFECTS pages, each with four labeled controls](images/rc6-effects.png)
 
-## Change key by a semitone
+For manual binding on PATCH, PARA or EFFECTS page 1, hold **KNOB BANK** while turning K1–K4 to change the corresponding fader assignment. Hold **both BANK buttons** while turning K1–K4 to assign the sound knobs. The editor displays both sets of four together. Bindings last until restart. See [profiles](profiles.md) for a repeatable map.
 
-On **PATCH ON**, hold **KNOB BANK** first and tap **OCTAVE −** or **OCTAVE +**. Watch **SEMI** step between −12 and +12. To return to zero, hold **KNOB BANK** and press **both OCTAVE buttons together**, then release. With no modifier the octave buttons keep their normal function.
+## Keep help on the screen
 
-The change applies to new pitched key strikes. A key held through a change releases at its original pitch. Drum pads, drum keys and sample triggers retain their mapping. Leaving PATCH bypasses this offset and returning restores it. Restarting clears it. This is separate from editing a voice’s stored transpose.
+Hold **KNOB BANK**, tap **←**, then release both with PATCH ON. K5 or **→** changes pages. **←** exits. Holding KNOB BANK alone shows momentary help and track colors.
+
+![Onboard PLAY and FX shortcuts](images/rc6-guide1.png)
+![Onboard PADS and SEQ shortcuts](images/rc6-guide2.png)
+
+Hold KNOB BANK first and tap OCTAVE − or + to transpose new pitched keys by one semitone. Hold both OCTAVE buttons with KNOB BANK to reset. Held keys keep their original release pitches. The keyboard recognizes held notes and chords independently of the most recent pad hit. A ready USB or BLE indicator describes the output route. Verify actual receipt in the receiving application.
 
 ## Play all 16 pads
 
@@ -75,22 +112,10 @@ Count from the LCD end of **each** row. On the 808 kit, each pad has its own liv
 
 The 808 engine has **11 sounds**. Pads 12–16 give you five extra places to play existing voices. In the default kit they share voices with 01, 02, 03, 09 and 11. A different kit mapping can fall back to the original note. The sequencer records the underlying drum lane, so an alternate trigger may play back on its original MIDI number. Samples, pitched pads and steps keep their own layouts.
 
-Tap **GLOBE**, turn **K6** on the mixer, then tap **GLOBE** again and return to **PATCH**. Choose **Split Rows** for two moving hues, **Together** for a shared breath, **Rainbow Glow** for steady colors with a single glow or **D1 Shimmer** for a second glint. Allow a few idle seconds for the lighting preference to save. The D1 name refers to the shimmer effect. RC5 removes the light test pages.
+Tap **GLOBE**, turn **K7** on the mixer, then tap **GLOBE** again and return to **PATCH**. Choose **Split Rows** for two moving hues, **Together** for a shared breath, **Rainbow Glow** for steady colors with a single glow or **D1 Shimmer** for a second glint. Allow a few idle seconds for the lighting preference to save. The D1 name refers to the shimmer effect. The old diagnostics remain absent.
 
-## Useful shortcuts
+## If the keyboard still runs RC5
 
-Hold the first button before tapping the next control.
+On RC5 **495fbac4**, tap NOTE REPEAT from PATCH for the kit, then SEQ. **K5 changes track and K6 changes page on RC5.** Go to **3/7 RHYTHM/REC** and turn **K4 left** to shorten that track. Set its role to PROJECT if the length refuses to move. During playback the new length starts at that track’s next loop boundary. K2 sets the click and K3 enables one bar of count-in.
 
-| Gesture | Result |
-| --- | --- |
-| KNOB BANK + pads 01–08 | Select a track. |
-| KNOB BANK + pads 09–16 | Toggle track mutes. Release KNOB BANK to play again. |
-| KNOB BANK + PATCH | Choose the sound source. |
-| PARA or FX | Quick Edit or effects. |
-| NOTE REPEAT or KNOB BANK + NOTE REPEAT | Pad focus or step mode. |
-| CHORD or KNOB BANK + CHORD | Envelope or LFO. |
-| KNOB BANK + SEQ | Open the track’s MIDI controls. |
-| BT | Check Bluetooth status. |
-| ← + SEQ PLAY | Panic if a note is stuck. |
-
-If pads show track colors, release **KNOB BANK**. If pads edit steps, leave step mode. If sliders move in the DAW while local FX stay still, tap **FADER BANK** on PATCH and pick up the targets again. If a track is silent, check its mute, level, source and routing before changing a profile.
+On RC5, start PLAY and then tap REC for live keys and drums. For a normal counted start, rewind with **LEFT + SEQ PLAY**, return to SEQ, enable the count, tap REC, then PLAY in separate taps. For step entry press REC while stopped. With REC off, the old SEQ pads can edit steps. The new two-button take, direct K3 FM voice, K2 length on page 1 and fixed K8 master are RC6 features.

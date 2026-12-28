@@ -20,10 +20,10 @@ PATCHED = {
     "app/board/wheel.inc": "33a86dda7cef49b2937e4962e733c4e26410bbd9ea2cff967531c03ddf01701e",
     "app/midi_router.c": "f29eace8a991ed0b7c2a158f344e0519ba00059d11474e77bb95c78d801fe942",
     "app/project.c": "38a475c8542cd61f02a31171abc44c9c4d0c9d75b91177fc87054907f926f066",
-    "app/screen.c": "22bfe79bbc68e08534811e1e415546646c070ad7eb55b9553feb2cfdc5501411",
-    "app/smk37_controls.c": "5e427e394012057a8f2ac8cc84fee7c68cdd18f47198b4d82b45f4e0425465d5",
+    "app/screen.c": "71d3de978325baa2f005c0b7d35481cd3fa5af53ec42dc2d3543eed06f987ab6",
+    "app/smk37_controls.c": "9a53405e0d3b67c62be301d1555efe07bcec5167f28350e42627a7259954d091",
     "app/transfer.c": "989d1cc54141110857496777bc851951a69420665777e1a1649aeed5772aea4f",
-    "web/engine/Simulator.c": "3cbdf8c4609376fa51bd48f7da0d3b03a377c1d201bcb06e8ecd6f17314fb473"
+    "web/engine/Simulator.c": "3da9c45b5dad44c80268b5fad9ba29d02cb656ca25ddfad26d94efa8e74ed6fa"
 }
 
 

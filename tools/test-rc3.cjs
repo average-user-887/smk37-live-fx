@@ -28,7 +28,7 @@ function bench(file) {
   const send = (kind, id, v) => assert.equal(e.sim_smk37(kind, id, v), 0);
   const button = (n,v) => { send(0,n,v); tick(55); };
   const tap = n => { button(n,1); button(n,0); };
-  const turn = delta => { send(4,5,delta); tick(70); };
+  const turn = delta => { send(4,6,delta); tick(70); };
   const frame = () => Array.from({length:16}, (_, k) => e.sim_live_pad_rgb(k));
   const memory = () => new Uint8Array(e.memory.buffer, e.sim_flash(), 536576);
   const octave = () => (e.sim_smk37_instruments() >>> 14) & 7;
@@ -133,7 +133,7 @@ const rev = revision();
 turn(-1); turn(-1); turn(1);
 assert.equal(revision(),rev);
 tick(3000); boot(false); assert.equal(mode(),2);
-console.log("PASS K6 end stops and delayed storage of the last choice");
+console.log("PASS K7 end stops and delayed storage of the last choice");
 if (process.argv[3]) {
   const prior = bench(process.argv[3]);
   assert.equal(typeof prior.e.sim_live_pad_mode,"undefined");

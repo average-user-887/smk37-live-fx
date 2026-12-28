@@ -318,20 +318,25 @@
           </h3>
           <p class="sheet-tip">Hold <kbd>KNOB BANK</kbd> alone for help and track colors. Release to return.
             <strong>Pin the guide with PATCH on</strong>
-            Hold <kbd>KNOB BANK</kbd> first, tap <kbd>←</kbd>, then let go. Use <kbd>→</kbd> to cycle through Play, FX and Pads. Press <kbd>←</kbd> to exit.
+            Hold <kbd>KNOB BANK</kbd> first, tap <kbd>←</kbd>, then let go. Use <kbd>→</kbd> to cycle through Play, FX, Pads and SEQ. Press <kbd>←</kbd> to exit.
           </p>
           <dl>
-            <div><dt><kbd>PATCH</kbd></dt><dd>Toggle performance</dd></div>
+            <div><dt><kbd>PATCH</kbd></dt><dd>Return to the instrument or toggle performance</dd></div>
+            <div><dt><kbd>K5</kbd> · <kbd>K8</kbd></dt><dd>Page · master volume (starts at 016)</dd></div>
+            <div><dt><kbd>EFFECTS</kbd></dt><dd>Choose Assigned, Shared or Delay with K5</dd></div>
+            <div><dt><kbd>SEQ PLAY</kbd> + <kbd>SEQ REC</kbd></dt><dd>Four beats, then the focused track from step 01</dd></div>
+            <div><dt><kbd>SEQ</kbd></dt><dd>K2 length, K3 FM voice or drum, K6 track</dd></div>
+            <div><dt><kbd>NOTE REPEAT</kbd></dt><dd>Swap keys and pads. Hold KNOB BANK first for GRID.</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>OCT −</kbd> / <kbd>OCT +</kbd></dt><dd>Step down or up one semitone in PATCH</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>both OCT</kbd></dt><dd>Reset to zero in PATCH by pressing both together</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>K5–K8</kbd></dt><dd>Assign PATCH faders F1–F4</dd></div>
-            <div><dt><kbd>KNOB BANK</kbd> + <kbd>FADER BANK</kbd> + <kbd>K5–K8</kbd></dt><dd>Assign PATCH knobs K5–K8</dd></div>
+            <div><dt><kbd>KNOB BANK</kbd> + <kbd>K1–K4</kbd></dt><dd>Assign PATCH faders F1–F4</dd></div>
+            <div><dt><kbd>KNOB BANK</kbd> + <kbd>FADER BANK</kbd> + <kbd>K1–K4</kbd></dt><dd>Assign SOUND controls K1–K4</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>PATCH</kbd></dt><dd>Choose a source</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>PAD 1–8</kbd></dt><dd>Select a track</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>PAD 9–16</kbd></dt><dd>Mute or unmute a track</dd></div>
             <div><dt><kbd>KNOB BANK</kbd> + <kbd>SEQ</kbd></dt><dd>Open MIDI settings</dd></div>
             <div><dt><kbd>FADER BANK</kbd></dt><dd>Toggle USB CC 20–23</dd></div>
-            <div><dt><kbd aria-label="Left arrow">←</kbd></dt><dd>Return to HOME with the guide closed</dd></div>
+            <div><dt><kbd aria-label="Left arrow">←</kbd></dt><dd>Go back, or open presets from the playing screen</dd></div>
           </dl>
           <p class="sheet-note">Transpose affects new pitched keyboard notes in PATCH only (±12 semitones). Held notes, pads and drum or sample keys keep their pitch.</p>
         </section>
@@ -382,8 +387,8 @@
       <details class="sheet-more">
         <summary>Bindings, presets &amp; playing tips</summary>
         <div>
-          <p><strong>PATCH</strong> lets K1–K4 browse four banks of 32 voices. F1–F4 share the Track FX faders. K5–K8 share the DX7 Quick knobs. The plain editor previews your selection.</p>
-          <p><strong>Hardware bindings</strong> use K5–K8 in PATCH and K1–K4 in PARA (Quick) or FX. Hold KNOB BANK and turn a knob to assign its fader. Add FADER BANK to assign the knob itself.</p>
+          <p><strong>PATCH</strong> lets K1–K4 browse four banks of 32 voices. F1–F4 share the Track FX faders. On the Pro, K5 opens Sound. K1–K4 then control the four DX7 Quick parameters. The editor shows both pages together.</p>
+          <p><strong>Hardware bindings</strong> use K1–K4 in PATCH, PARA or EFFECTS page 1. Hold KNOB BANK and turn a knob to assign its fader. Add FADER BANK to assign the knob itself.</p>
           <p><strong>Editor bindings</strong> are set under each control. Drag up or down to adjust values. Global effects apply to all tracks. Mono applies to FM voices.</p>
           <p><strong>Save as</strong> keeps both binding pages in this browser. Export JSON saves a portable copy. Control values and learned CC links stay in this session.</p>
           <p><strong>Connect MIDI</strong> and select an input. Click Learn, then move an absolute CC control. Click its linked CC to unlink. The editor never writes to the hardware.</p>

@@ -1,5 +1,7 @@
 # Installing or recovering Live FX RC5
 
+> This page documents the released RC5 installer only. The RC6 build is a local preview. See [RC6 qualification](verification.md) before considering hardware work.
+
 **SMK-37 Pro only.** Check the label on the instrument. A loader name alone cannot identify the hardware. One Pro was updated from RC4 to an RC5 preview, then from that preview to this build. The workbench verified the firmware and sample bank. A separate USB read matched the full build ID. USB captured keys and all 16 pad numbers during free play. Compare IDs when both screens say RC5. See the [actual test record](verification.md) before deciding whether to install it on another unit.
 
 If you only want to explore, open **02-RC5-Performance-Panel.html** or **03-RC5-Editor.html**. Neither page can flash a device. The workbench in **01-Live-FX-RC5-Pro.html** can.

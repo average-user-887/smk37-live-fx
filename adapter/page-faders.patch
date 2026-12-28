@@ -355,10 +355,11 @@ index a3431d3..98d76f9 100644
          groove_project_clean();
      }
 diff --git a/app/screen.c b/app/screen.c
-index c496ae0..1c49973 100644
+index c496ae0..9455d9f 100644
 --- a/app/screen.c
 +++ b/app/screen.c
-@@ -1,11 +1,16 @@
+@@ -1,11 +1,17 @@
++/* Modified 2026-12-28 for RC6 master readout and sequencer shortcuts. */
 +/* Modified 2026-12-28 for RC5 performance help. */
 +/* Modified 2026-12-28 for the RC3 pad lighting settings. */
 +/* Modified 2026-12-27 for Live FX Pro page-aware faders. */
@@ -375,7 +376,7 @@ index c496ae0..1c49973 100644
  enum {
      BACK = 0x0000,
      PANEL = 0x18e3,
-@@ -39,6 +44,8 @@ static uint8_t paint_left[PAINT_BANDS], paint_right[PAINT_BANDS];
+@@ -39,6 +45,8 @@ static uint8_t paint_left[PAINT_BANDS], paint_right[PAINT_BANDS];
  static unsigned paint_rendering, paint_top, paint_next, paint_x, paint_end;
  static uint32_t paint_priority;
  static struct fm1_ble_status frame_ble;
@@ -384,7 +385,7 @@ index c496ae0..1c49973 100644
  static struct fm1_bluetooth_status frame_radio;
  static unsigned frame_radio_flags, frame_radio_role;
  static void paint_mark(unsigned x, unsigned y, unsigned w, unsigned h)
-@@ -138,20 +145,20 @@ static const struct fm_page {
+@@ -138,20 +146,20 @@ static const struct fm_page {
      /* Preserve the FM edit page and knob order. */
      {"TUNE/LVL", {"DETUNE", "COARSE", "FINE", "OUT LVL"}, {20, 18, 19, 16}, 1},
      {"OP RATES", {"RATE 1", "RATE 2", "RATE 3", "RATE 4"}, {0, 1, 2, 3}, 1},
@@ -412,16 +413,49 @@ index c496ae0..1c49973 100644
  enum { ACTION_COUNT = sizeof actions / sizeof actions[0] };
  static unsigned source_preview, action, action_confirm, tone_clip_ready;
  static struct groove_preset tone_clip;
-@@ -165,7 +172,7 @@ static unsigned panel_modes_seen;
+@@ -165,7 +173,7 @@ static unsigned panel_modes_seen;
  static uint32_t fader_feedback_seen;
  static unsigned boot_active, boot_phase;
  static uint32_t boot_started;
 -static const char *const seq_pages[] = {"1/7 BASIC", "2/7 STEP DETAILS", "3/7 RHYTHM/REC", "4/7 LOCKS", "5/7 SYNC / LOOP", "6/7 MIDI TRACK", "7/7 MIDI OUTPUT"};
-+static const char *const seq_pages[] = {"1/7 BASIC", "2/7 STEP INFO", "3/7 RHYTHM/REC", "4/7 LOCKS", "5/7 SYNC/LOOP", "6/7 MIDI TRK", "7/7 MIDI OUT"};
++static const char *const seq_pages[] = {"1/7 PLAY", "2/7 STEP INFO", "3/7 RHYTHM/REC", "4/7 LOCKS", "5/7 SYNC/LOOP", "6/7 MIDI TRK", "7/7 MIDI OUT"};
  /* Keep input and output channels together; output switches are global. */
  /* 10 is the input-channel preference; 255 marks an unused control. */
  static const uint8_t seq_midi_parameters[2][4] = {{10,1,0,2},{9,4,255,255}};
-@@ -201,7 +208,7 @@ static uint32_t project_keys; /* Held Play pitches across a project remapping. *
+@@ -173,8 +181,7 @@ static const uint8_t seq_midi_limits[2][4] = {{15,15,2,7},{2,1,0,0}};
+ static const char *const track_modes[] = {"PROJECT", "LIVE", "OFF"};
+ static const char *const midi_modes[] = {"LOCAL", "BOTH", "MIDI"};
+ static const char *const seq_outputs[] = {"OFF", "ON", "CLOCK"};
+-static unsigned rec_down, rec_used;
+-static uint32_t rec_ms;
++static unsigned transport_tap, restore_count;
+ static int octave;
+ /* Editing focus never redirects the other physical instrument. */
+ static uint8_t instrument_track[2];
+@@ -185,7 +192,7 @@ static unsigned pad_focus;
+ static unsigned step_follow = 1, transport_seen;
+ static const char *notice;
+ static uint32_t notice_until;
+-static char master_notice[24];
++static char master_notice[19] = "MASTER ";
+ static char control_notice[40];
+ static unsigned step_first(const struct groove_view *v)
+ {
+@@ -195,13 +202,20 @@ static uint8_t operator_page[GROOVE_TRACKS][8], operator_selected[GROOVE_TRACKS]
+     lfo_page[GROOVE_TRACKS];
+ static uint8_t tone_pages[GROOVE_TRACKS][GROOVE_PADS + 1], drum_parts[GROOVE_TRACKS];
+ static uint32_t operator_time[6], operator_held, operator_long;
+-static uint8_t key_note[27], key_track[27], retry_reset;
++static uint8_t retry_reset;
++/* The Pro dispatches 37 real keys and 16 velocity pads in smk37_controls.
++ * Only navigation aliases reach controls.keys. Keep the 27-note FM1 key
++ * translator for the generic web test surface, never double-play a pad. */
++#if !defined(SMK37_MODEL_PRO) || defined(FM1_OPEN_WEB)
++#define FM1_VIRTUAL_KEYS
++static uint8_t key_note[27], key_track[27];
++#endif
+ static uint32_t previous_buttons, previous_keys, blocked_keys, frame_ms, glo_ms;
+ static uint32_t project_keys; /* Held Play pitches across a project remapping. */
  static uint32_t encoder_time[7];
  static int8_t encoder_direction[7];
  static uint8_t encoder_speed[7];
@@ -430,7 +464,46 @@ index c496ae0..1c49973 100644
  static int ble_result, source_result;
  static unsigned ble_forget, ble_stage, ble_seconds;
  static uint32_t ble_stage_since;
-@@ -490,7 +497,7 @@ static __attribute__((noinline)) void header(const struct groove_view *v)
+@@ -261,7 +275,8 @@ static struct draw_cache saved_cache, band_cache, *cache = &saved_cache;
+ static uint32_t led_cache;
+ static uint16_t button_led_cache;
+ static struct groove_view frame_views[GROOVE_TRACKS];
+-static uint8_t frame_step_notes[16], frame_effects[4];
++static uint16_t frame_cells[16];
++static uint8_t frame_effects[4];
+ static uint8_t frame_patch[156];
+ static char frame_fm_names[GROOVE_TRACKS][8];
+ static struct groove_fm_controls frame_controls;
+@@ -454,6 +469,13 @@ static void line(int x, int y, int end_x, int end_y, uint16_t color)
+ #ifdef FM1_HOST_TEST
+ static char web_knobs[4][2][16];
+ #endif
++static __attribute__((noinline)) void bank_text(char *dst, unsigned bank, unsigned slot)
++{
++    dst[0] = (char)('A' + bank);
++    dst[1] = (char)('0' + slot / 10U);
++    dst[2] = (char)('0' + slot % 10U);
++    dst[3] = 0;
++}
+ static void knob(unsigned col, const char *label, const char *value, uint16_t color)
+ {
+ #ifdef FM1_HOST_TEST
+@@ -473,9 +495,11 @@ static void knob(unsigned col, const char *label, const char *value, uint16_t co
+     cache->foot_cache[col] = sig;
+     unsigned x = 6 + 59 * col;
+     erase(x, 195, 54, 32);
+-    paint_fill(x, 195, 54, 2, color);
+-    plain_text(x, 200, label);
+-    text(x, 212, value, strlen(value) <= 4 ? 2 : 1, color, BACK);
++    char key[] = "K1"; key[1] += col;
++    color_text(x, 195, key, color);
++    paint_fill(x + 15, 198, 39, 2, color);
++    plain_text(x, 204, label);
++    text(x, 213, value, strlen(value) <= 4 ? 2 : 1, color, BACK);
+ }
+ static __attribute__((noinline)) void header(const struct groove_view *v)
+ {
+@@ -490,7 +514,7 @@ static __attribute__((noinline)) void header(const struct groove_view *v)
      if (sig == cache->header_cache)
          return;
      uint32_t previous = cache->header_cache, changed = sig ^ previous;
@@ -439,7 +512,16 @@ index c496ae0..1c49973 100644
      cache->header_cache = sig;
      if (first) {
          erase(0, 0, 240, 30);
-@@ -632,7 +639,7 @@ static void step_adjust(unsigned bank, const int16_t *encoders, uint32_t now)
+@@ -530,7 +554,7 @@ static __attribute__((noinline)) void header(const struct groove_view *v)
+         paint_fill(181, 7, 51, 16, color);
+         char counting[] = "CNT 4"; counting[4] = (char)('0' + count);
+         text(192, 12, writing ? count ? counting : v->playing ? "REC" : "STEP"
+-             : groove_arp_enabled(track) ? "ARP" : "LIVE", 1, writing ? BACK : TEXT, color);
++             : groove_arp_enabled(track) ? "ARP" : "NO REC", 1, writing ? BACK : TEXT, color);
+     }
+ }
+ static __attribute__((noinline)) void overview(const struct groove_view v[8])
+@@ -632,7 +656,7 @@ static void step_adjust(unsigned bank, const int16_t *encoders, uint32_t now)
          unsigned setting = bank * 4 + i;
          if (setting < 7) {
              if (groove_step_setting_edit(track, cursor, setting, encoders[2 + i])) {
@@ -448,22 +530,82 @@ index c496ae0..1c49973 100644
              }
          } else if (!groove_pad_count(track)) {
              struct groove_view v; groove_get_view(track, cursor, &v);
-@@ -660,10 +667,10 @@ static __attribute__((noinline)) void steps(const struct groove_view *v)
+@@ -652,18 +676,19 @@ static __attribute__((noinline)) void steps(const struct groove_view *v)
+ {
+     if (paint_rendering && (paint_top >= 184 || paint_top + PAINT_ROWS <= 32)) return;
+     unsigned first = step_first(v);
+-    uint32_t title = track | (drum << 3) | (first << 7) | (writing << 13) |
++    unsigned kit = groove_pad_count(track), grid = smk37_pad_steps();
++    /* first is a multiple of 16. Bits 3..9 hold either a drum index
++     * or the active program. Changing program must repaint its name. */
++    uint32_t title = track | ((kit ? drum : v->program) << 3) | (first << 7) | (pad_focus << 13) | (grid << 28) |
+         ((uint32_t)v->sequence_length << 14) | ((uint32_t)v->next_length << 21);
+     if (title != cache->title_cache) {
+         cache->title_cache = title;
+         erase(0, 32, 240, 34);
          color_text(8, 35, "T", colors[track]);
          small_number(14, 35, track + 1, 1, colors[track]);
-         color_text(30, 35, groove_pad_count(track) != 0                ? groove_pad_name(track, drum)
+-        color_text(30, 35, groove_pad_count(track) != 0                ? groove_pad_name(track, drum)
 -             : groove_source_type(track) == GROOVE_303   ? "303 STEPS"
 -             : groove_source_type(track) == GROOVE_PSG   ? "PSG STEPS"
 -             : groove_source_type(track) == GROOVE_PLUCK ? "PLUCK STEPS"
 -                                                         : "DX7 STEPS", TEXT);
-+             : groove_source_type(track) == GROOVE_303   ? "BASS 303"
-+             : groove_source_type(track) == GROOVE_PSG   ? "PSG"
-+             : groove_source_type(track) == GROOVE_PLUCK ? "PLUCK"
-+                                                         : "DX7 FM", TEXT);
++        color_text(27, 35, grid ? "GRID" : pad_focus ? "PADS" : "KEYS", grid ? AMBER : ACCENT);
++        plain_text(61, 35, kit ? groove_pad_name(track, drum) :
++            v->type == GROOVE_DX7 ? frame_fm_names[track] : source_names[v->type]);
          unsigned pending = v->sequence_length != v->next_length;
          color_text(174, 35, pending ? "NEXT" : "LEN ", pending ? AMBER : DIM);
          small_number(204, 35, v->next_length, 2, pending ? AMBER : colors[track]);
-@@ -754,7 +761,7 @@ static __attribute__((noinline, cold, minsize)) void fm_draw(const uint8_t patch
+@@ -675,14 +700,14 @@ static __attribute__((noinline)) void steps(const struct groove_view *v)
+             number(37 + p * 57, 54, p * 16 + 16, 2, 1, p == first / 16 ? BACK : DIM, bg);
+         }
+     }
+-    uint64_t lane = groove_pad_count(track) != 0 ? groove_drum_steps(track, drum) : v->active_steps;
+     for (unsigned i = 0; i < 16; ++i) {
+         unsigned step = first + i;
+         unsigned x = 8 + (i % 4) * 57, y = 72 + (i / 4) * 29;
+         if (paint_rendering && (y >= paint_top + PAINT_ROWS || y + 25 <= paint_top)) continue;
+-        unsigned on = (unsigned)((lane >> step) & 1U), head = v->playing && v->play_step == step;
++        unsigned cell = frame_cells[i], head = v->playing && v->play_step == step;
++        unsigned on = kit ? ((cell >> drum) & 1U) : (unsigned)((v->active_steps >> step) & 1U);
+         uint32_t sig = step | (on << 6) | (head << 7) | ((step == cursor) << 8) |
+-                       ((uint32_t)frame_step_notes[i] << 9) | (track << 16) | (drum << 19);
++                       (cell << 9) | (track << 20) | (drum << 23);
+         if (sig == cache->tile_cache[i])
+             continue;
+         cache->tile_cache[i] = sig;
+@@ -693,14 +718,22 @@ static __attribute__((noinline)) void steps(const struct groove_view *v)
+         if (head)
+             paint_fill(x, y, 53, 3, GREEN);
+         number(x + 5, y + 5, step + 1, 2, 1, fg, bg);
+-        char label[12];
+-        if (!on)
+-            strcpy(label, "-");
+-        else if (groove_pad_count(track) != 0)
+-            strcpy(label, "HIT");
+-        else
+-            note_name(frame_step_notes[i], label);
+-        text(x + 25, y + 14, label, 1, fg, bg);
++        if (kit && cell) {
++            /* The top row is kick, snare, closed and open hat. Below are
++             * toms, rim, clap, bell and cymbal. Keep all eleven layers. */
++            char row[12] = "           ";
++            for (unsigned j = 0; j < kit; ++j) if (cell & (1U << j)) {
++                if (kit == 8) row[j] = (char)('1' + j);
++                else row[j < 2 ? j : j < 9 ? j + 2 : 12 - j] = "KSLMTRCBYOH"[j];
++            }
++            text(x + 5, y + 14, row + 4, 1, on ? BACK : ACCENT, bg);
++            row[4] = 0;
++            text(x + 25, y + 5, row, 1, on ? BACK : ACCENT, bg);
++        } else {
++            char label[12] = "-";
++            if (on) note_name(cell, label);
++            text(x + 25, y + 14, label, 1, fg, bg);
++        }
+     }
+ }
+ static unsigned fm_parameter(unsigned col)
+@@ -754,7 +787,7 @@ static __attribute__((noinline, cold, minsize)) void fm_draw(const uint8_t patch
          erase(0, 72, 240, 108);
          if (page == FM_ENV) {
              color_text(8, 80, controls->enabled ? "ADSR ON" : "ADSR OFF", GREEN);
@@ -472,7 +614,7 @@ index c496ae0..1c49973 100644
              /* Match adsr_config_set's millisecond/level mapping. Sustain has
               * an illustrative 400 ms hold; it lasts until the key is released. */
              unsigned a = 8U * controls->envelope[0], d = 100U + 8U * controls->envelope[1];
-@@ -768,8 +775,8 @@ static __attribute__((noinline, cold, minsize)) void fm_draw(const uint8_t patch
+@@ -768,8 +801,8 @@ static __attribute__((noinline, cold, minsize)) void fm_draw(const uint8_t patch
          } else if (page == FM_EDIT &&
                     (fm_group == 1 || fm_group == 2 || fm_group == 6 || fm_group == 7)) {
              unsigned offset = op == 6 ? 126 : (5 - op) * 21;
@@ -483,7 +625,7 @@ index c496ae0..1c49973 100644
              if (op == 6)
                  paint_fill(20, 134, 201, 1, PANEL);
              int x = 20, last_y = 166 - patch[offset + 7] * 64 / 99;
-@@ -847,11 +854,11 @@ static __attribute__((noinline)) void track_lfo_draw(void)
+@@ -847,11 +880,11 @@ static __attribute__((noinline)) void track_lfo_draw(void)
      color_text(8, 62, "T", colors[track]);
      small_number(14, 62, track + 1, 1, colors[track]);
      plain_text(32, 62, source_names[frame_views[track].type]);
@@ -496,11 +638,11 @@ index c496ae0..1c49973 100644
 +    text(8, 100, v[2] ? "PAN L/R" : "TREMOLO", 2, TEXT, BACK);
 +    dim_text(8, 140, "K1 RATE K2 DEPTH");
 +    dim_text(8, 159, "K3 TARGET K4 WAVE");
-+    dim_text(8, 181, "KEYS PLAY  K5 TRACK");
++    dim_text(8, 181, "KEYS PLAY  K6 TRACK");
      static const char *const labels[] = {"RATE Hz", "DEPTH", "TARGET", "WAVE"};
      static const char *const waves[] = {"TRI", "SQUARE", "SAW UP", "SAW DOWN"};
      for (unsigned i = 0; i < 4; ++i) {
-@@ -901,20 +908,20 @@ static __attribute__((noinline)) void tone_draw(const uint8_t values[GROOVE_TONE
+@@ -901,20 +934,20 @@ static __attribute__((noinline)) void tone_draw(const uint8_t values[GROOVE_TONE
          small_number(192, 38, pg + 1, 1, TEXT);
          dim_text(198, 38, "/");
          small_number(204, 38, page == FM_ENV ? 1 : (groove_tone_count(track, part) + 3) / 4, 1, TEXT);
@@ -517,7 +659,7 @@ index c496ae0..1c49973 100644
 -        color_text(8, 181, page == FM_ENV ? (groove_pad_count(track) ? "KEY/PAD: PART" : "KEYS PLAY  SELECT TRACK")
 -             : type == GROOVE_PSG     ? "KEYS PLAY  PRESETS MODE"
 -             : type == GROOVE_PLUCK ? "KEYS PLAY  KNOBS EDIT"
-+        color_text(8, 181, page == FM_ENV ? (groove_pad_count(track) ? "KEY/PAD PART" : "KEYS PLAY  K5 TRACK")
++        color_text(8, 181, page == FM_ENV ? (groove_pad_count(track) ? "KEY/PAD PART" : "KEYS PLAY  K6 TRACK")
 +             : type == GROOVE_PSG     ? "K7 MODE  KEYS PLAY"
 +             : type == GROOVE_PLUCK ? "K1-4 EDIT  KEYS PLAY"
               : type == GROOVE_303
@@ -530,7 +672,7 @@ index c496ae0..1c49973 100644
          memset(cache->tile_cache, 0xff, sizeof cache->tile_cache);
      }
      if (!groove_pad_count(track)) {
-@@ -953,12 +960,16 @@ static __attribute__((noinline)) void tone_draw(const uint8_t values[GROOVE_TONE
+@@ -953,12 +986,16 @@ static __attribute__((noinline)) void tone_draw(const uint8_t values[GROOVE_TONE
  static __attribute__((noinline)) void mix_draw(const struct groove_view v[8])
  {
      if (paint_rendering && (paint_top >= 195 || paint_top + PAINT_ROWS <= 32)) return;
@@ -542,15 +684,15 @@ index c496ae0..1c49973 100644
 -        plain_text(8, 35, "MIX  8 TRACKS");
 -        dim_text(8, 51, "PADS 1-8 MUTE  9-16 SOLO");
 +        static const char *const lights[] = {
-+            "K6 PADS  SPLIT ROWS", "K6 PADS  TOGETHER", "K6 PADS  RAINBOW GLOW", "K6 PADS  D1 SHIMMER"
++            "K7 PADS  SPLIT ROWS", "K7 PADS  TOGETHER", "K7 PADS  RAINBOW GLOW", "K7 PADS  D1 SHIMMER"
 +        };
 +        plain_text(8, 35, "MIX 8 TRKS");
 +        accent_text(90, 35, lights[live_light_mode]);
-+        dim_text(8, 51, "PADS 1-8 MUTE 9-16 SOLO");
++        dim_text(8, 51, "K5 PAGE K6 TRACK   1-8 MUTE 9-16 SOLO");
          erase(0, 184, 240, 11);
          accent_text(8, 186, banks & 1U ? "K1-4: T5-8" : "K1-4: T1-4");
          accent_text(116, 186, banks & 2U ? "F1-4: T5-8" : "F1-4: T1-4");
-@@ -988,11 +999,11 @@ static void radio_line(unsigned slot, unsigned y, const char *value, uint16_t co
+@@ -988,11 +1025,11 @@ static void radio_line(unsigned slot, unsigned y, const char *value, uint16_t co
  }
  static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *status)
  {
@@ -565,7 +707,7 @@ index c496ae0..1c49973 100644
      unsigned on = (frame_radio_flags & GROOVE_RADIO_ON) != 0;
      unsigned midi = frame_radio_flags & GROOVE_RADIO_MIDI ? 1U + frame_radio_role : 0;
      if (cache->title_cache != ble_view) {
-@@ -1003,9 +1014,9 @@ static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *stat
+@@ -1003,9 +1040,9 @@ static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *stat
          paint_fill(0, 29, 240, 1, PANEL);
          text(8, 8, ble_view ? "MIDI HOST" : "BLUETOOTH", 2, ACCENT, BACK);
      }
@@ -578,7 +720,7 @@ index c496ae0..1c49973 100644
          : status->state <= FM1_BLE_DISCONNECTING ? states[status->state] : "UNKNOWN";
      char progress[40];
      if (on && frame_radio.ready && (status->pending || status->state == FM1_BLE_SCANNING ||
-@@ -1018,7 +1029,8 @@ static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *stat
+@@ -1018,7 +1055,8 @@ static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *stat
          progress[n++] = 'S'; progress[n] = 0;
          state = progress;
      }
@@ -588,7 +730,7 @@ index c496ae0..1c49973 100644
      if (!ble_view) {
          static const char *const labels[] = {"K1 BLUETOOTH", "K2 BT AUDIO", "K3 BLE ROLE", "K4 CLOCK"};
          unsigned values[] = {on, (frame_radio_flags & GROOVE_RADIO_AUDIO) != 0, midi, groove_clock_mode()};
-@@ -1033,10 +1045,10 @@ static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *stat
+@@ -1033,10 +1071,10 @@ static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *stat
              plain_text(8, y + 4, labels[i]);
              text(146, y, names[i], 2, i && i < 3 && !on ? DIM : ACCENT, BACK);
          }
@@ -602,7 +744,7 @@ index c496ae0..1c49973 100644
      } else {
          for (unsigned i = 0; i < FM1_BLE_MAX_DEVICES; ++i) {
              const struct fm1_ble_device *device = &frame_devices[i];
-@@ -1050,25 +1062,37 @@ static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *stat
+@@ -1050,25 +1088,37 @@ static __attribute__((noinline)) void draw_ble(const struct fm1_ble_status *stat
              paint_fill(8, y, 224, 15, bg);
              if (i < status->count) {
                  number(12, y + 4, i + 1, 1, 1, ACCENT, bg);
@@ -647,11 +789,11 @@ index c496ae0..1c49973 100644
 +        strcpy(progress + 24, live_gates[frame_meter >> 24]);
 +        radio_line(3, 213, progress, (frame_meter >> 24) ? AMBER : GREEN);
 +    } else radio_line(3, 213, error, AMBER);
-+    radio_line(4, 229, "K5 DEVICE  K7 ACTION  > OK  < EXIT", DIM);
++    radio_line(4, 229, "K6 DEVICE  K7 ACTION  > OK  < EXIT", DIM);
  }
  static __attribute__((noinline)) void project_draw(void)
  {
-@@ -1097,25 +1121,25 @@ static __attribute__((noinline)) void project_draw(void)
+@@ -1097,25 +1147,25 @@ static __attribute__((noinline)) void project_draw(void)
      if (cache->row_cache[0] != sig) {
          cache->row_cache[0] = sig;
          erase(8, 126, 224, 26);
@@ -666,7 +808,7 @@ index c496ae0..1c49973 100644
 -        dim_text(8, 105, "SELECT / PRESETS CHOOSE SLOT");
 -        dim_text(8, 224, "HOME CANCEL  EDIT SOUND");
 +        dim_text(8, 59, "NAME");
-+        dim_text(8, 105, "K5 OR K7 SLOT");
++        dim_text(8, 105, "K6 OR K7 SLOT");
 +        dim_text(8, 224, "< CANCEL  PARA SOUND");
      }
      sig = (unsigned)(project_result + 16) | (project_operation << 16);
@@ -687,7 +829,7 @@ index c496ae0..1c49973 100644
                           : project_operation == 1                   ? "SAVED"
                           : project_operation == 3                   ? "SAVING"
                                                                      : "READY";
-@@ -1130,15 +1154,15 @@ static __attribute__((noinline)) void preset_draw(void)
+@@ -1130,15 +1180,15 @@ static __attribute__((noinline)) void preset_draw(void)
      if (cache->middle_cache == sig) return;
      cache->middle_cache = sig;
      erase(0, 30, 240, 210);
@@ -701,7 +843,7 @@ index c496ae0..1c49973 100644
 -    dim_text(8, 191, "K1 BANK: USER / FACTORY");
 -    color_text(8, 213, project_result == GROOVE_PROJECT_EMPTY ? "EMPTY SLOT - CHOOSE ANOTHER" :
 -         project_result ? "LOAD FAILED - CURRENT KEPT" : "PLAY REPLACES EDITS; HOME BACK", project_result ? AMBER : DIM);
-+    plain_text(8, 127, "K5 OR K7 SLOT");
++    plain_text(8, 127, "K6 OR K7 SLOT");
 +    plain_text(8, 148, "SEQ PLAY LOAD+RUN  > PROJECT");
 +    dim_text(8, 191, "K1 USER/FACTORY");
 +    color_text(8, 213, project_result == GROOVE_PROJECT_EMPTY ? "EMPTY: PICK AGAIN" :
@@ -709,7 +851,7 @@ index c496ae0..1c49973 100644
  }
  static __attribute__((noinline)) void name_draw(void)
  {
-@@ -1149,11 +1173,11 @@ static __attribute__((noinline)) void name_draw(void)
+@@ -1149,11 +1199,11 @@ static __attribute__((noinline)) void name_draw(void)
      cache->middle_cache = sig;
      if (cache->title_cache != 1U) {
          cache->title_cache = 1U;
@@ -719,17 +861,59 @@ index c496ae0..1c49973 100644
 -        dim_text(8, 171, "WEB IMPORT / EXPORT .SYX");
 -        dim_text(8, 225, "HOME EXIT  EDIT SOUND");
 +        plain_text(8, 40, "DX7 NAME");
-+        plain_text(8, 120, "K5 POSITION  K1 CHARACTER");
++        plain_text(8, 120, "K6 POSITION  K1 CHARACTER");
 +        dim_text(8, 145, "SAVE WITH PROJECT");
 +        dim_text(8, 171, "WEB .SYX I/O");
 +        dim_text(8, 225, "< EXIT  PARA SOUND");
      }
      erase(8, 76, 120, 19);
      char name[11];
-@@ -1170,19 +1194,13 @@ static __attribute__((noinline)) void effects_draw(void)
+@@ -1163,49 +1213,82 @@ static __attribute__((noinline)) void name_draw(void)
+     text(8, 76, name, 2, ACCENT, BACK);
+     paint_fill(8 + name_cursor * 12, 93, 10, 2, ACCENT);
+ }
++static struct {
++    uint8_t mode, daw, bank, modified, slot, fields[8], usb, channel, links, focus, guide, pad, velocity, pitch, volume, sound;
++    int8_t key_shift;
++    int8_t values[8];
++    char name[11], keys[36];
++} live_frame;
++
++static __attribute__((noinline)) void live_number(char number[12], unsigned field, int value)
++{
++    if (value < 0) strcpy(number, "--");
++    else if (field == 21) strcpy(number, value ? "MONO" : "POLY");
++    else decimal(number, value + (field == 0 ? 1 : field == 2 ? -24 : 0), 1);
++}
++static __attribute__((noinline)) void live_readout(void)
++{
++    dim_text(168, 167, "VOL");
++    small_number(195, 167, live_frame.volume, 3, ACCENT);
++    paint_fill(168, 177, 64, 3, PANEL);
++    if (live_frame.volume) paint_fill(168, 177, (live_frame.volume + 1U) / 2U, 3, ACCENT);
++    if (live_frame.pad) {
++        dim_text(8, 167, "PAD    MIDI      VEL");
++        small_number(32, 167, live_frame.pad, 2, ACCENT);
++        small_number(82, 167, live_frame.pitch, 3, TEXT);
++        small_number(134, 167, live_frame.velocity, 3, ACCENT);
++    }
++    dim_text(200, 39, "CH");
++    small_number(212, 39, live_frame.channel, 2, TEXT);
++    dim_text(200, 59, "T");
++    small_number(212, 59, live_frame.focus, 1, TEXT);
++    if (!live_frame.keys[0]) dim_text(8, 153, "PLAY A NOTE OR CHORD");
++    else if (strlen(live_frame.keys) <= 18)
++        text(8, 150, live_frame.keys, 2, TEXT, BACK);
++    else plain_text(8, 153, live_frame.keys);
++}
+ static __attribute__((noinline)) void effects_draw(void)
+ {
+     const uint8_t *values = frame_effects;
+-    unsigned title = 1U + track + effects_page * 8U;
++    unsigned title = signature(effects_page, &live_frame, sizeof live_frame);
      if (cache->title_cache != title) {
          cache->title_cache = title;
-         erase(8, 40, 224, 36);
+-        erase(8, 40, 224, 36);
 -        if (effects_page) plain_text(8, 40, effects_page == 2 ? "DELAY / SEQ TAP" : "SHARED FX / ALL TRACKS");
 -        else {
 -            plain_text(8, 40, "TRACK");
@@ -737,8 +921,18 @@ index c496ae0..1c49973 100644
 -            plain_text(60, 40, source_names[frame_views[track].type]);
 -        }
 -        dim_text(8, 64, "PAGE: TRACK / SHARED / DELAY");
-+        plain_text(8, 40, effects_page == 2 ? "DELAY/SEQ TAP" : "FX ALL TRKS");
-+        dim_text(8, 64, "K6 TRACK / SHARED / DELAY");
++        erase(8, 33, 224, 150);
++        live_readout();
++        static const char *const fx[] = {
++            "1/3 ASSIGNED", "2/3 SHARED", "3/3 DELAY",
++            "BIND K1-4", "ALL TRACKS", "TAP TEMPO",
++            "HOLD BOTH BANKS AND TURN K1-4", "REVERB AND DELAY RETURNS", "TAP SEQ TO SET BPM"
++        };
++        text(8, 40, "EFFECTS", 2, ACCENT, BACK);
++        plain_text(104, 44, fx[effects_page]);
++        dim_text(8, 64, "K5 PAGE   K6 TRACK   K8 MASTER");
++        text(8, 102, fx[effects_page + 3], 2, colors[track], BACK);
++        plain_text(8, 129, fx[effects_page + 6]);
      }
      static const char *const shared[4] = {"REV TIME", "DLY TIME", "FEEDBACK", "RETURN"};
 -    static const char *const local[4] = {"REV SEND", "DLY SEND", "TRK VOL", "ALL RET"};
@@ -747,17 +941,56 @@ index c496ae0..1c49973 100644
 -    const char *const *labels = effects_page == 2 ? delay : effects_page ? shared : local;
 +    const char *const *labels = effects_page == 2 ? delay : shared;
      for (unsigned i = 0; i < 4; ++i) {
-         unsigned value = effects_page == 2 && !i ? values[1] : values[i], synced = groove_delay_synced(values[1]);
+-        unsigned value = effects_page == 2 && !i ? values[1] : values[i], synced = groove_delay_synced(values[1]);
++        unsigned value = values[i], synced = groove_delay_synced(values[1]);
          const char *label = labels[i];
-@@ -1204,7 +1222,6 @@ static __attribute__((noinline)) void effects_draw(void)
-             plain_text(8, 91 + i * 22, label);
-             accent_text(164, 91 + i * 22, display);
-             if (effects_page && i == 1 && !synced) dim_text(190, 91 + i * 22, "MS");
--            if (!effects_page && i < 2) dim_text(190, 91 + i * 22, "%");
+         char display[12];
+-        if (effects_page == 2 && !i) strcpy(display, synced ? "ON" : "OFF");
+-        else if (effects_page && i == 1 && synced) {
++        if (!effects_page) {
++            unsigned field = live_frame.fields[4 + i];
++            int actual = live_frame.values[4 + i];
++            label = live_target_label(field);
++            live_number(display, field, actual);
++        } else if (effects_page == 2 && !i) strcpy(display, synced ? "ON" : "OFF");
++        else if (i == 1 && synced) {
+             label = "DIVISION"; strcpy(display, division[values[1] - GROOVE_DELAY_SYNC]);
+         } else if (effects_page == 2 && i == 2 && frame_views[track].clock_mode) {
+             strcpy(display, "MIDI");
+         } else {
+-            if (effects_page && i == 1) value = (groove_delay_ticks() * 80U + 220U) / 441U;
++            if (i == 1) value = (groove_delay_ticks() * 80U + 220U) / 441U;
+             else if (effects_page == 2) value = i == 2 ? frame_views[track].tempo : values[2];
+             decimal(display, (int)value, 1);
          }
+-        /* Knob cache covers labels as well as values when FREE/SYNC changes. */
+-        if (cache->row_cache[i] != (value | (synced << 16) | ((unsigned)frame_views[track].clock_mode << 17))) {
+-            cache->row_cache[i] = (value | (synced << 16) | ((unsigned)frame_views[track].clock_mode << 17));
+-            erase(8, 88 + i * 22, 224, 18);
+-            plain_text(8, 91 + i * 22, label);
+-            accent_text(164, 91 + i * 22, display);
+-            if (effects_page && i == 1 && !synced) dim_text(190, 91 + i * 22, "MS");
+-            if (!effects_page && i < 2) dim_text(190, 91 + i * 22, "%");
+-        }
          knob(i, label, display, colors[i]);
      }
-@@ -1283,11 +1300,6 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
+ }
+@@ -1230,10 +1313,13 @@ static void leds(const struct groove_view *v, unsigned visible)
+             if (frame_views[t].solo)
+                 bits |= 1U << white_keys[t + 8];
+         }
+-    } else
++    }
++#ifdef FM1_VIRTUAL_KEYS
++    else
+         for (unsigned key = 0; key < 27; ++key)
+             if (key_note[key] != 0xff)
+                 bits |= 1U << key;
++#endif
+     if (visible == FM_EDIT) {
+         for (unsigned i = 0; i < 10; ++i) bits &= ~(1U << edit_keys[i]);
+         for (unsigned i = 0; i < 6; ++i)
+@@ -1283,11 +1369,6 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
          sig = sig * 33U + groove_sequence_count_in();
          sig = sig * 33U + frame_views[track].volume;
          if (notice) sig = signature(sig, notice, (unsigned)strlen(notice));
@@ -769,7 +1002,7 @@ index c496ae0..1c49973 100644
          if (visible == ARP_EDIT) {
              sig = sig * 33U + track + (groove_arp_enabled(track) << 8) + (arp_page << 9);
              for (unsigned i = 0; i < 6; ++i) sig = sig * 33U + groove_arp_setting(track, i);
-@@ -1300,7 +1312,7 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
+@@ -1300,7 +1381,7 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
      cache->hint_cache = ~0U;
      memset(cache->foot_cache, 0xff, sizeof cache->foot_cache);
      if (visible == SOURCE) {
@@ -778,7 +1011,7 @@ index c496ae0..1c49973 100644
          dim_text(166, 42, "TRACK"); small_number(202, 42, track + 1, 1, colors[track]);
          text(8, 64, source_names[source_preview], 2, ACCENT, BACK);
          for (unsigned i = 0; i < GROOVE_SOURCES; ++i) {
-@@ -1310,15 +1322,15 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
+@@ -1310,15 +1391,15 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
              number(x + 4, y + 6, i + 1, 1, 1, i == source_preview ? ACCENT : DIM, bg);
              text(x + 18, y + 6, source_names[i], 1, i == source_preview ? TEXT : DIM, bg);
          }
@@ -800,13 +1033,13 @@ index c496ae0..1c49973 100644
          else {
              dim_text(8, 38, "T"); small_number(16, 38, track + 1, 1, TEXT);
              dim_text(36, 38, "STEP"); small_number(68, 38, cursor + 1, 2, ACCENT);
-@@ -1333,18 +1345,18 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
+@@ -1333,18 +1414,18 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
              paint_fill(6, y, 228, 17, bg);
              text(10, y + 5, actions[at], 1, at == action ? ACCENT : DIM, bg);
          }
 -        plain_text(8, 213, notice ? notice : "K1 / SELECT ACTION  SAVE EXECUTE");
 -        dim_text(8, 231, action_confirm ? "SAVE CONFIRM   HOME CANCEL" : "PRESETS STEP  OCT PAGE  SAVE DO");
-+        plain_text(8, 213, notice ? notice : "K1 OR K5 PICK  > APPLY");
++        plain_text(8, 213, notice ? notice : "K1 OR K6 PICK  > APPLY");
 +        dim_text(8, 231, action_confirm ? "> YES  < CANCEL" : "K7 STEP  OCTAVE-/+ PAGE  > APPLY");
      } else if (visible == ARP_EDIT) {
 -        text(8, 40, "ARPEGGIATOR", 2, ACCENT, BACK);
@@ -820,15 +1053,15 @@ index c496ae0..1c49973 100644
 -        dim_text(8, 162, "ARP BOTH - SEQ 6/7: OUT PORT");
 -        accent_text(8, 180, arp_page ? "2/2 HOLD / MIDI  PAGE TURN" : "1/2 NOTES  PAGE TURN");
 +        plain_text(8, 72, !groove_arp_enabled(track) ? "OFF: TAP ARP" : groove_arp_setting(track, 5) ? "ON: HOLD LATCHES CHORD" : "ON: HOLD KEYS TO PLAY");
-+        dim_text(8, 96, "K5 TRACK  K1-4 EDIT");
++        dim_text(8, 96, "K6 TRACK  K1-4 EDIT");
 +        dim_text(8, 118, "RATE: BPM/MIDI SYNC");
 +        dim_text(8, 140, arp_page ? "NEW CHORD: ALL KEYS UP" : groove_pad_count(track) ? "DRUMS: NO RANGE/GATE" : "UP/DOWN/UP-DN/RANDOM");
 +        dim_text(8, 162, "ARP BOTH: SEQ 6/7 OUT");
-+        accent_text(8, 180, arp_page ? "2/2 HOLD/MIDI  K6 PAGE" : "1/2 NOTES  K6 PAGE");
++        accent_text(8, 180, arp_page ? "2/2 HOLD/MIDI  K5 PAGE" : "1/2 NOTES  K5 PAGE");
          static const char *const rates[] = {"1/4", "1/8", "1/16", "1/32"};
          static const char *const modes[] = {"UP", "DOWN", "UP-DN", "RANDOM"};
          char range[12], gate[12];
-@@ -1363,20 +1375,6 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
+@@ -1363,20 +1444,6 @@ static __attribute__((noinline)) void edit_page_draw(unsigned visible)
              char channel[12]; decimal(channel, groove_midi_setting(track, 1) + 1, 1);
              knob(3, "OUT CH", channel, colors[3]);
          }
@@ -849,7 +1082,7 @@ index c496ae0..1c49973 100644
      }
  }
  static __attribute__((noinline, cold, minsize)) void boot_draw(void)
-@@ -1384,7 +1382,7 @@ static __attribute__((noinline, cold, minsize)) void boot_draw(void)
+@@ -1384,7 +1451,7 @@ static __attribute__((noinline, cold, minsize)) void boot_draw(void)
      if (cache->title_cache != 0) {
          cache->title_cache = 0;
          text(60, 48, "SMK37", 4, TEXT, BACK);
@@ -858,7 +1091,7 @@ index c496ae0..1c49973 100644
          text((240 - 12 * (sizeof FM1_RELEASE_VERSION - 1)) / 2, 120,
               FM1_RELEASE_VERSION, 2, TEXT, BACK);
          dim_text(102, 208, "M-VAVE");
-@@ -1403,25 +1401,26 @@ static __attribute__((noinline)) const char *performance_hint(unsigned visible,
+@@ -1403,25 +1470,31 @@ static __attribute__((noinline)) const char *performance_hint(unsigned visible,
  {
      const struct groove_view *v = &views[track];
      unsigned role = groove_track_role(track);
@@ -868,7 +1101,7 @@ index c496ae0..1c49973 100644
 -    if (v->muted) return "TRACK MUTED - MIX / PAD TO UNMUTE";
 +    if (visible == STEPS && seq_page == 5) return "K1 IN K2 OUT";
 +    if (role == GROOVE_TRACK_OFF) return "TRK OFF  KNOB BANK+PATCH  K2 LEFT";
-+    if (!fm1_engine_output_level()) return "MASTER 0  EXIT PATCH THEN K8";
++    if (!fm1_engine_output_level()) return "MUTED  K8 MASTER";
 +    if (!v->ready) return "SOURCE NOT READY";
 +    if (v->muted) return "MUTED  KNOB BANK+PAD 9-16";
      /* The engine already resolves the independent NORMAL / PLAY solo groups. */
@@ -877,6 +1110,11 @@ index c496ae0..1c49973 100644
 -    if (writing && role == GROOVE_TRACK_PLAY) return "REC PROJECT TRACKS; LIVE NOT REC";
 +    if (!v->audible) return "SOLO ACTIVE  CHECK GLOBE";
 +    if (!v->volume) return "LEVEL 0  GLOBE + FADER";
++    if (visible == STEPS && (seq_page == 1 || seq_page == 3)) {
++        if (writing) return "REC ON    END TAKE TO EDIT STEPS";
++        if (smk37_pad_steps()) return "GRID  PADS SELECT A STEP";
++    }
++    if (visible == STEPS && smk37_pad_steps()) return seq_page ? "GRID  PADS TOGGLE STEPS" : "GRID  K3 PART  PADS TOGGLE STEPS";
 +    if (writing && role == GROOVE_TRACK_PLAY) return "REC PROJECT ONLY, NO LIVE";
  #ifdef SMK37_WHEEL_DEVICE
      if(visible==OVERVIEW && !writing && !v->playing && smk37_wheel_ready && !smk37_wheel.pitch)
@@ -894,17 +1132,10 @@ index c496ae0..1c49973 100644
      return NULL;
  }
  static void hint_draw(const char *hint)
-@@ -1436,12 +1435,158 @@ static void hint_draw(const char *hint)
+@@ -1436,12 +1509,156 @@ static void hint_draw(const char *hint)
  #endif
      dim_text(6, 231, hint);
  }
-+static struct {
-+    uint8_t mode, daw, bank, modified, slot, fields[8], usb, channel, links, focus, guide, pad, velocity, pitch;
-+    int8_t key_shift;
-+    int8_t values[8];
-+    char name[11], keys[36];
-+} live_frame;
-+
 +/* A ready SDK output is a local indication only. It cannot certify
 + * delivery to a host. Do not query moving state in the band renderer. */
 +static void live_link(unsigned x, const char *name, unsigned port, unsigned gate)
@@ -916,47 +1147,62 @@ index c496ae0..1c49973 100644
 +static void live_help(void)
 +{
 +    unsigned guide = live_frame.guide;
-+    unsigned stamp = track | ((uint8_t)live_frame.key_shift << 8);
++    unsigned stamp = track | ((uint8_t)live_frame.key_shift << 8) | ((unsigned)live_frame.volume << 16);
 +    if (paint_rendering || cache->shortcut_cache != stamp) {
 +        cache->shortcut_cache = stamp;
-+        /* Three groups of ten lines. Momentary help shares page one. */
++        /* Four groups of ten lines. Momentary help shares page one. */
 +        static const char *const tips[] = {
-+            "PATCH         LATCH / EXIT",
-+            "K1-4          VOICE BANK A-D",
-+            "K5-8          SOUND PARAMETERS",
-+            "FADER BANK    FX / USB DAW CC20-23",
++            "K1-4          FOUR LCD VALUES",
++            "K5 PAGE       BANKS / SOUND",
++            "K6 TRACK      K7 VOICE",
++            "K8 MASTER     0-127",
 +            "HOLD KNOB BANK",
-+            "OCT- OR OCT+  SEMITONE ON PATCH",
-+            "BOTH OCT      RESET ON PATCH",
++            "OCT- OR OCT+  SEMITONE",
++            "BOTH OCT      RESET",
 +            "PATCH         SOURCE",
 +            "PADS 1-8      TRACK   9-16 MUTE",
 +            "SEQ           MIDI SETTINGS",
 +
++            "EFFECTS       FX MENU",
++            "K5 ASSIGNED / SHARED / DELAY",
 +            "F1 CUTOFF     F2 DRIVE",
 +            "F3 REVERB     F4 DELAY",
++            "FADER BANK    FX / USB DAW CC20-23",
 +            "MOVE TO TARGET FOR PICKUP",
-+            "PARA QUICK    FX EFFECTS",
-+            "HOLD KNOB BANK TO BIND",
-+            "ON PATCH      TURN K5-8",
-+            "ON PARA / FX  TURN K1-4",
-+            "TURN K        ASSIGN FADER",
-+            "FADER BANK+K  ASSIGN KNOB",
++            "ON PATCH / PARA / FX 1",
++            "KNOB BANK+K1-4 BIND FADER",
++            "ADD FADER BANK TO BIND KNOB",
 +            "BINDINGS LAST UNTIL RESTART",
 +
-+            "GLOBE THEN K6  PAD LIGHTS",
-+            "GLOBE AGAIN    LEAVE MIX",
-+            "NOTE REPEAT    PAD FOCUS",
-+            "KNOB BANK+NOTE REPEAT  STEPS",
-+            "808 PADS FROM LCD END",
-+            "01-08 KICK SNARE TOMS RIM CLAP BELL",
-+            "09-11  CYMBAL OPEN HAT CLOSED HAT",
-+            "12-16  ALT KICK SNARE TOM CYM HAT",
-+            "CHORD  ENV    KNOB BANK+CHORD  LFO",
-+            "BT BLUETOOTH   < + SEQ PLAY PANIC"
++            "GLOBE THEN K7  PAD LIGHTS",
++            "NOTE REPEAT    KEYS / PADS",
++            "KNOB BANK+NOTE REPEAT  GRID",
++            "K3 DRUM        GRID EDIT LANE",
++            "808 LAYERS PER STEP",
++            "K KICK  S SNARE  H HAT  O OPEN",
++            "L M T TOMS  R RIM  C CLAP",
++            "B COWBELL      Y CYMBAL",
++            "CHORD ENV  KNOB BANK+CHORD LFO",
++            "BT BLUETOOTH   < + SEQ PLAY PANIC",
++
++            "PATCH  REC STARTS LIVE",
++            "NOTE REPEAT   KEYS / PADS",
++            "REC END       PLAY PAUSE",
++            "STOPPED IN SEQ  REC FOR STEPS",
++            "K3 FM VOICE   GRID K3 NOTE",
++            "K2 LENGTH     16/32/48/64",
++            "K5 PAGE       K6 TRACK",
++            "K7 STEP       OCT-/+ 16 STEPS",
++            "PAGE 3 K2 CLICK   K3 COUNT",
++            "PLAY+REC  4 BEATS  TRACK FROM 01"
 +        };
-+        text(8, 39, guide == 3 ? "3/3 PADS" : guide == 2 ? "2/3 FX" :
-+             guide ? "1/3 PLAY" : "RC5 HELP", 2, ACCENT, BACK);
++        static const char *const titles[] = {
++            "RC6 HELP", "1/4 PLAY", "2/4 FX", "3/4 PADS", "4/4 SEQ"
++        };
++        text(8, 39, titles[guide], 2, ACCENT, BACK);
 +        if (live_frame.mode == 3) {
++            dim_text(112, 42, "VOL");
++            small_number(136, 42, live_frame.volume, 3, ACCENT);
 +            dim_text(166, 42, "SEMI");
 +            /* Negative values take one more cell. Remove both the old
 +             * sign and trailing digit before painting in the held overlay. */
@@ -967,8 +1213,8 @@ index c496ae0..1c49973 100644
 +        unsigned first = guide ? (guide - 1) * 10 : 0;
 +        for (unsigned i = 0; i < 10; ++i)
 +            color_text(8, 64 + i * 15, tips[first+i], i == 4 ? ACCENT : TEXT);
-+        accent_text(8, 215, guide ? "< EXIT    > NEXT PAGE" :
-+                    live_frame.mode == 3 ? "< PIN GUIDE    K5-8 BIND FADER" : "USE K1-4 TO BIND ON PARA OR FX");
++        accent_text(8, 215, guide ? "< EXIT    K5 PAGE    > NEXT" :
++                    live_frame.mode == 3 ? "< PIN GUIDE    K1-4 BIND FADER" : "USE K1-4 TO BIND ON PARA OR FX");
 +    }
 +    hint_draw(guide ? "PLAY KEYS AND PADS WITH GUIDE OPEN" :
 +              notice ? notice : "RELEASE KNOB BANK TO RETURN");
@@ -982,24 +1228,27 @@ index c496ae0..1c49973 100644
 +        cache->title_cache = sig;
 +    }
 +    erase(4, 33, 232, 158);
-+    accent_text(8, 39, mode == 3 ? "PATCH ON   K1-4 A-D" :
-+        mode == 1 ? "PARA   K7 VOICE  K6 BANK" : "FX   K6 SHARED / DELAY");
++    unsigned banks = mode == 3 && !live_frame.sound;
++    accent_text(8, 39, mode == 3 ? (banks ? "PATCH ON  1/2 BANKS" : "PATCH ON  2/2 SOUND") :
++        "PARA   K7 VOICE  K5 BANK");
 +    if (frame_views[track].type == GROOVE_DX7) {
-+        char bank_label[] = "A00*";
-+        bank_label[0] += live_frame.bank;
-+        bank_label[1] += live_frame.slot / 10;
-+        bank_label[2] += live_frame.slot % 10;
-+        if (!live_frame.modified) bank_label[3] = 0;
++        char bank_label[5] = {0};
++        bank_text(bank_label, live_frame.bank, live_frame.slot);
++        if (live_frame.modified) bank_label[3] = '*';
 +        text(8, 55, bank_label, 2, ACCENT, BACK);
 +        text(72, 55, live_frame.name, 2, TEXT, BACK);
 +    } else plain_text(8, 55, source_names[frame_views[track].type]);
 +    for (unsigned i = 0; i < 8; ++i) {
++        if (banks && i >= 4) {
++            char slot[4];
++            bank_text(slot, i - 4, live_frame.slot);
++            knob(i - 4, i - 4 == live_frame.bank ? "ACTIVE" : "BANK", slot, colors[i - 4]);
++            continue;
++        }
 +        unsigned field = live_frame.fields[i];
 +        int value = live_frame.values[i];
 +        char number[12];
-+        if (value < 0) strcpy(number, "--");
-+        else if (field == 21) strcpy(number, value ? "MONO" : "POLY");
-+        else decimal(number, value + (field == 0 ? 1 : field == 2 ? -24 : 0), 1);
++        live_number(number, field, value);
 +        if (i < 4) {
 +            unsigned x = 8 + (i & 1U) * 114, y = 86 + (i >> 1) * 21;
 +            char label[] = "F1"; label[1] += i;
@@ -1026,28 +1275,15 @@ index c496ae0..1c49973 100644
 +        if (live_frame.key_shift > 0) color_text(160, 39, "+", AMBER);
 +        small_number(166, 39, live_frame.key_shift, 2, live_frame.key_shift ? AMBER : TEXT);
 +    }
-+    if (live_frame.pad) {
-+        dim_text(8, 167, "PAD    MIDI      VEL");
-+        small_number(32, 167, live_frame.pad, 2, ACCENT);
-+        small_number(82, 167, live_frame.pitch, 3, TEXT);
-+        small_number(134, 167, live_frame.velocity, 3, ACCENT);
-+    }
-+    dim_text(200, 39, "CH");
-+    small_number(212, 39, live_frame.channel, 2, TEXT);
-+    dim_text(200, 59, "T");
-+    small_number(212, 59, live_frame.focus, 1, TEXT);
-+    if (!live_frame.keys[0]) dim_text(8, 153, "PLAY A NOTE OR CHORD");
-+    else if (strlen(live_frame.keys) <= 18)
-+        text(8, 150, live_frame.keys, 2, TEXT, BACK);
-+    else plain_text(8, 153, live_frame.keys);
-+    accent_text(8, 177, mode == 3 ? "K5        K6        K7        K8" : "K1        K2        K3        K4");
++    live_readout();
++    dim_text(8, 184, "K5 PAGE    K6 TRACK    K8 MASTER");
 +}
 +
  static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct fm1_ble_status *ble)
  {
      unsigned visible = boot_active ? STARTUP : glo_down && glo_used ? MIX : page;
 -    if (visible != cache->shown_page) {
-+    unsigned display_id = visible | (live_frame.mode << 5) | (live_frame.guide << 8);
++    unsigned display_id = visible | (live_frame.mode << 5) | (live_frame.guide << 8) | (live_frame.sound << 11);
 +    if (display_id != cache->shown_page) {
          memset(cache, 0xff, sizeof *cache);
 -        cache->shown_page = visible;
@@ -1055,7 +1291,7 @@ index c496ae0..1c49973 100644
          erase(0, 0, 240, 240);
          if (visible != STARTUP) paint_fill(0, 29, 240, 1, PANEL);
          if (visible == PROJECT || visible == PRESET_BROWSER)
-@@ -1462,13 +1607,35 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
+@@ -1462,13 +1679,35 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
          draw_ble(ble);
          return;
      }
@@ -1067,16 +1303,16 @@ index c496ae0..1c49973 100644
 +        if (cache->header_cache) {
 +            cache->header_cache = 0;
 +            erase(0, 0, 240, 30);
-+            text(8, 8, "PATCH SELECT", 2, ACCENT, BACK);
-+            dim_text(166, 12, "LIVE FX RC5");
++            text(8, 8, live_frame.sound ? "PATCH SOUND" : "PATCH SELECT", 2, ACCENT, BACK);
++            dim_text(166, 12, "LIVE FX RC6");
 +        }
 +    } else header(v);
      const char *state_hint = notice ? notice : performance_hint(visible, views);
-+    if (live_frame.mode) {
++    if (live_frame.mode && (live_frame.mode != LIVE_SENDS || shift_visible)) {
 +        if (shift_visible || live_frame.guide) live_help();
 +        else {
 +            live_display();
-+            hint_draw(state_hint ? state_hint : "FADER BANK FX/DAW   KNOB BANK HELP");
++            hint_draw(state_hint ? state_hint : live_frame.mode == 3 ? "REC LIVE    PLAY+REC COUNT IN" : "KNOB BANK HELP   PARA BACK");
 +        }
 +        return;
 +    }
@@ -1093,12 +1329,12 @@ index c496ae0..1c49973 100644
          return;
      }
      if (visible == NAME) {
-@@ -1477,12 +1644,12 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
+@@ -1477,12 +1716,12 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
      }
      if (visible == EFFECTS) {
          effects_draw();
 -        hint_draw(state_hint ? state_hint : "PAGE EFFECTS  SELECT TRACK");
-+        hint_draw(state_hint ? state_hint : "K6 FX PAGE  K5 TRACK");
++        hint_draw(state_hint ? state_hint : effects_page == 2 ? "SEQ TAP TEMPO    EFFECTS BACK" : "EFFECTS BACK    PATCH PLAY");
          return;
      }
      if (visible == FM_LFO && v->type != GROOVE_DX7) {
@@ -1108,16 +1344,45 @@ index c496ae0..1c49973 100644
          return;
      }
      const uint8_t *patch = frame_patch;
-@@ -1508,7 +1675,7 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
+@@ -1508,7 +1747,7 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
              cache->seq_cache = strip;
              erase(0, 184, 240, 11);
              accent_text(8, 186, parameter ? groove_lock_parameter_name(track, parameter - 1) : seq_pages[seq_page]);
 -            if (!parameter) dim_text(174, 186, "PAGE ALG");
-+            if (!parameter) dim_text(174, 186, "K6 PAGE");
++            if (!parameter) dim_text(94, 186, "K5 PAGE K6 TRACK K7 STEP");
          }
      }
      for (unsigned col = 0; col < 4; ++col) {
-@@ -1647,41 +1814,41 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
+@@ -1609,19 +1848,25 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
+                                                                : 0),
+                         1);
+         } else {
+-            static const char *const labels[4] = {"LEVEL", "STEP", "NOTE", "BPM"};
++            static const char *const labels[4] = {"LEVEL", "LENGTH", "NOTE", "BPM"};
+             label = labels[col];
+             if (col == 0)
+                 decimal(value, v->volume, 1);
+             else if (col == 1 && visible == OVERVIEW) {
+                 label = "SOURCE";
+                 strcpy(value, source_names[v->type]);
+-            } else if (col == (visible == OVERVIEW ? 2U : 1U)) {
+-                label = visible != OVERVIEW && step_follow && v->playing ? "PLAY" : "STEP";
++            } else if (col == 1) {
++                if (v->next_length != v->sequence_length) label = "NEXT LEN";
++                decimal(value, v->next_length, 2);
++            } else if (col == 2 && visible == OVERVIEW) {
++                label = step_follow && v->playing ? "PLAY" : "STEP";
+                 decimal(value, step_follow && v->playing ? v->play_step + 1U : cursor + 1U, 2);
+             } else if (col == 2 && groove_pad_count(track) != 0) {
+                 label = v->type == GROOVE_SAMPLE ? "SLOT" : "DRUM";
+                 decimal(value, drum + 1, 2);
++            } else if (col == 2 && v->type == GROOVE_DX7 && !smk37_pad_steps()) {
++                label = "VOICE";
++                bank_text(value, v->program >> 5, (v->program & 31U) + 1U);
+             } else if (col == 2)
+                 note_name(selected_note, value);
+             else if (v->clock_mode) {
+@@ -1647,41 +1892,43 @@ static __attribute__((noinline, cold, minsize)) void draw_page_body(const struct
      }
      const char *hint = state_hint ? state_hint
                         : v->clock_mode && v->clock_state != GROOVE_CLOCK_LOCKED
@@ -1126,27 +1391,29 @@ index c496ae0..1c49973 100644
 -                       : writing ? v->playing ? "LIVE REC - PLAY KEYS  REC TO FINISH"
 -                                                             : "STEP REC - PLAY KEYS  REC TO FINISH"
 +                           ? "WAIT CLOCK: SEQ SYNC INT/MIDI"
-+                       : writing && groove_sequence_count_in() ? "COUNT IN: REC NEXT BAR"
-+                       : writing ? v->playing ? "LIVE REC  PLAY KEYS  SEQ REC END"
-+                                                             : "STEP REC  PLAY KEYS  SEQ REC END"
++                       : writing && groove_sequence_count_in() ? "COUNT IN   RECORD FROM STEP 01"
++                       : writing && live_single ? "REC THIS TRACK  NOTE REPEAT SWAP"
++                       : writing ? v->playing ? "LIVE REC  NOTE REPEAT SWAP  REC END"
++                                                             : "STEP REC  RELEASE TO ADVANCE  REC END"
                         : visible == OVERVIEW && (previous_buttons & BUTTON(HOME))
 -                           ? "PRESETS SOURCE  EDIT PARAMETERS"
-+                           ? "K7 SOURCE  PARA PARAMETERS"
++                           ? "K2 SOURCE  PARA PARAMETERS"
                         : visible == OVERVIEW ? routing
 -                       : visible == STEPS    ? "PRESETS STEP  OCT PAGE  HOLD SEQ MORE"
 -                       : visible == MIX      ? "PADS MUTE/SOLO  MIX / HOME BACK"
 -                       : visible == FM_EDIT  ? "PADS OP  SELECT PAGE  EDIT BACK"
 -                       : visible == FM_ENV && v->type != GROOVE_DX7 ? "ENV BACK  SELECT TRACK"
 -                       : visible == FM_ENV   ? "PRESETS ENV ON/OFF  HOME TRACKS"
-+                       : visible == STEPS    ? "PATCH TO PLAY   OCT+/- PAGE   HOLD SEQ"
++                       : visible == STEPS    ? v->playing ? "SEQ REC TO RECORD KEYS + PADS" :
++                                                            "REC STEP    PLAY+REC COUNT IN"
 +                       : visible == MIX      ? "PADS MUTE/SOLO  GLOBE OR < BACK"
 +                       : visible == FM_EDIT  ? "PADS OP  K5 PAGE  PARA BACK"
-+                       : visible == FM_ENV && v->type != GROOVE_DX7 ? "CHORD BACK  K5 TRACK"
++                       : visible == FM_ENV && v->type != GROOVE_DX7 ? "CHORD BACK  K6 TRACK"
 +                       : visible == FM_ENV   ? "K7 ENV ON/OFF  < TRACKS"
                         : visible == TONE_EDIT && !advanced_edit
 -                           ? "HOLD EDIT MORE  SELECT TRACK"
 -                           : "SELECT PAGE  HOME TRACKS";
-+                           ? "HOLD PARA MORE  K5 TRACK"
++                           ? "HOLD PARA MORE  K6 TRACK"
 +                           : "K5 PAGE  < TRACKS";
      hint_draw(hint);
  }
@@ -1177,10 +1444,21 @@ index c496ae0..1c49973 100644
      }
      if (boot_active || (paint_rendering && paint_top >= 30)) return;
      uint32_t since = 0;
-@@ -1733,15 +1900,7 @@ static void draw(const struct fm1_ble_status *ble)
-         groove_sequence_read(track, first, cells, 16);
-         for (unsigned i = 0; i < 16; ++i) frame_step_notes[i] = cells[i].note;
+@@ -1724,24 +1971,18 @@ static void draw(const struct fm1_ble_status *ble)
+      * The eighth byte stays NUL in this static buffer. Failed sources show ERROR. */
+     for (unsigned t = 0; t < GROOVE_TRACKS; ++t) {
+         groove_get_view(t, cursor, &frame_views[t]);
+-        if (visible == OVERVIEW && frame_views[t].type == GROOVE_DX7 && !groove_fm_copy(t, frame_patch, NULL))
++        if ((visible == OVERVIEW || (visible == STEPS && track == t)) &&
++            frame_views[t].type == GROOVE_DX7 && !groove_fm_copy(t, frame_patch, NULL))
+             memcpy(frame_fm_names[t], frame_patch + 145, 7);
      }
+     if (visible == STEPS) {
+         unsigned first = step_first(&frame_views[track]);
+         struct groove_step cells[16];
+         groove_sequence_read(track, first, cells, 16);
+-        for (unsigned i = 0; i < 16; ++i) frame_step_notes[i] = cells[i].note;
+-    }
 -    if (visible == EFFECTS) {
 -        groove_effects_get(frame_effects);
 -        if (!effects_page) {
@@ -1189,12 +1467,14 @@ index c496ae0..1c49973 100644
 -            frame_effects[1] = (uint8_t)((sends[1] * 100U + 7U) / 15U);
 -            frame_effects[2] = frame_views[track].volume;
 -        }
--    }
++        unsigned kit = groove_pad_count(track);
++        for (unsigned i = 0; i < 16; ++i) frame_cells[i] = kit ? cells[i].drums : cells[i].note;
+     }
 +    if (visible == EFFECTS) groove_effects_get(frame_effects);
      memset(frame_patch, 0, sizeof frame_patch);
      memset(&frame_controls, 0, sizeof frame_controls);
      if (visible == TONE_EDIT || (visible == FM_ENV && groove_source_type(track) != GROOVE_DX7))
-@@ -1750,6 +1909,46 @@ static void draw(const struct fm1_ble_status *ble)
+@@ -1750,6 +1991,48 @@ static void draw(const struct fm1_ble_status *ble)
          groove_lfo_copy(track, frame_patch);
      else if ((visible >= FM_EDIT && visible <= FM_LFO) || visible == NAME || visible == FM_QUICK)
          groove_fm_copy(track, frame_patch, &frame_controls);
@@ -1210,6 +1490,8 @@ index c496ae0..1c49973 100644
 +            ble->state == FM1_BLE_CONNECTED ? 8 : 3;
 +        frame_meter = (frame_meter & 0x00ffffff) | (gate << 24);
 +    }
++    live_frame.sound = (uint8_t)live_sound;
++    live_frame.volume = (uint8_t)fm1_engine_output_level();
 +    live_frame.guide = live_frame.mode == 3 ? live_guide : 0;
 +    live_frame.key_shift = live_key_shift;
 +    live_frame.pad = live_pad_id;
@@ -1217,11 +1499,11 @@ index c496ae0..1c49973 100644
 +    live_frame.pitch = live_pad_note;
 +    live_frame.daw = (uint8_t)!!live_daw;
 +    live_frame.keys[0] = 0;
-+    if ((surface && surface <= LIVE_PLAY) || visible == STEPS) {
++    if ((surface && surface <= LIVE_PLAY) || visible == STEPS || visible == EFFECTS) {
 +        const char *notes = live_keys();
 +        if (notes) strcpy(live_frame.keys, notes);
 +    }
-+    if (live_frame.mode) {
++    if (live_frame.mode || visible == EFFECTS) {
 +        const struct groove_view *v = frame_views + track;
 +        if (v->type == GROOVE_DX7 && visible != FM_QUICK) groove_fm_copy(track, frame_patch, NULL);
 +        live_frame.links = (uint8_t)live_ready_mask();
@@ -1241,7 +1523,29 @@ index c496ae0..1c49973 100644
      /* Merge new damage with unfinished bands. Input can replace a pending
       * frame; no stale queue of old encoder positions needs to be displayed. */
      paint_priority = 0;
-@@ -1846,7 +2045,7 @@ static int preset_load(unsigned start, uint32_t now, unsigned confirmed)
+@@ -1800,6 +2083,7 @@ static void paint_flush(void)
+     paint_rendering = 0;
+     cache = &saved_cache;
+ }
++#ifdef FM1_VIRTUAL_KEYS
+ static int release_keys_except(uint32_t keep)
+ {
+     for (unsigned key = 0; key < 27; ++key)
+@@ -1822,6 +2106,13 @@ static uint32_t held_play_keys(void)
+             keep |= 1U << key;
+     return keep;
+ }
++static void clear_virtual_keys(void) { memset(key_note, 0xff, sizeof key_note); }
++#else
++static int release_keys_except(uint32_t keep) { (void)keep; return 1; }
++static int release_keys(void) { return 1; }
++static uint32_t held_play_keys(void) { return 0; }
++static void clear_virtual_keys(void) {}
++#endif
+ /* Dirty projects require an explicit PLAY on the preview page.
+  * Knobs and pads may select a target but cannot discard current edits. */
+ static int preset_load(unsigned start, uint32_t now, unsigned confirmed)
+@@ -1846,7 +2137,7 @@ static int preset_load(unsigned start, uint32_t now, unsigned confirmed)
      memset(drum_parts, 0, sizeof drum_parts);
      selected_note = groove_pad_count(track) ? groove_pad_note(track, 0) : 60;
      page = music_page = OVERVIEW;
@@ -1250,7 +1554,7 @@ index c496ae0..1c49973 100644
      if (start) {
          struct groove_view view; groove_get_view(track, cursor, &view);
          /* A live Play session keeps its transport during project replacement.
-@@ -1869,6 +2068,7 @@ static void toggle_step(unsigned step)
+@@ -1869,10 +2160,11 @@ static void toggle_step(unsigned step)
  }
  void groove_screen_init(void)
  {
@@ -1258,7 +1562,12 @@ index c496ae0..1c49973 100644
      smk37_controls_reset();
      track = cursor = drum = writing = page = fm_group = op = 0;
      music_page = subpage_return = project_return = rec_before_press = OVERVIEW;
-@@ -1887,7 +2087,7 @@ void groove_screen_init(void)
+-    rec_down = rec_used = 0;
++    transport_tap = restore_count = 0;
+     selected_note = 60;
+     step_follow = 1;
+     transport_seen = 0;
+@@ -1887,7 +2179,7 @@ void groove_screen_init(void)
      memset(midi_seen, 0, sizeof midi_seen);
      memset(midi_until, 0, sizeof midi_until);
      previous_buttons = previous_keys = blocked_keys = retry_reset = 0;
@@ -1267,7 +1576,16 @@ index c496ae0..1c49973 100644
      ble_result = source_result = 0;
      ble_forget = ble_stage = ble_seconds = 0;
      ble_stage_since = fm1_millis();
-@@ -1926,7 +2126,8 @@ void groove_screen_init(void)
+@@ -1910,7 +2202,7 @@ void groove_screen_init(void)
+     memset(project_stored, 0, sizeof project_stored);
+     cache->shown_page = ~0U;
+     led_cache = button_led_cache = 0;
+-    memset(key_note, 0xff, sizeof key_note); project_keys = 0;
++    clear_virtual_keys(); project_keys = 0;
+     memset(operator_page, 0, sizeof operator_page);
+     memset(operator_selected, 0, sizeof operator_selected);
+     memset(lfo_page, 0, sizeof lfo_page);
+@@ -1926,7 +2218,8 @@ void groove_screen_init(void)
      for (unsigned key = 0; key < 41; ++key) fm1_led_set(key, 0);
      fm1_screen_init();
      boot_started = fm1_millis();
@@ -1277,7 +1595,7 @@ index c496ae0..1c49973 100644
      struct fm1_ble_status ble = {0};
      fm1_ble_get_status(&ble);
      draw(&ble);
-@@ -1962,7 +2163,7 @@ static void select_track(int delta)
+@@ -1962,7 +2255,7 @@ static void select_track(int delta)
  void groove_screen_tap(uint32_t now)
  {
      int bpm = groove_tempo_tap(now);
@@ -1286,7 +1604,127 @@ index c496ae0..1c49973 100644
  }
  /* Keep modal editors out of the common key/transport control frame. */
  static __attribute__((noinline)) void ble_control(const struct fm1_controls *controls, uint32_t pressed, const struct fm1_ble_status *ble)
-@@ -2186,7 +2387,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2019,16 +2312,18 @@ static __attribute__((noinline)) void tone_control(const struct fm1_controls *co
+             (int)drum_parts[track] + controls->encoders[6], 0,
+             groove_source_type(track) == GROOVE_808 ? GROOVE_DRUMS - (page == FM_ENV)
+                                                     : groove_pad_count(track) - 1);
++#ifdef FM1_VIRTUAL_KEYS
+         for (unsigned key = 0; key < 27; ++key)
+             if ((key_down & ~blocked_keys) & (1U << key))
+                 smk37_screen_note(track,groove_key_note(track,key,octave));
++#endif
+         if (drum_parts[track] < groove_pad_count(track)) {
+             drum = drum_parts[track];
+             selected_note = groove_pad_note(track, drum);
+         }
+     }
+     unsigned slot = tone_slot(), count = groove_tone_count(track, tone_part());
+-    int direction = page == TONE_EDIT && advanced_edit ? (controls->encoders[0] > 0) - (controls->encoders[0] < 0) : 0;
++    int direction = page == TONE_EDIT && advanced_edit ? (controls->encoders[1] > 0) - (controls->encoders[1] < 0) : 0;
+     if (!advanced_edit) tone_pages[track][slot] = 0;
+     tone_pages[track][slot] = (uint8_t)clamp(
+         (int)tone_pages[track][slot] + direction, 0, (int)((count - 1) / 4));
+@@ -2072,7 +2367,7 @@ static __attribute__((noinline)) void fm_control(const struct fm1_controls *cont
+         }
+         op = operator_selected[track];
+         unsigned limit = op < 6 ? 5 : op == 6 ? 1 : 0;
+-        int direction = (controls->encoders[0] > 0) - (controls->encoders[0] < 0);
++        int direction = (controls->encoders[1] > 0) - (controls->encoders[1] < 0);
+         operator_page[track][op] = (uint8_t)clamp(
+             (int)operator_page[track][op] + direction, 0, (int)limit);
+         fm_group = op < 6    ? operator_page[track][op]
+@@ -2080,7 +2375,7 @@ static __attribute__((noinline)) void fm_control(const struct fm1_controls *cont
+                              : 8;
+     } else if (page == FM_LFO) {
+         lfo_page[track] =
+-            (uint8_t)clamp((int)lfo_page[track] + controls->encoders[0], 0, 1);
++            (uint8_t)clamp((int)lfo_page[track] + controls->encoders[1], 0, 1);
+         fm_group = 9 + lfo_page[track];
+     }
+     for (unsigned col = 0; col < 4; ++col)
+@@ -2127,9 +2422,9 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+         if (!post(0xff, 0, 0, 1))
+             return 0;
+         retry_reset = 0;
+-        memset(key_note, 0xff, sizeof key_note); project_keys = 0;
++        clear_virtual_keys(); project_keys = 0;
+     }
+-    unsigned old_page = page, old_mode = navigation_mode();
++    unsigned old_page = page, old_mode = navigation_mode(), start_take = 0;
+     unsigned arp_tap = arp_down && !(controls->buttons & BUTTON(ARP)) && !arp_long;
+     if (!(controls->buttons & BUTTON(ARP))) arp_down = arp_long = 0;
+     if (pressed & BUTTON(ARP)) {
+@@ -2142,28 +2437,35 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+     }
+     if (page == OVERVIEW || page == STEPS) music_page = page;
+     if (pressed & BUTTON(REC)) rec_before_press = writing;
+-    /* HOME defers REC until release so REC+SELECT never starts a take.
+-     * A held gesture preserves the previous recording state. */
+-    if ((pressed & BUTTON(REC)) && page == OVERVIEW && !glo_down &&
+-        !(controls->buttons & ~BUTTON(REC))) {
+-        rec_down = 1; rec_used = 0; rec_ms = now;
+-    }
+-    if (rec_down) {
+-        if (page != OVERVIEW || (pressed & ~BUTTON(REC))) rec_down = 0;
+-        else if (!(controls->buttons & BUTTON(REC))) {
+-            if (!rec_used && now - rec_ms < 600U) writing ^= 1U;
+-            rec_down = 0;
+-        } else {
+-            pressed &= ~BUTTON(REC);
+-            if (controls->encoders[0]) {
+-                rec_used = 1;
+-                if (now - rec_ms >= 600U) {
+-                    cursor = (unsigned)clamp((int)cursor + controls->encoders[0], 0,
+-                        (int)groove_sequence_length(track) - 1);
+-                    groove_edit_seek(track, cursor);
+-                    step_follow = 0;
++    /* A solo tap commits on release. Overlap in either order must not
++     * send a stray Continue, stop a loop or arm a stopped step first. */
++    const unsigned pair = BUTTON(PLAY) | BUTTON(REC);
++    if (transport_tap && !controls->buttons) {
++        pressed |= transport_tap;
++        transport_tap = 0;
++    } else if (pressed) {
++        transport_tap = 0;
++        if ((page <= STEPS || page == MIX || page == EFFECTS || page == FM_QUICK) &&
++            (pressed & pair) && !(controls->buttons & ~pair)) {
++            if (controls->buttons == pair) {
++                if (groove_track_role(track) != GROOVE_TRACK_NORMAL) {
++                    announce("SET SOURCE TO PROJECT", now + 1800U);
++                    return 1;
+                 }
+-                goto controls_done;
++                /* Start is a rewind, never an erase. Reset per-take held
++                 * notes, including on an already running overdub. */
++                groove_edit_record(0, track, 0);
++                cursor = 0;
++                live_single = writing = 1;
++                start_take = 2;
++                /* Both edges belong to the pair. A second PLAY edge
++                 * must never also pause or punch out a running loop. */
++                play_handled = 1;
++                goto take_page;
++            }
++            if (pressed == controls->buttons) {
++                transport_tap = pressed;
++                pressed = 0;
+             }
+         }
+     }
+@@ -2172,10 +2474,10 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+             (BUTTON(HOME) | BUTTON(PLAY)) && (pressed & (BUTTON(HOME) | BUTTON(PLAY)))) {
+         blocked_keys |= controls->keys;
+         if (!post(0xff, 0, 0, 1)) return 0;
+-        memset(key_note, 0xff, sizeof key_note); project_keys = 0;
++        clear_virtual_keys(); project_keys = 0;
+         page = music_page = OVERVIEW;
+         writing = glo_down = glo_used = project_reload = edit_down = edit_long = 0;
+-        arp_down = arp_long = seq_down = rec_down = 0;
++        arp_down = arp_long = seq_down = transport_tap = 0;
+         groove_edit_record(0, track, cursor);
+         return 1;
+     }
+@@ -2186,7 +2488,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
      if ((controls->buttons & (BUTTON(HOME) | BUTTON(SAVE))) == (BUTTON(HOME) | BUTTON(SAVE)) &&
          (pressed & (BUTTON(HOME) | BUTTON(SAVE)))) {
          int r = groove_edit_undo();
@@ -1295,7 +1733,16 @@ index c496ae0..1c49973 100644
          page = music_page;
          goto controls_done;
      }
-@@ -2288,7 +2489,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2255,6 +2557,8 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+         } else if (pressed & BUTTON(FX)) {
+             if (page != EFFECTS) effects_page = 0;
+             open_subpage(EFFECTS);
++            if (page == OVERVIEW && !pad_focus && groove_source_type(track) == GROOVE_DX7)
++                live_latched = 1;
+         } else if (pressed & BUTTON(SCL)) {
+             if (groove_source_type(track) == GROOVE_DX7) {
+                 op = operator_selected[track] < 6 ? operator_selected[track] : 0;
+@@ -2288,16 +2592,23 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
          if (!release_keys()) return 0;
          blocked_keys |= controls->keys;
          groove_arp_set(track, !groove_arp_enabled(track));
@@ -1304,12 +1751,35 @@ index c496ae0..1c49973 100644
      }
      if (pressed & BUTTON(REC)) {
          writing ^= 1U;
-@@ -2320,6 +2521,12 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
++        notice = NULL;
+         glo_down = 0;
+-        if (writing && (page == BLE || page == PROJECT || page == PRESET_BROWSER ||
+-                       page == MIX || page == NAME || (page >= SOURCE && page <= RHYTHM) ||
+-                       (page == STEPS && (seq_page == 1 || seq_page == 3)))) {
+-            page = STEPS; seq_page = 0; step_follow = 1;
+-        }
++        if (!writing) {
++            /* Cancel a count cleanly. After the downbeat, punch out
++             * and let the existing loop continue to play. */
++            if (groove_sequence_count_in()) pressed |= BUTTON(PLAY);
++            goto controls_done;
++        }
++        start_take = page == OVERVIEW && !transport_seen;
++take_page:
++        page = music_page = STEPS;
++        seq_page = 0;
++        step_follow = 1;
+         goto controls_done;
+     }
+     if (page != STEPS && page != ACTIONS)
+@@ -2319,7 +2630,13 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+     if (glo_down || page == MIX) {
          if (glo_down && (now - glo_ms >= 600U || key_down || encoder_active(controls->encoders)))
              glo_used = 1;
-         select_track(controls->encoders[0]);
-+        /* The GLOBE mixer leaves physical K6 (panel index 1) unassigned. */
-+        unsigned lights = (unsigned)clamp(live_light_mode + controls->encoders[1], 0, 3);
+-        select_track(controls->encoders[0]);
++        /* K5 pages between the two groups of four. K6 picks a track. */
++        select_track(controls->encoders[0] + 4 * controls->encoders[1]);
++        unsigned lights = (unsigned)clamp(live_light_mode + controls->encoders[6], 0, 3);
 +        if (lights != live_light_mode) {
 +            live_light_mode = (uint8_t)lights;
 +            groove_settings_panel_changed();
@@ -1317,7 +1787,7 @@ index c496ae0..1c49973 100644
          for (unsigned i = 0; i < 4; ++i)
              if (controls->encoders[2 + i])
                  groove_control_edit((track & ~3U) + i, 0, controls->encoders[2 + i], 0);
-@@ -2381,7 +2588,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2381,7 +2698,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
                  drum_parts[track] = drum = 0;
                  selected_note = groove_pad_count(track) ? groove_pad_note(track, 0) : 60;
                  page = music_page;
@@ -1326,9 +1796,12 @@ index c496ae0..1c49973 100644
              }
          }
          goto controls_done;
-@@ -2431,13 +2638,13 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2429,15 +2746,15 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+             } else if (action == 18) { page = BLE; ble_view = ble_forget = ble_action = 0; ble_result = 0; }
+             else {
                  if (!post(0xff, 0, 0, 1)) return 0;
-                 memset(key_note, 0xff, sizeof key_note); project_keys = 0; writing = 0; page = OVERVIEW;
+-                memset(key_note, 0xff, sizeof key_note); project_keys = 0; writing = 0; page = OVERVIEW;
++                clear_virtual_keys(); project_keys = 0; writing = 0; page = OVERVIEW;
              }
 -            announce(r == -3 ? "COPY MATCHING STEP / PAGE / TRACK FIRST"
 -                : r == -2 ? "CHORD / LOCK TABLE FULL" : r ? "UNAVAILABLE / INCOMPATIBLE"
@@ -1347,7 +1820,7 @@ index c496ae0..1c49973 100644
              cache->middle_cache = ~0U;
          }
          goto controls_done;
-@@ -2474,7 +2681,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2474,7 +2791,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
          if (!project_result && !project_reload && project_operation == 1) {
              page = project_return;
              if (page == PRESET_BROWSER) preset_refresh();
@@ -1356,7 +1829,44 @@ index c496ae0..1c49973 100644
              project_operation = 0;
          }
      } else if (page == NAME) {
-@@ -2531,7 +2738,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2494,14 +2811,14 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+                 (page == TONE_EDIT && !advanced_edit);
+             select_track(tracks ? controls->encoders[0] : 0);
+             {
+-                if (page == OVERVIEW && (controls->encoders[1] || controls->encoders[3])) {
++                if (page == OVERVIEW && controls->encoders[3]) {
+                     /* Type and timbre are separate controls. Finish old note-offs
+                      * before replacing the instance; held keys wait for release. */
+                     blocked_keys |= controls->keys;
+                     if (!release_keys())
+                         return 0;
+                     int type = (int)groove_source_type(track);
+-                    type = (type + (controls->encoders[1] + controls->encoders[3]) % GROOVE_SOURCES + GROOVE_SOURCES) %
++                    type = (type + controls->encoders[3] % GROOVE_SOURCES + GROOVE_SOURCES) %
+                            GROOVE_SOURCES;
+                     source_preview = (unsigned)type;
+                     source_result = 0;
+@@ -2514,13 +2831,16 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+                 if (page == STEPS) {
+                     unsigned next = (unsigned)clamp((int)seq_page + controls->encoders[1], 0, 6);
+                     struct groove_view v; groove_get_view(track, cursor, &v);
+-                    int move = controls->encoders[6] + (!next ? controls->encoders[3] : 0);
+-                    if (next != seq_page || move || oct_delta) {
++                    int move = controls->encoders[6];
++                    if ((move || oct_delta) && !(writing && v.playing)) {
+                         move_step(&v, move, oct_delta);
+                         if (move) writing = 0;
+                     }
+                     if (next != seq_page) { seq_page = next; cache->shown_page = ~0U; }
+-                    if (seq_page == 1 || seq_page == 3) step_adjust(seq_page == 3, controls->encoders, now);
++                    if (!seq_page) sequence_length_adjust(controls->encoders[3]);
++                    else if (seq_page == 1 || seq_page == 3) {
++                        if (!writing) step_adjust(seq_page == 3, controls->encoders, now);
++                    }
+                     else if (seq_page == 2) {
+                         for (unsigned i = 0; i < 3; ++i) groove_sequence_setting_edit(i, controls->encoders[2 + i]);
+                         sequence_length_adjust(controls->encoders[5]);
+@@ -2531,7 +2851,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
                          sequence_length_adjust(controls->encoders[4]);
                          groove_settings_midi(track,6,controls->encoders[5]);
                          if (controls->encoders[3] && groove_clock_mode()) {
@@ -1365,7 +1875,7 @@ index c496ae0..1c49973 100644
                          }
                      } else if (seq_page >= 5) {
                          for (unsigned i = 0; i < 4; ++i) if (controls->encoders[2+i]) {
-@@ -2547,7 +2754,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2547,7 +2867,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
                                  r=groove_settings_track(track,1,delta);
                              }
                              else groove_settings_midi(track,parameter,delta);
@@ -1374,7 +1884,7 @@ index c496ae0..1c49973 100644
                          }
                      }
                  }
-@@ -2556,10 +2763,10 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2556,10 +2876,10 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
                      for (unsigned i = 0; i < 4; ++i) if (controls->encoders[2 + i]) {
                          if (arp_page && i == 3) {
                              groove_settings_midi(track, 1, controls->encoders[2 + i]);
@@ -1387,7 +1897,25 @@ index c496ae0..1c49973 100644
                          } else groove_arp_edit(track, i, controls->encoders[2 + i]);
                      }
                  } else if (page == FM_QUICK) {
-@@ -2628,7 +2835,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+@@ -2567,7 +2887,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+                     for (unsigned i = 0; i < 3; ++i) groove_fm_edit(track, parameters[i], controls->encoders[2 + i]);
+                     groove_control_edit(track, controls->encoders[6] + controls->encoders[1] * 32, controls->encoders[5], 0);
+                 } else if (page == EFFECTS) {
+-                    unsigned next = (unsigned)clamp((int)effects_page + controls->encoders[1] + controls->encoders[6], 0, 2);
++                    unsigned next = (unsigned)clamp((int)effects_page + controls->encoders[1], 0, 2);
+                     if (next != effects_page) { effects_page = next; cache->shown_page = ~0U; }
+                     if (effects_page == 2) {
+                         groove_effects_edit(4, controls->encoders[2]);
+@@ -2602,6 +2922,8 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+                         drum = (unsigned)clamp((int)drum + controls->encoders[4], 0,
+                                                (int)groove_pad_count(track) - 1);
+                         selected_note = groove_pad_note(track, drum);
++                    } else if (page == STEPS && groove_source_type(track) == GROOVE_DX7 && !smk37_pad_steps()) {
++                        groove_control_edit(track, controls->encoders[4], 0, 0);
+                     } else if (page == STEPS) {
+                         struct groove_view selected;
+                         groove_get_view(track, cursor, &selected);
+@@ -2628,7 +2950,7 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
                      if (controls->encoders[5]) {
                          groove_tempo_edit(controls->encoders[5]);
                          if (groove_clock_mode() == GROOVE_CLOCK_MIDI) {
@@ -1396,13 +1924,82 @@ index c496ae0..1c49973 100644
                          }
                      }
                  }
-@@ -2747,19 +2954,36 @@ void groove_screen_control(void)
+@@ -2636,12 +2958,6 @@ static int apply_controls(const struct fm1_controls *controls, uint32_t now,
+                     groove_adsr_enable(track, controls->encoders[6] > 0);
+                 if (controls->encoders[6] && page != FM_QUICK && page != ARP_EDIT && page != STEPS && page != FM_ENV && page != FM_LFO && page != EFFECTS && page != NAME && !(page == TONE_EDIT && groove_pad_count(track) != 0))
+                     groove_control_edit(track, controls->encoders[6], 0, 0);
+-                if (controls->encoders[1] && page != FM_QUICK && page != STEPS && page != ARP_EDIT && page != EFFECTS) {
+-                    if (groove_source_type(track) == GROOVE_DX7)
+-                        groove_fm_edit(track, 134, fm_encoder_delta(1, controls->encoders[1]));
+-                    else
+-                        groove_control_edit(track, 0, 0, controls->encoders[1]);
+-                }
+             }
+         }
+     }
+@@ -2651,16 +2967,24 @@ controls_done:
+         if (!(pressed & BUTTON(EDIT))) edit_down = 0;
+         if (page != STEPS) seq_down = 0;
+     }
+-    if (page != OVERVIEW) rec_down = 0;
++    if (page != old_page) transport_tap = 0;
+     if (page != old_page && page != ARP_EDIT) arp_down = arp_long = 0;
+     /* Manual selection must not be overwritten by the recording cursor on
+      * the next poll. Entering sequence editing finishes the recording take. */
+-    if (page == ACTIONS || page == STEP_EDIT || (page == STEPS && (seq_page == 1 || seq_page == 3))) writing = 0;
++    if (page == ACTIONS || page == STEP_EDIT) writing = 0;
++    unsigned play = (pressed & BUTTON(PLAY)) && !play_handled;
++    if (play && transport_seen) writing = 0;
++    if (!writing) live_single = 0;
+     groove_edit_record(writing, track, cursor);
+-    if ((pressed & BUTTON(PLAY)) && !play_handled) {
+-        struct groove_view view;
+-        groove_get_view(track, cursor, &view);
+-        uint8_t command = view.playing ? 0xfc : (writing && groove_sequence_setting(2) && groove_sequence_rewound() ? 0xfa : 0xfb);
++    if (start_take || play) {
++        /* The frozen engine samples count-in on MIDI Start. Borrow the
++         * switch for this Start only, after the take's undo checkpoint. */
++        if (start_take == 2 && !groove_sequence_setting(2)) {
++            groove_sequence_setting_edit(2, 1);
++            restore_count = 1;
++        }
++        uint8_t command = start_take == 2 ? 0xfa : transport_seen ? 0xfc :
++            writing && groove_sequence_setting(2) && groove_sequence_rewound() ? 0xfa : 0xfb;
+         if (!post(command, 0, 0, 1)) return 0;
+     }
+     unsigned mode = navigation_mode();
+@@ -2682,7 +3006,7 @@ controls_done:
+         if (!post(0xff, 0, 0, 1))
+             return 0;
+         retry_reset = 0;
+-        memset(key_note, 0xff, sizeof key_note); project_keys = 0;
++        clear_virtual_keys(); project_keys = 0;
+     }
+     uint32_t keys = controls->keys & ~blocked_keys;
+     /* EDIT's labelled black keys select OP1..6 / Pitch / Global / Mono / Poly;
+@@ -2702,6 +3026,7 @@ controls_done:
+                 else toggle_step(first + i);
+             }
+     }
++#ifdef FM1_VIRTUAL_KEYS
+     for (unsigned key = 0; key < 27; ++key) {
+         /* Unused keys have no pitch to map or release on this control poll. */
+         if (key_note[key] == 0xff && !(keys & (1U << key))) continue;
+@@ -2725,6 +3050,7 @@ controls_done:
+ 
+         }
+     }
++#endif
+     if (page != TONE_EDIT && groove_pad_count(track)) drum_parts[track] = (uint8_t)drum;
+     return 1;
+ }
+@@ -2747,31 +3073,42 @@ void groove_screen_control(void)
      unsigned modes = smk37_fader_bank() | (smk37_pad_steps() << 1);
      if (modes != panel_modes_seen) {
          announce((modes ^ panel_modes_seen) & 2U
 -            ? modes & 2U ? "PAD STEPS - SHIFT+PAD TO PLAY" : "PAD PLAY - SHIFT+PAD TO EDIT STEPS"
 -            : modes & 1U ? "FADERS 5-8 - MOVE TO MATCH LEVEL" : "FADERS 1-4 - MOVE TO MATCH LEVEL", now + 1800U); panel_modes_seen = modes;
-+            ? modes & 2U ? "STEPS  KNOB BANK+NOTE REPEAT TO PLAY" : "PLAY  KNOB BANK+NOTE REPEAT FOR STEPS"
++            ? modes & 2U ? "GRID  KNOB BANK+NOTE REPEAT TO PLAY" : "PLAY  KNOB BANK+NOTE REPEAT FOR GRID"
 +            : smk37_live_page() ? "FADER BANK SAVED FOR GLOBE"
 +            : modes & 1U ? "FADERS 5-8 MATCH LVL" : "FADERS 1-4 MATCH LVL", now + 1800U); panel_modes_seen = modes;
      }
@@ -1421,7 +2018,7 @@ index c496ae0..1c49973 100644
 +            int value = (int)((feedback >> 8) & 127U);
 +            unsigned action = (feedback >> 15) & 7U;
 +            control_notice[0] = slot < 4 ? 'F' : 'K';
-+            control_notice[1] = (char)('1' + (slot & 3U) + (live_latched && slot >= 4 ? 4 : 0));
++            control_notice[1] = (char)('1' + (slot & 3U));
 +            control_notice[2] = ' ';
 +            strcpy(control_notice + 3, live_target_label(field));
 +            strcpy(control_notice + strlen(control_notice),
@@ -1443,7 +2040,20 @@ index c496ae0..1c49973 100644
          announce(control_notice, now + 1600U);
      }
      fader_feedback_seen = feedback;
-@@ -2783,13 +3007,13 @@ void groove_screen_control(void)
+     unsigned master_changed = groove_master_update(controls.knob);
+     if (master_changed && (!notice || notice == master_notice || (int32_t)(now - notice_until) >= 0)) {
+-        unsigned level = fm1_engine_output_level();
+-        if (level) {
+-            memcpy(master_notice, "MASTER ", 7);
+-            decimal(master_notice + 7, (int)((level * 100U + 63U) / 127U), 1);
+-            memcpy(master_notice + strlen(master_notice), " / 100", sizeof " / 100");
+-        }
+-        else memcpy(master_notice, "MASTER MUTED", sizeof "MASTER MUTED");
++        decimal(master_notice + 7, (int)fm1_engine_output_level(), 3);
+         announce(master_notice, now + 1200U);
+     }
+     if (now - health_at >= 500U) {
+@@ -2783,13 +3120,13 @@ void groove_screen_control(void)
          fm1_audio_stats_read(&dma);
          unsigned adapted = audio.adapted;
          if (health.underruns != health_underruns || dma.overruns != health_dma) {
@@ -1461,7 +2071,7 @@ index c496ae0..1c49973 100644
          }
          health_output = groove_midi_dropped();
          health_adapted = adapted;
-@@ -2813,13 +3037,18 @@ void groove_screen_control(void)
+@@ -2813,13 +3150,23 @@ void groove_screen_control(void)
      if (ble_seconds > 999) ble_seconds = 999;
      unsigned linked = ble.state == FM1_BLE_CONNECTED || ble.state == FM1_BLE_READY ||
                        ble.state == FM1_BLE_DISCOVERING;
@@ -1477,6 +2087,11 @@ index c496ae0..1c49973 100644
 +        ble_input_seen = serial;
 +    }
      writing = groove_edit_recording();
++    if (restore_count && (groove_sequence_count_in() || !writing || retry_reset)) {
++        groove_sequence_setting_edit(2, -1);
++        restore_count = 0;
++    }
++    if (!writing) live_single = 0;
      if (writing) cursor = groove_edit_cursor();
      unsigned error = groove_edit_error();
 -    if (error && !notice) { announce(error == 1 ? "RECORD STOPPED - MIDI QUEUE FULL" : "CHORD LIMIT - LAST NOTES KEPT", now + 2000U); }
@@ -1484,7 +2099,31 @@ index c496ae0..1c49973 100644
      struct groove_view transport;
      groove_get_view(track, cursor, &transport);
      cursor %= transport.sequence_length;
-@@ -2875,6 +3104,17 @@ void groove_screen_mmc(unsigned command)
+@@ -2829,7 +3176,7 @@ void groove_screen_control(void)
+     transport_seen = transport.playing;
+     unsigned old_page = page;
+     unsigned boundary =
+-        controls.buttons != previous_buttons || controls.encoders[0] || controls.encoders[6];
++        controls.buttons != previous_buttons || controls.encoders[0] || controls.encoders[1] || controls.encoders[6];
+     if (page == FM_EDIT && !glo_down) {
+         for (unsigned i = 0; i < 10; ++i)
+             boundary |= (key_down & (1U << edit_keys[i])) != 0;
+@@ -2839,8 +3186,7 @@ void groove_screen_control(void)
+                ((page == TONE_EDIT || page == FM_ENV) && groove_pad_count(track) != 0))
+         boundary |= key_down != 0;
+     if (boundary) {
+-        if ((glo_down && !(controls.buttons & BUTTON(GLO))) ||
+-            (rec_down && !(controls.buttons & BUTTON(REC)))) {
++        if (glo_down && !(controls.buttons & BUTTON(GLO))) {
+             /* The encoder count includes motion before this release. Route
+              * that motion through the held layer before closing it. */
+             struct fm1_controls prior = controls;
+@@ -2871,10 +3217,21 @@ void groove_screen_mmc(unsigned command)
+                          command == 2 || command == 3 || command == 6 ? 0xfb : 0;
+     if (!transport && command != 7) return;
+     writing = command == 6;
+-    rec_down = 0;
++    transport_tap = 0;
      groove_edit_record(writing, track, cursor);
      if (transport) (void)post((uint8_t)transport, 0, 0, 1);
  }
@@ -1502,7 +2141,16 @@ index c496ae0..1c49973 100644
  unsigned smk37_screen_track(void) { return track; }
  int smk37_screen_octave(void) { return octave; }
  unsigned smk37_performance_track(unsigned pad)
-@@ -2899,13 +3139,20 @@ void smk37_panel_preferences_read(uint8_t data[4])
+@@ -2886,7 +3243,7 @@ void smk37_screen_note(unsigned owner,unsigned note)
+ {
+     /* SMK37's chromatic keys bypass FM1's legacy panel-key bitmap. Follow the
+      * sounding note without letting the other instrument steal this editor. */
+-    if(owner!=track || (page!=FM_ENV && page!=TONE_EDIT))return;
++    if(owner!=track || (page!=FM_ENV && page!=TONE_EDIT && page!=STEPS))return;
+     int part=groove_pad_index(track,note);
+     if(part<0 || part==drum_parts[track])return;
+     drum_parts[track]=(uint8_t)part;drum=(unsigned)part;
+@@ -2899,13 +3256,20 @@ void smk37_panel_preferences_read(uint8_t data[4])
          data[i]=(uint8_t)smk37_performance_track(i);
          data[i+2]=(uint8_t)(smk37_performance_octave(i)+2);
      }
@@ -1524,23 +2172,37 @@ index c496ae0..1c49973 100644
      cache->shown_page=~0U;
  }
  __attribute__((noinline, cold, minsize)) void smk37_screen_pad_mode(unsigned steps,unsigned instrument)
-@@ -2923,11 +3170,36 @@ __attribute__((noinline, cold, minsize)) void smk37_screen_pad_mode(unsigned ste
+@@ -2915,22 +3279,50 @@ __attribute__((noinline, cold, minsize)) void smk37_screen_pad_mode(unsigned ste
+     if(instrument) {
+         instrument_track[pad_focus]=(uint8_t)track;
+         instrument_octave[pad_focus]=(int8_t)octave;
+-        pad_focus=page==OVERVIEW?!pad_focus:1;
++        pad_focus=(page==OVERVIEW || page==STEPS)?!pad_focus:1;
+         select_track((int)instrument_track[pad_focus]-(int)track);
+         octave=instrument_octave[pad_focus];
+     }
+-    glo_down=glo_used=edit_down=seq_down=arp_down=arp_long=rec_down=0;
++    glo_down=glo_used=edit_down=seq_down=arp_down=arp_long=transport_tap=0;
      action_confirm=ble_forget=project_reload=0;
-     page=music_page=steps?STEPS:OVERVIEW;
+-    page=music_page=steps?STEPS:OVERVIEW;
++    page=music_page=(writing || steps || page==STEPS)?STEPS:OVERVIEW;
      if(steps) {seq_page=0;writing=0;groove_edit_record(0,track,cursor);}
 -    notice=steps?"PAD STEPS - SHIFT+PAD TO PLAY":
 -        pad_focus?"PAD READY - EDIT / ENV / FX":"KEY READY - EDIT / ENV / FX";
-+    notice=steps?"STEPS  KNOB BANK+NOTE REPEAT TO PLAY":
-+        pad_focus?"PAD  PARA / CHORD / FX":"KEY  PARA / CHORD / FX";
-     notice_until=fm1_millis()+2000U;
+-    notice_until=fm1_millis()+2000U;
++    notice=NULL;
      boot_active=0;cache->shown_page=~0U;
  }
 +/* PATCH is an explicit return to an existing FM instrument. Do not
 + * load a preset, replace a source, start playback or trample an edit. */
 +int smk37_patch_home(void)
 +{
-+    if (writing || (page != STEPS && page != PRESET_BROWSER &&
-+                    page != OVERVIEW && page != MIX)) return 0;
++    if (writing) {
++        announce("SEQ REC TO END TAKE", fm1_millis()+1200U);
++        return -1;
++    }
++    if (page != STEPS && page != PRESET_BROWSER && page != FM_QUICK && page != EFFECTS &&
++        page != OVERVIEW && page != MIX) return 0;
 +    unsigned t = instrument_track[0];
 +    if (groove_source_type(t) != GROOVE_DX7) {
 +        for (t = 0; t < GROOVE_TRACKS && groove_source_type(t) != GROOVE_DX7; ++t) {}
@@ -1549,8 +2211,9 @@ index c496ae0..1c49973 100644
 +            return -1;
 +        }
 +    }
++    if (!release_keys()) return -1;
++    page = music_page = OVERVIEW;
 +    smk37_screen_pad_mode(0, 0);
-+    if (page != OVERVIEW) return -1;
 +    if (pad_focus) {
 +        instrument_octave[1] = (int8_t)octave;
 +        pad_focus = 0;
@@ -1562,8 +2225,21 @@ index c496ae0..1c49973 100644
 +}
  unsigned smk37_screen_pad_key(unsigned pad)
  {
-     if(pad>=16)return 255;
-@@ -2970,12 +3242,12 @@ void smk37_screen_shortcut(unsigned pad)
+-    if(pad>=16)return 255;
++    if(pad>=16 || (page==STEPS && !smk37_pad_steps()))return 255;
+     if(page==FM_EDIT && pad<10)return edit_keys[pad];
+     return navigation_mode()?white_keys[pad]:255;
+ }
+@@ -2955,7 +3347,7 @@ void smk37_screen_page(unsigned target)
+ {
+     if(!release_keys())return;
+     blocked_keys|=previous_keys;
+-    glo_down=glo_used=edit_down=seq_down=arp_down=arp_long=rec_down=0;
++    glo_down=glo_used=edit_down=seq_down=arp_down=arp_long=transport_tap=0;
+     page=target==SMK37_PAGE_BLUETOOTH?BLE:target==SMK37_PAGE_MIDI?STEPS:SOURCE;
+     if(page==BLE) {ble_view=ble_forget=ble_action=0;ble_result=0;}
+     else if(page==STEPS) {music_page=STEPS;seq_page=5;}
+@@ -2970,12 +3362,12 @@ void smk37_screen_shortcut(unsigned pad)
          if(page==PROJECT || page==NAME || page==BLE || page==SOURCE || page==PRESET_BROWSER)
              page=music_page=OVERVIEW;
          select_track((int)pad-(int)track);
@@ -1579,11 +2255,30 @@ index c496ae0..1c49973 100644
      }
      notice_until=fm1_millis()+1200U;boot_active=0;cache->shown_page=~0U;
  }
+@@ -3007,7 +3399,7 @@ int groove_screen_open(unsigned target)
+     }
+     if (!release_keys()) return -1;
+     blocked_keys |= previous_keys;
+-    glo_down = glo_used = edit_down = seq_down = arp_down = arp_long = rec_down = 0;
++    glo_down = glo_used = edit_down = seq_down = arp_down = arp_long = transport_tap = 0;
+     if (parameter_page(target)) {
+         if (!parameter_page(page)) subpage_return = page;
+     } else advanced_edit = !quick && (target == FM_EDIT || target == TONE_EDIT);
+@@ -3129,7 +3521,7 @@ const void *groove_screen_web_targets(void)
+             web_target(188, 33, 40, 17, 6, 0, track, "PARAMETER PAGE", tone_pages[track][tone_slot()] + 1, NULL);
+     } else if (page == EFFECTS) {
+         for (unsigned col = 0; col < 4; ++col) web_alias(6, 86 + col * 22, 204, 20, col);
+-        web_target(6, 59, 228, 18, 6, 6, track, "FX PAGE", effects_page, effects_page == 2 ? "DELAY" : effects_page ? "SHARED" : "TRACK");
++        web_target(6, 59, 228, 18, 6, 6, track, "FX PAGE", effects_page, effects_page == 2 ? "DELAY" : effects_page ? "SHARED" : "ASSIGNED");
+     } else if (page == MIX) {
+         for (unsigned i = 0; i < 16; ++i) {
+             struct groove_view row; groove_get_view(i & 7U, cursor, &row);
 diff --git a/app/smk37_controls.c b/app/smk37_controls.c
-index e44470f..c08032b 100644
+index e44470f..a4efbd9 100644
 --- a/app/smk37_controls.c
 +++ b/app/smk37_controls.c
-@@ -1,11 +1,21 @@
+@@ -1,18 +1,32 @@
++/* Modified 2026-12-28 for RC6 master gain and sequencer help. */
 +/* Modified 2026-12-28 for Live FX Pro RC5 performance controls. */
 +/* Modified 2026-12-28 for the RC3 pad lighting settings. */
 +/* Modified 2026-12-27 for Live FX Pro page-aware faders. */
@@ -1606,15 +2301,27 @@ index e44470f..c08032b 100644
  /* One ownership table: 37 keys followed by 16 Pads. A release scans it once. */
  static struct held_note held_notes[53];
  static struct fm1_controls panel;
-@@ -13,6 +23,7 @@ static uint32_t physical_buttons, shifted_buttons;
+ static uint32_t physical_buttons, shifted_buttons;
  static uint8_t bank, step_pads, pickup, fader_valid, master;
++/* A clean tap switches FX/DAW on release. K8 consumes it. */
++static uint8_t live_bank;
  static uint8_t faders[4], targets[8], target_valid;
  static uint32_t fader_feedback;
 +#include "live_faders.inc"
  static uint16_t pedal_channels, shortcut_pads, controller_dirty, pressure_dirty;
  static uint8_t pad_navigation[16], pedal_down;
  static uint8_t pad_pressure[16], channel_pressure[16];
-@@ -36,27 +47,32 @@ static int send(unsigned status, unsigned a, unsigned b)
+@@ -25,7 +39,8 @@ static uint8_t wheel_last_channel[2];
+ static const uint8_t button_map[18] = {
+     255,255,8,9,0,1,10,255,3,4,7,255,8,6,2,11,12,13
+ };
+-static const uint8_t encoder_map[7] = {2,3,4,5,0,1,6};
++/* The engine calls track 0 and page 1. K1-4 always follow the LCD. */
++static const uint8_t encoder_map[7] = {2,3,4,5,1,0,6};
+ 
+ static int send(unsigned status, unsigned a, unsigned b)
+ {
+@@ -36,27 +51,32 @@ static int send(unsigned status, unsigned a, unsigned b)
      return -1;
  }
  
@@ -1660,7 +2367,7 @@ index e44470f..c08032b 100644
      memset(held_notes,255,sizeof held_notes);
      memset(pad_pressure,0,sizeof pad_pressure);memset(channel_pressure,0,sizeof channel_pressure);
      pedal_channels=controller_dirty=pressure_dirty=0;wheel_channels[0]=wheel_channels[1]=0;
-@@ -74,6 +90,12 @@ void groove_midi_panel_track_reset(unsigned track)
+@@ -74,6 +94,12 @@ void groove_midi_panel_track_reset(unsigned track)
  
  void smk37_controls_panic(void)
  {
@@ -1668,12 +2375,12 @@ index e44470f..c08032b 100644
 +    memset(pad_lights, 0, sizeof pad_lights);
 +    live_clear();
 +    live_guide = 0;
-+    live_pending = live_latched = live_daw = 0;
++    live_single = live_bank = live_sound = live_pending = live_latched = live_daw = 0;
 +    live_batch.changed = 1;
      const uint8_t reset=255;
      (void)groove_midi_local(&reset,1);
      groove_midi_panel_reset();
-@@ -85,8 +107,21 @@ void smk37_controls_panic(void)
+@@ -85,8 +111,21 @@ void smk37_controls_panic(void)
      wheel_value[0]=64;wheel_value[1]=0;
  }
  
@@ -1688,22 +2395,35 @@ index e44470f..c08032b 100644
 +    live_lights = (LivePadFrame){fm1_millis(), 0};
 +    live_clear();
 +    live_guide = 0;
-+    live_pending = live_latched = live_daw = 0;
++    live_single = live_bank = live_sound = live_pending = live_latched = live_daw = 0;
 +    live_batch.active = 0;
 +    memcpy(bindings, compiled_bindings, sizeof bindings);
 +    live_tone.cutoff = 127; live_tone.drive = 0;
      memset(&panel,0,sizeof panel);
      /* Retain physical positions during a route edit; only a full reset changes
       * them and clears panel navigation. New notes restore controller state. */
-@@ -104,6 +139,7 @@ static void play(struct held_note *held,unsigned note,unsigned velocity,unsigned
+@@ -95,7 +134,7 @@ void smk37_controls_reset(void)
+     memset(faders,0,sizeof faders);memset(targets,0,sizeof targets);
+     physical_buttons=shifted_buttons=shortcut_pads=bank=step_pads=pickup=fader_valid=target_valid=0;
+     fader_feedback=0;
+-    pedal_down=0;master=127;panel.knob=1023;
++    pedal_down=0;master=LIVE_BOOT_VOLUME;panel.knob=LIVE_VOLUME_ADC(LIVE_BOOT_VOLUME);
+     wheel_value[0]=64;wheel_value[1]=0;
+ }
+ 
+@@ -103,7 +142,10 @@ static void play(struct held_note *held,unsigned note,unsigned velocity,unsigned
+ {
      groove_midi_poll();
      release(held);
-     if(note>=128 || !velocity)return;
+-    if(note>=128 || !velocity)return;
++    /* PLAY+REC follows the displayed track. Always retire an earlier
++     * voice first. Ordinary live REC still layers keys and pads. */
++    if(note>=128 || !velocity || (live_single && track!=smk37_screen_track()))return;
 +    ++live_play_hits;
      smk37_screen_note(track,note);
      unsigned channel=groove_midi_input_channel(track);
      if(groove_track_role(track)==GROOVE_TRACK_OFF)return;
-@@ -120,7 +156,10 @@ static void play(struct held_note *held,unsigned note,unsigned velocity,unsigned
+@@ -120,7 +162,10 @@ static void play(struct held_note *held,unsigned note,unsigned velocity,unsigned
          if(channel_pressure[channel] && send(0xd0|channel,channel_pressure[channel],0))return;
          pressure_dirty&=~bit;
      }
@@ -1715,7 +2435,7 @@ index e44470f..c08032b 100644
          held->note=note;held->channel=channel;
          if(keyboard)controller_dirty&=~bit;
      }
-@@ -154,6 +193,7 @@ static void pressure(unsigned id,unsigned value)
+@@ -154,6 +199,7 @@ static void pressure(unsigned id,unsigned value)
  
  static void fader(unsigned id,unsigned value)
  {
@@ -1723,7 +2443,7 @@ index e44470f..c08032b 100644
      unsigned track=4*bank+id;
      struct groove_view view;groove_get_view(track,0,&view);
      unsigned target=view.volume, previous=faders[id];
-@@ -184,6 +224,23 @@ static void fader(unsigned id,unsigned value)
+@@ -184,6 +230,23 @@ static void fader(unsigned id,unsigned value)
      }
  }
  
@@ -1747,7 +2467,7 @@ index e44470f..c08032b 100644
  void smk37_control_event(unsigned kind,unsigned id,int value)
  {
  #ifdef SMK37_WHEEL_DEVICE
-@@ -192,6 +249,7 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -192,6 +255,7 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
       * Track a moved fader without applying it, then require pickup again. */
      if(smk37_cal_step) {
          if(kind==SMK37_FADER && id<4) {
@@ -1755,7 +2475,7 @@ index e44470f..c08032b 100644
              faders[id]=(uint8_t)value;
              fader_valid|=1U<<id;
              pickup|=1U<<id;
-@@ -204,6 +262,11 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -204,6 +268,11 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
          }
      }
  #endif
@@ -1767,7 +2487,7 @@ index e44470f..c08032b 100644
      if(kind==SMK37_KEY && id<37) {
          if(!value)release(&held_notes[id]);
          else {
-@@ -214,11 +277,19 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -214,11 +283,19 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
                   * Keep the engine's MIDI map for external input and recording. */
                  static const uint8_t slots[13]={0,255,1,255,2,3,255,4,255,5,255,6,7};
                  note=id<13?groove_pad_note(track,slots[id]):128;
@@ -1788,7 +2508,7 @@ index e44470f..c08032b 100644
          if(shortcut_pads&bit) {if(!value)shortcut_pads&=~bit;return;}
          pressure(id,0);release(&held_notes[37+id]);
          unsigned previous=pad_navigation[id];
-@@ -232,8 +303,13 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -232,8 +309,13 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
              if(key<27)pad_navigation[id]=key;
              else if(!smk37_screen_pad(id,(unsigned)value,step_pads)) {
                  unsigned track=smk37_performance_track(1);
@@ -1804,27 +2524,52 @@ index e44470f..c08032b 100644
                  play(&held_notes[37+id],note,(unsigned)value,track,0);
              }
          }
-@@ -244,6 +320,14 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -244,12 +326,30 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
      } else if(kind==SMK37_PRESSURE && id<16) {
          pressure(id,(unsigned)value);
      } else if(kind==SMK37_ENCODER && id<8) {
-+        if (value) live_guide = 0;
-+        if (live_latched && live_sync()) {
-+            if (!live_latched) return;
-+            if (id < 4) live_voice(id, value);
-+            else (void)live_handle(id, value);
++        if (!value) return;
++        if (live_guide && id == 4) {
++            live_guide = (uint8_t)(1U + ((live_guide - 1U + (unsigned)value) & 3U));
 +            return;
++        }
++        if (id < 7) live_guide = 0;
++        if (live_latched) {
++            if (id == 4) {
++                if (!physical_buttons) live_sound = value > 0;
++                return;
++            }
++            if (id == 6 || (id < 4 && !live_sound && !(physical_buttons & 1U))) {
++                live_voice(id == 6 ? 4 : id, value);
++                return;
++            }
 +        }
 +        if (id < 4 && live_handle(id + 4, value)) return;
          if(id<7) {
              int sum=panel.encoders[encoder_map[id]]+value;
              panel.encoders[encoder_map[id]]=sum>32767?32767:sum<-32768?-32768:sum;
-@@ -293,10 +377,76 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+         } else {
+-            int next=master+value;master=next<0?0:next>127?127:next;
+-            panel.knob=(master*1023U+63U)/127U;
++            live_bank = 0;
++            master = value < -(int)master ? 0 : value > 127 - (int)master ? 127 : master + value;
++            panel.knob = LIVE_VOLUME_ADC(master);
+         }
+     } else if(kind==SMK37_FADER && id<4) fader(id,(unsigned)value);
+     else if(kind==SMK37_FADER && id<6) {
+@@ -293,10 +393,83 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
          unsigned bit=1U<<id, was=physical_buttons&bit;
          if(!!was==!!value)return;
          if(value)physical_buttons|=bit;else physical_buttons&=~bit;
 -        if(!value)shifted_buttons&=~bit;
 +        if (!value) shifted_buttons &= ~bit;
++        if (!value && id == 1 && live_bank) {
++            live_daw ^= 1U;
++            live_clear();
++        }
++        live_bank = 0;
++        /* REC always arms playable pads, even after explicit grid entry. */
++        if (value && id == 17) step_pads = 0;
 +        /* Keep captured arrows through release. Rolling from EXIT onto
 +         * NEXT must never enter Save, even after the guide has closed. */
 +        if (value && live_latched && !panel.keys) {
@@ -1834,7 +2579,7 @@ index e44470f..c08032b 100644
 +                return;
 +            }
 +            if (id == 3 && (live_guide || (shifted_buttons & 4U))) {
-+                if (live_guide) live_guide = (uint8_t)(live_guide % 3 + 1);
++                if (live_guide) live_guide = (uint8_t)(live_guide % 4 + 1);
 +                shifted_buttons |= bit;
 +                return;
 +            }
@@ -1852,7 +2597,7 @@ index e44470f..c08032b 100644
 +                return;
 +            }
 +        }
-+        if (value && id) live_guide = 0;
++        if (value && id > 1) live_guide = 0;
 +        /* Printed PATCH (0x95) and the left arrow both translate to HOME.
 +         * Capture only an unmodified PATCH on a performance surface. */
 +        if (value && id >= 2) {
@@ -1862,14 +2607,15 @@ index e44470f..c08032b 100644
 +#endif
 +                ) {
 +                unsigned surface = smk37_live_page();
-+                if (surface && surface <= LIVE_PLAY &&
++                if (surface == LIVE_PLAY &&
 +                    (live_latched || groove_source_type(smk37_screen_track()) == GROOVE_DX7)) {
 +                    live_latched ^= 1U;
++                    live_sound = 0;
 +                } else {
 +                    int result = smk37_patch_home();
 +                    if (!result) goto ordinary_button;
 +                    if (result > 0) {
-+                        step_pads = 0;
++                        step_pads = live_sound = 0;
 +                        live_latched = 1;
 +                    }
 +                }
@@ -1878,8 +2624,8 @@ index e44470f..c08032b 100644
 +                return;
 +            }
 +ordinary_button:
-+            /* Octave, ARP and transport can be used without giving K8 back
-+             * to master gain. An actual page transition still ends PATCH. */
++            /* Octave, ARP and transport can be used while playing.
++             * An actual page transition ends PATCH. */
 +            if (live_latched && id != 4 && id != 5 && id != 6 && id != 16 && id != 17) {
 +                live_latched = 0;
 +                live_clear();
@@ -1891,14 +2637,13 @@ index e44470f..c08032b 100644
 +            if (id == 1) {
 +                if (!smk37_live_page()) { bank ^= 1; pickup = 15; }
 +                else if (physical_buttons == 2U && smk37_live_page() != LIVE_MENU) {
-+                    live_daw ^= 1U;
-+                    live_clear();
++                    live_bank = 1;
 +                }
 +            }
              else if(id==7) {
                  unsigned instrument=!(physical_buttons&1U);
                  step_pads=instrument?0:!step_pads;
-@@ -313,17 +463,26 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -313,17 +486,26 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
           * SHIFT first must not turn LFO into ENV or close the SOURCE page. */
          panel.buttons=0;
          for(unsigned i=0;i<18;++i)if((physical_buttons&(1U<<i)) && button_map[i]<14) {
@@ -1926,7 +2671,7 @@ index e44470f..c08032b 100644
      *out=panel;memset(panel.encoders,0,sizeof panel.encoders);
  }
  unsigned smk37_fader_bank(void) {return bank;}
-@@ -333,13 +492,22 @@ unsigned smk37_pad_aftertouch(void)
+@@ -333,13 +515,22 @@ unsigned smk37_pad_aftertouch(void)
  { return channel_pressure[groove_midi_input_channel(smk37_performance_track(1))]; }
  uint32_t smk37_pad_color(unsigned pad,unsigned lit)
  {
@@ -1950,13 +2695,13 @@ index e44470f..c08032b 100644
  }
  unsigned smk37_pickup_mask(void) {return pickup;}
  uint32_t smk37_fader_feedback(void) {return fader_feedback;}
-@@ -348,6 +516,9 @@ void smk37_master_set(unsigned level)
+@@ -348,6 +539,9 @@ void smk37_master_set(unsigned level)
  {panel.knob=level;master=(level*127U+511U)/1023U;}
  void smk37_controls_release(void)
  {
 +    live_clear();
 +    live_guide = 0;
-+    live_pending = live_latched = live_daw = 0;
++    live_single = live_bank = live_sound = live_pending = live_latched = live_daw = 0;
      for(unsigned i=0;i<37;++i)smk37_control_event(SMK37_KEY,i,0);
      for(unsigned i=0;i<16;++i)smk37_control_event(SMK37_PAD,i,0);
      for(unsigned i=0;i<18;++i)smk37_control_event(SMK37_BUTTON,i,0);
@@ -1995,16 +2740,17 @@ index 8c5534c..de8730a 100644
      response[0] = (uint8_t)(r < 0 ? 64 - r : r);
      memcpy(c->reply, c->request, 8);
 diff --git a/web/engine/Simulator.c b/web/engine/Simulator.c
-index b118c65..8a501f7 100644
+index b118c65..56ef31c 100644
 --- a/web/engine/Simulator.c
 +++ b/web/engine/Simulator.c
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,6 @@
++/* Modified 2026-12-28 for RC6 master and four help pages. */
 +/* Modified 2026-12-28 for the RC3 pad lighting settings. */
 +/* Modified 2026-12-27 for Live FX virtual control readback. */
  /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
  /* Browser platform adapter: in-memory display, storage and MIDI input. */
  #include "fm_patch.h"
-@@ -8,6 +10,8 @@
+@@ -8,6 +11,8 @@
  #include "audio_output.h"
  #include "fm1_audio_io.h"
  #include "smk37_controls.h"
@@ -2013,7 +2759,7 @@ index b118c65..8a501f7 100644
  #include <string.h>
  #include <stdlib.h>
  
-@@ -115,6 +119,7 @@ void fm1_bluetooth_get_status(struct fm1_bluetooth_status *value)
+@@ -115,6 +120,7 @@ void fm1_bluetooth_get_status(struct fm1_bluetooth_status *value)
      if (!value) return;
      memset(value, 0, sizeof *value);
      value->features = radio_features;
@@ -2021,7 +2767,7 @@ index b118c65..8a501f7 100644
  }
  int fm1_ble_set_role(enum fm1_ble_role role)
  {
-@@ -131,6 +136,10 @@ void fm1_ble_get_status(struct fm1_ble_status *value)
+@@ -131,6 +137,10 @@ void fm1_ble_get_status(struct fm1_ble_status *value)
      if (!value) return;
      memset(value, 0, sizeof *value);
      value->role = radio_role;
@@ -2032,7 +2778,7 @@ index b118c65..8a501f7 100644
  }
  int fm1_ble_get_device(unsigned index, struct fm1_ble_device *value)
  { (void)index; if (value) memset(value, 0, sizeof *value); return -1; }
-@@ -163,11 +172,14 @@ static unsigned capture_read, capture_write, capture_on, midi_ready = 7, midi_bu
+@@ -163,11 +173,14 @@ static unsigned capture_read, capture_write, capture_on, midi_ready = 7, midi_bu
  static unsigned midi_source = FM1_MIDI_USB;
  unsigned fm1_midi_output_ports(void) { return 7; }
  unsigned fm1_midi_input_ports(void) { return 6; }
@@ -2049,7 +2795,7 @@ index b118c65..8a501f7 100644
      if ((midi_busy & (1U << port)) || (capture_on && capture_write - capture_read == 64)) return -2;
      if (capture_on) {
          unsigned at = capture_write++ & 63U;
-@@ -178,7 +190,7 @@ int fm1_midi_send_port(unsigned port, const uint8_t *data, size_t bytes)
+@@ -178,7 +191,7 @@ int fm1_midi_send_port(unsigned port, const uint8_t *data, size_t bytes)
  }
  int fm1_midi_send(const uint8_t *data, size_t bytes)
  {
@@ -2058,7 +2804,24 @@ index b118c65..8a501f7 100644
          int r = fm1_midi_send_port(p, data, bytes); if (r) return r;
      }
      return 0;
-@@ -268,6 +280,14 @@ EXPORT("sim_smk37") int sim_smk37(unsigned kind,unsigned id,int value)
+@@ -230,7 +243,7 @@ EXPORT("sim_boot") void sim_boot(unsigned clear)
+         ++flash_revision;
+     }
+     smk37_mode=0;
+-    memset(&controls, 0, sizeof controls); controls.battery = 900; controls.knob = 1023;
++    memset(&controls, 0, sizeof controls); controls.battery = 900;
+     memset(leds, 0, sizeof leds); memset(previous, 0, sizeof previous);
+     capture_read = capture_write = capture_on = midi_busy = 0; midi_ready = 7; midi_source = FM1_MIDI_USB;
+     now_ms = 0; frames = 0; gate = midi_read = midi_write = midi_reset = 0;
+@@ -238,6 +251,7 @@ EXPORT("sim_boot") void sim_boot(unsigned clear)
+     radio_features = FM1_BT_AUDIO | FM1_BT_MIDI;
+     radio_role = FM1_BLE_PERIPHERAL;
+     fm1_web_init();
++    controls.knob = smk37_master_level();
+     if (!(clear & 2U)) groove_screen_open(0);
+     fm1_web_control();
+     while (groove_samples_status() == 1) groove_samples_poll();
+@@ -268,6 +282,14 @@ EXPORT("sim_smk37") int sim_smk37(unsigned kind,unsigned id,int value)
      if(kind!=SMK37_ENCODER && value<0)return -1;
      smk37_mode=1;smk37_control_event(kind,id,value);fm1_web_control();return 0;
  }
@@ -2073,7 +2836,7 @@ index b118c65..8a501f7 100644
  EXPORT("sim_smk37_state") unsigned sim_smk37_state(void)
  { return smk37_fader_bank()|(smk37_pad_steps()<<1)|(smk37_mode<<2)|(smk37_shift()<<3)|
      (smk37_pickup_mask()<<8)|(smk37_master_level()<<16); }
-@@ -288,7 +308,10 @@ EXPORT("sim_smk37_pad_labels") const char *sim_smk37_pad_labels(void)
+@@ -288,7 +310,10 @@ EXPORT("sim_smk37_pad_labels") const char *sim_smk37_pad_labels(void)
      memset(labels,0,sizeof labels);
      for(unsigned i=0;i<16;++i) {
          if(count) {
@@ -2085,7 +2848,7 @@ index b118c65..8a501f7 100644
              unsigned length=(unsigned)strlen(name);if(length>7)length=7;
              memcpy(labels[i],name,length);
          } else {
-@@ -299,10 +322,27 @@ EXPORT("sim_smk37_pad_labels") const char *sim_smk37_pad_labels(void)
+@@ -299,10 +324,28 @@ EXPORT("sim_smk37_pad_labels") const char *sim_smk37_pad_labels(void)
      }
      return &labels[0][0];
  }
@@ -2093,7 +2856,8 @@ index b118c65..8a501f7 100644
 +/* Virtual panel readback only, without USB, BLE or persistent state. */
 +EXPORT("sim_live_panel") unsigned sim_live_panel(void)
 +{
-+    return live_guide | ((unsigned)(live_key_shift + 12) << 2) |
++    /* Preserve the earlier transpose and pad fields. Guide bit 2 is at 26. */
++    return (live_single << 28) | (live_sound << 27) | (live_guide & 3U) | ((live_guide & 4U) << 24) | ((unsigned)(live_key_shift + 12) << 2) |
 +           (live_pad_id ? ((unsigned)live_pad_id << 7) | ((unsigned)live_pad_note << 12) |
 +                          ((unsigned)live_pad_velocity << 19) : 0U);
 +}

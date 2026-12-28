@@ -5,6 +5,10 @@
 #define SMK37_LIVE_PANEL_H
 #include <stdint.h>
 
+/* Restored on every cold boot. This is linear engine gain, not SPL. */
+#define LIVE_BOOT_VOLUME 16U
+#define LIVE_VOLUME_ADC(v) (((v) * 1023U + 63U) / 127U)
+
 enum live_control_id {
     LIVE_ALGORITHM, LIVE_FEEDBACK, LIVE_TRANSPOSE, LIVE_LEVEL,
     LIVE_REVERB, LIVE_DELAY, LIVE_RETURN, LIVE_REVERB_TIME, LIVE_DELAY_FEEDBACK,

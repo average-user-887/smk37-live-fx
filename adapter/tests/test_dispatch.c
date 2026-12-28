@@ -159,7 +159,12 @@ unsigned smk37_screen_pad_key(unsigned p) { (void)p; return 255; }
 void smk37_screen_note(unsigned t, unsigned n) { (void)t; (void)n; }
 void smk37_screen_page(unsigned p) { if (p == SMK37_PAGE_SOURCE) ++source_calls; }
 void smk37_screen_shortcut(unsigned p) { (void)p; }
-int smk37_patch_home(void) { return 0; }
+int smk37_patch_home(void)
+{
+    if (page_id != LIVE_QUICK && page_id != LIVE_SENDS) return 0;
+    page_id = LIVE_PLAY;
+    return 1;
+}
 void smk37_screen_pad_mode(unsigned s, unsigned i) { (void)s; (void)i; }
 int smk37_screen_pad(unsigned p, unsigned v, unsigned s) { (void)p; (void)v; (void)s; return 0; }
 
@@ -226,7 +231,7 @@ static void verify_editors(void)
     smk37_control_event(SMK37_ENCODER, 4, 1);
     f1(127);
     smk37_controls_snapshot(&frame);
-    assert(frame.encoders[0] == 1 && fm_calls == 4);
+    assert(frame.encoders[1] == 1 && fm_calls == 4);
     f1(0);
     smk37_control_event(SMK37_BUTTON, 5, 1);
     f1(127);
@@ -338,8 +343,8 @@ static void verify_patch_controls(void)
     verify_fx_faders();
     turn(0, 1); turn(4, -2); turn(5, 3); turn(6, -4); turn(7, -5);
     smk37_controls_snapshot(&frame);
-    assert(frame.encoders[2] == 1 && frame.encoders[0] == -2);
-    assert(frame.encoders[1] == 3 && frame.encoders[6] == -4 && frame.knob < 1023);
+    assert(frame.encoders[2] == 1 && frame.encoders[1] == -2);
+    assert(frame.encoders[0] == 3 && frame.encoders[6] == -4 && frame.knob == LIVE_VOLUME_ADC(11));
     assert(!program_calls && !fm_calls && !mixer_calls);
 
     setup_live(LIVE_PLAY);
@@ -355,18 +360,19 @@ static void verify_patch_controls(void)
     turn(1, -127); assert(program_id == 32);
     assert(program_calls == 6);
 
-    turn(4, 3); assert(voice[134] == 3);
-    turn(5, 7); assert(voice[135] == 7);
-    turn(6, 1); assert(mono == 1);
-    turn(6, -1); assert(mono == 0 && mono_calls == 2);
-    turn(7, -8); assert(volumes[focus] == 56 && mixer_calls == 1);
+    turn(4, 1); assert(live_sound);
+    turn(0, 3); assert(voice[134] == 3);
+    turn(1, 7); assert(voice[135] == 7);
+    turn(2, 1); assert(mono == 1);
+    turn(2, -1); assert(mono == 0 && mono_calls == 2);
+    turn(3, -8); assert(volumes[focus] == 56 && mixer_calls == 1);
     smk37_controls_snapshot(&frame);
     for (unsigned i = 0; i < 7; ++i) assert(!frame.encoders[i]);
-    assert(frame.knob == 1023 && !cc7_calls && !midi_calls);
+    assert(frame.knob == LIVE_VOLUME_ADC(LIVE_BOOT_VOLUME) && !cc7_calls && !midi_calls);
     tap_patch();
     turn(4, 1); turn(7, -1);
     smk37_controls_snapshot(&frame);
-    assert(frame.encoders[0] == 1 && frame.knob < 1023);
+    assert(frame.encoders[1] == 1 && frame.knob == LIVE_VOLUME_ADC(15));
     assert(voice[134] == 3 && volumes[focus] == 56);
 }
 
@@ -397,7 +403,7 @@ static void verify_patch_routing(void)
     tap_patch();
     turn(1, 3); assert(program_id == 45);
     slide(0, 127); slide(0, 64);
-    turn(4, 2);
+    turn(4, 1); turn(0, 2);
     assert(live_tone.cutoff == 64 && voice[134] == 2 && voice[135] == 3);
     assert(!cc7_calls && !midi_calls);
     button_frame(PARA_ID, 1); button_frame(PARA_ID, 0);
@@ -407,7 +413,7 @@ static void verify_patch_routing(void)
     turn(0, 5); turn(1, 7); turn(2, 9); turn(3, -8);
     assert(effects[0] == 5 && effects[2] == 7 && effects[3] == 9 && volumes[focus] == 56);
     tap_patch();
-    turn(4, 4); assert(voice[134] == 4 && effects[0] == 5);
+    turn(4, 1); turn(0, 4); assert(voice[134] == 4 && effects[0] == 5);
     smk37_controls_panic();
     assert(!live_latched && !cc7_calls && !midi_calls);
 }
@@ -430,6 +436,62 @@ static void verify_patch_guards(void)
     smk37_cal_step = 0;
     assert(!program_calls && !fm_calls && !mono_calls && !mixer_calls);
     assert(!live_tone.drive && !cc7_calls && !midi_calls);
+}
+
+static void verify_rc6_volume(void)
+{
+    struct fm1_controls frame;
+    setup_live(LIVE_PLAY);
+    tap_patch();
+    unsigned sends_before = daw_count;
+    assert(smk37_master_level() == 129 && master == 16);
+    for (unsigned daw = 0; daw < 2; ++daw) {
+        /* Real scanner, both controls arriving in the very same frame. */
+        live_begin_scan();
+        smk37_control_event(SMK37_BUTTON, 1, 1);
+        turn(7, 3);
+        smk37_controls_snapshot(&frame);
+        assert(frame.knob == LIVE_VOLUME_ADC(19) && live_latched && live_daw == daw);
+        for (int i = 19; i > 0; --i) {
+            live_begin_scan();
+            turn(7, -1);
+            smk37_controls_snapshot(&frame);
+            assert(frame.knob == LIVE_VOLUME_ADC((unsigned)i - 1));
+        }
+        turn(7, -32768); assert(!smk37_master_level());
+        for (unsigned i = 1; i <= 127; ++i) {
+            turn(7, 1);
+            assert(smk37_master_level() == LIVE_VOLUME_ADC(i));
+            assert((smk37_master_level()*127U+511U)/1023U == i);
+        }
+        turn(7, 32767); assert(smk37_master_level() == 1023);
+        turn(7, -111);
+        button_frame(1,0);
+        assert(live_daw == daw && live_latched && smk37_master_level() == 129 && volumes[focus] == 64);
+        button_frame(1,1);
+        assert(live_daw == daw);
+        button_frame(1,0);
+        assert(live_daw != daw);
+    }
+    assert(!mixer_calls && !fm_calls && !cc7_calls && !midi_calls && sends_before == daw_count);
+    /* Both BANK buttons rebind K4. K8 remains master in either release order. */
+    for (unsigned first = 0; first < 2; ++first) {
+        unsigned was = bindings[7];
+        button_frame(first,1); button_frame(!first,1);
+        turn(3, 1);
+        assert(bindings[7] != was && !live_daw && smk37_master_level() == 129);
+        button_frame(0,0); turn(7, 7);
+        assert(smk37_master_level() == LIVE_VOLUME_ADC(23));
+        turn(7,-7); button_frame(1,0);
+        assert(!live_daw && smk37_master_level() == 129 && volumes[focus] == 64);
+    }
+    button_frame(1,1);
+    smk37_controls_panic();
+    button_frame(1,0);
+    assert(!live_bank && !live_daw);
+    smk37_controls_reset();
+    assert(smk37_master_level() == 129);
+    puts("PASS RC6 startup, every volume step, DAW, binding orders, simultaneous scan and panic");
 }
 
 static void verify_daw(void)
@@ -473,9 +535,9 @@ static void verify_mode_changes(void)
         button_frame(keep[i],1); button_frame(keep[i],0);
         assert(live_latched);
     }
-    turn(7,-7);
+    turn(4,1); turn(3,-7);
     smk37_controls_snapshot(&frame);
-    assert(volumes[focus] == 57 && frame.knob == 1023);
+    assert(volumes[focus] == 57 && frame.knob == LIVE_VOLUME_ADC(LIVE_BOOT_VOLUME));
     source_id = GROOVE_303;
     smk37_controls_snapshot(&frame);
     assert(!live_latched);
@@ -508,11 +570,12 @@ static void verify_batch(void)
     button_frame(PARA_ID,0);
     tap_patch();
     live_begin_scan();
-    turn(0,2); turn(0,1); slide(1,54); turn(4,7);
+    turn(0,2); turn(0,1); slide(1,54);
     smk37_controls_snapshot(&frame);
     assert(program_id == 13 && !fm_calls && !live_tone.drive);
+    turn(4,1);
     live_begin_scan();
-    slide(1,0); turn(4,1); turn(4,2);
+    slide(1,0); turn(0,1); turn(0,2);
     smk37_controls_snapshot(&frame);
     assert(voice[134] == 3 && !live_tone.drive);
     live_begin_scan();
@@ -523,7 +586,7 @@ static void verify_batch(void)
     smk37_control_event(SMK37_BUTTON,LEFT_ID,1);
     slide(1,100); turn(7,-20);
     smk37_controls_snapshot(&frame);
-    assert(live_tone.drive == 36 && frame.knob == 1023);
+    assert(live_tone.drive == 36 && frame.knob == LIVE_VOLUME_ADC(0));
     button_frame(LEFT_ID,0);
 
     page_id = LIVE_MENU;
@@ -646,8 +709,8 @@ static void verify_rc5(void)
     assert(!button_frame(2,1) && live_guide==1);
     /* Release the modifier first. No synthetic home or save. */
     assert(!button_frame(0,0) && !button_frame(2,0));
-    for(unsigned i=0; i<3; ++i) {
-        assert(!button_frame(3,1) && live_guide==(i+1)%3+1);
+    for(unsigned i=0; i<8; ++i) {
+        assert(!button_frame(3,1) && live_guide==(i+1)%4+1);
         assert(!button_frame(3,0));
     }
     assert(!button_frame(2,1) && !button_frame(2,0) && !live_guide);
@@ -763,9 +826,10 @@ int main(void)
     verify_daw();
     verify_batch();
     verify_mode_changes();
-    puts("PASS: PATCH toggle, A-D banks, K5-K8, FX faders, navigation and safety gates");
+    puts("PASS: PATCH toggle, A-D banks, K5 pages, K8 master, FX faders, navigation and safety gates");
     check_pad_glow();
     check_pad_routing();
     verify_rc5();
+    verify_rc6_volume();
     return 0;
 }

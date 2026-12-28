@@ -171,7 +171,7 @@ test("onboard guide, track LEDs and semitone gestures use firmware readback", {
   sim.key(60, 85);
   assert.equal(sim.guide("pin").guidePage, 1);
   assert.equal(sim.guide("pin").guidePage, 1);
-  for (const page of [2, 3, 1]) {
+  for (const page of start.pagedPatch ? [2, 3, 4, 1] : [2, 3, 1]) {
     const next = sim.guide("next");
     assert.equal(next.guidePage, page);
     assert.deepEqual(next.notes, [60]);
@@ -405,7 +405,7 @@ withBuild("37 key events, isolation and bad inputs leave no phantom state", asyn
   right.destroy();
 });
 
-test("PATCH uses all eight encoders and four faders, preserves notes and restores page", {
+test("PATCH routes both groups through four encoders and four faders, preserves notes and restores page", {
   skip: hasPatch ? false : "Needs a Live FX build with PATCH telemetry"
 }, async () => {
   const sim = create();
@@ -413,6 +413,7 @@ test("PATCH uses all eight encoders and four faders, preserves notes and restore
   assert.ok(start.latched && start.patchAvailable);
   assert.equal(start.screen, "PATCH");
   assert.equal(start.values.length, 12);
+  if (start.pagedPatch) assert.equal(start.master, 16);
   for (const bank of [0, 1, 2, 3]) {
     const low = sim.knob(bank, -127);
     assert.equal(low.program, bank * 32);
@@ -429,6 +430,10 @@ test("PATCH uses all eight encoders and four faders, preserves notes and restore
     assert.equal(low.values[i + 8], [1, 0, 0, 0][i]);
     const high = sim.knob(i + 4, 127);
     assert.equal(high.values[i + 8], [32, 7, 1, 127][i]);
+    if (start.pagedPatch) {
+      assert.equal(high.master, 16);
+      assert.equal(high.soundPage, true);
+    }
   }
   sim.key(60);
   assert.deepEqual(sim.setProfile(alternate).notes, [60]);

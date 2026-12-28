@@ -12,7 +12,7 @@ The [vendor panel](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYB
 | Left arrow | Button 2 | HOME | HOME normally. Hold KNOB BANK first on PATCH to pin the guide. Tap ← to leave. |
 | FADER BANK | Button 1 | Mixer bank | Choose FX / USB DAW on the playing surface. Keep the two banks on MIX. |
 | K1–4 | Encoder 0–3 | Edit parameters | Select A–D on PATCH. Use mapped parameters in Quick and track FX. |
-| K5–8 | Encoder 4–7 | SELECT, PAGE, PRESET, MASTER | Edit the selected patch while latched. K8 must never also increase master gain. |
+| K5–8 | Encoder 4–7 | PAGE, SELECT, PRESET, MASTER | Page, track, contextual jog and master. K8 changes the master only. |
 | F1–4 | Fader 0–3 | Mixer volume | Assigned synth controls or opt-in USB controllers. |
 | Pitch and modulation | Fader 4 and 5 | Keyboard wheels | Preserve the vendor wheel path. |
 

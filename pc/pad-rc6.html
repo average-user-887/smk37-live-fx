@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SMK-37 Pro · Live FX RC6 · Performance panel</title>
+<link rel="stylesheet" href="pad-rc6.css">
+</head>
+<body>
+<main id="instrument">
+  <header>
+    <div><p class="eyebrow"><i aria-hidden="true"></i>SMK-37 PRO &nbsp; / &nbsp; LIVE FX RC6</p>
+      <h1>Loop studio</h1></div>
+    <div class="identity"><strong>Silent simulator</strong><span id="build">Starting…</span></div>
+  </header>
+  <fieldset id="panel" disabled aria-label="Virtual SMK-37 Pro">
+    <div class="topdeck">
+      <div class="modes" role="group" aria-label="Instrument view">
+        <button id="patchView" aria-pressed="true">PATCH</button>
+        <button id="seqView" aria-pressed="false">SEQ · Keys</button>
+        <button id="kitView" aria-pressed="false">Drums · T8</button>
+        <button id="fxView" aria-pressed="false">EFFECTS</button>
+      </div>
+      <div class="master">
+        <label for="master">Master <output id="volume" for="master">016 / 127</output></label>
+        <input id="master" min="0" max="127" value="16" type="range" aria-describedby="gesture">
+        <span id="gesture">K8 · MASTER</span>
+      </div>
+    </div>
+    <section id="transport" class="transport" aria-label="Transport and controls">
+      <div class="buttons">
+        <button id="play" aria-pressed="false">▶ SEQ PLAY</button>
+        <button id="rec" aria-pressed="false">● SEQ REC</button>
+        <button id="take" title="Press SEQ PLAY and SEQ REC together">● PLAY + REC · 4 beats</button>
+        <button id="swap" title="Switch focus between keys and pads">NOTE REPEAT</button>
+        <button id="grid" aria-pressed="false" title="Hold KNOB BANK and tap NOTE REPEAT">GRID</button>
+        <button id="rewind" title="Left arrow + SEQ PLAY stops and rewinds">↤ Rewind</button>
+        <button id="rhythm">Rhythm · 3/7</button>
+        <button id="source" title="KNOB BANK and PATCH">Source</button>
+      </div>
+      <span id="status" role="status">NO REC</span>
+      <div class="line"><strong id="instrumentLine"></strong><small id="position"></small></div>
+      <div id="encoderStrip" class="encoders"></div>
+      <div id="sourceButtons" hidden><button id="cancel">← Back</button> <button id="apply">Apply →</button></div>
+      <p id="coach"></p>
+    </section>
+    <div class="chassis">
+      <section class="display" aria-label="Keyboard screen">
+        <div class="label"><strong id="patch">PATCH</strong><span id="track"></span></div>
+        <div class="bezel"><canvas id="lcd" width="240" height="240" aria-label="Live 240 by 240 firmware LCD"></canvas></div>
+      </section>
+      <div class="matrix">
+        <div class="label"><strong id="rowName">808 PADS</strong><span id="padHelp">Q – I &nbsp; / &nbsp; A – K</span></div>
+        <div id="pads" role="group" aria-label="Sixteen velocity-sensitive pads"></div>
+      </div>
+      <div class="readout" role="status" aria-live="polite">
+        <div id="steps" aria-label="Current group of sixteen steps"></div>
+        <span id="lastPad">Play a pad</span>
+        <span id="level"></span>
+        <span id="guidePage"></span>
+      </div>
+      <div id="piano" role="group" aria-label="Piano keys. Play the center octave with number keys 1 to 8."></div>
+    </div>
+    <div class="lighting" id="lighting">
+      <div><h2>Pad lights</h2><p>GLOBE · K7</p></div>
+      <div id="looks" role="group" aria-label="Light layout">
+        <button data-mode="0" aria-pressed="false"><i aria-hidden="true"></i>Split rows</button>
+        <button data-mode="1" aria-pressed="false"><i aria-hidden="true"></i>Together</button>
+        <button data-mode="2" aria-pressed="false"><i aria-hidden="true"></i>Rainbow glow</button>
+        <button data-mode="3" aria-pressed="false"><i aria-hidden="true"></i>D1 shimmer</button>
+      </div>
+    </div>
+    <div class="controls" id="performance">
+      <section>
+        <div class="line"><h2><label for="velocity">Velocity</label></h2><output id="strength" for="velocity">96</output></div>
+        <input type="range" min="1" max="127" value="96" step="1" id="velocity">
+        <div class="rangeEnds"><span>Soft · 1</span><span>127 · Hard</span></div>
+      </section>
+      <section>
+        <div class="line"><h2>Key shift</h2><output id="shift" aria-live="polite">0 st</output></div>
+        <div class="actions">
+          <button id="minus" aria-label="Lower the keys by one semitone">−1</button>
+          <button id="zero" aria-label="Reset key shift to zero">Reset</button>
+          <button id="plus" aria-label="Raise the keys by one semitone">+1</button>
+        </div>
+        <p>KNOB BANK + OCT− or OCT+. Both reset.</p>
+      </section>
+      <section>
+        <div class="line"><h2>Shortcuts</h2><span id="bankState">Hold B or click to latch</span></div>
+        <div class="actions">
+          <button id="bank" aria-keyshortcuts="B" aria-pressed="false">KNOB BANK</button>
+          <button id="guide" aria-pressed="false">← Pin guide</button>
+          <button id="next" disabled>Next →</button>
+        </div>
+        <p id="guideHint">Hold KNOB BANK and tap ← to pin the guide.</p>
+      </section>
+    </div>
+    <div class="bar">
+      <button id="home" hidden>Return to T1 · PATCH</button>
+      <button id="restart">Restart virtual Pro</button>
+      <button id="release" aria-keyshortcuts="Escape">Release all <kbd>Esc</kbd></button>
+    </div>
+  </fieldset>
+  <div id="warning" role="alert" hidden></div>
+  <details>
+    <summary>Record your first loop</summary>
+    <div class="tips">
+      <div><h2>1 · Choose the sound</h2>
+        <p>Click <b>SEQ · Keys</b> for the keyboard or <b>Drums</b> for the kit. K6 picks a track. The default keyboard is T1 FM, and the kit is T8. Turn K3 on page 1 to choose an FM voice or drum.</p>
+        <p><b>Source</b> opens KNOB BANK + PATCH. K1 previews a sound engine. K2 changes role immediately. Choose PROJECT for recording. Switching between pitched and drum engines can clear the track’s steps.</p>
+      </div>
+      <div><h2>2 · Count it in</h2>
+        <p>Set K2 LENGTH to 16, 32, 48 or 64 steps. Each 16 steps makes one bar of 4/4. Length belongs to the selected track. Set both parts to 16 for a one-bar loop.</p>
+        <p>Tap <b>PLAY + REC</b>. Follow the four silent beats. When REC appears, play the focused track from step 01. Hit REC to finish the take and keep listening on the Pro. Click PLAY to pause.</p>
+      </div>
+      <div><h2>3 · Add a layer</h2>
+        <p>Switch to the kit with <b>NOTE REPEAT</b>. Tap REC during playback to overdub. Want both parts immediately? Tap REC from PATCH for keys and pads.</p>
+        <p>For steps, stop in SEQ and tap REC. Release the last note to advance. For a drum lane, exit REC, click GRID, choose a drum with K3 and tap steps. A step can hold all eleven kit sounds.</p>
+      </div>
+    </div>
+  </details>
+  <details>
+    <summary>Playing tips &amp; pad map</summary>
+    <div class="tips">
+      <div><h2>Play</h2>
+        <p>Use <kbd>Q W E R T Y U I</kbd> and <kbd>A S D F G H J K</kbd> for the two pad rows. Play the piano with <kbd>1</kbd> through <kbd>8</kbd>. You can hold several notes together.</p>
+        <p>Pad labels show the 808 sound and pitch number. Pads 12–16 use alternate pitches for the sounds on 01, 02, 03, 09 and 11. Changing key shift leaves pad pitches alone.</p>
+      </div>
+      <div><h2>Control</h2>
+        <p>Hold <kbd>B</kbd> or click <b>KNOB BANK</b>. The upper pads select tracks. The lower pads toggle mute. Release the bank to play. If a track leaves PATCH, use <b>Return to T1</b>.</p>
+        <p>While on PATCH, hold <kbd>B</kbd> and tap <kbd>←</kbd> to pin the guide. Tap <kbd>→</kbd> to cycle Play, FX, Pads and SEQ. Tap <kbd>←</kbd> to exit. You can play with the guide open.</p>
+      </div>
+      <div><h2>Adjust</h2>
+        <p>Hold <kbd>B</kbd> and tap <kbd>−</kbd> or <kbd>=</kbd> to shift one semitone, up to 12 in either direction. Hold both with <kbd>B</kbd> to reset.</p>
+        <p>The lighting buttons use GLOBE and K7, then return to PATCH. A soft restart checks the saved layout. Reloading this page clears the simulator’s memory.</p>
+      </div>
+    </div>
+  </details>
+  <footer>Offline · The simulator renders the LCD and pad values. Screen glow is illustrative. No physical device connection.</footer>
+</main>
+<!-- RC6-MODULE -->
+<script src="pad-rc6.js"></script>
+</body>
+</html>

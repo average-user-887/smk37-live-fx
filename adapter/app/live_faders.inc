@@ -16,7 +16,7 @@ static const uint8_t compiled_bindings[16] = LIVE_MAPPING_DEFAULTS;
 static uint8_t bindings[16];
 static live_pickup live_slots[4];
 static unsigned live_owner, live_pending;
-unsigned live_latched, live_daw;
+unsigned live_latched, live_daw, live_sound, live_single;
 static live_daw_state live_cc;
 static unsigned live_usb;
 
@@ -51,6 +51,7 @@ static unsigned live_sync(void)
     if (!live_usb) live_cc.seen = 0;
     if (page_id == LIVE_MIXER || page_id == LIVE_AUX || page_id == LIVE_MENU)
         live_latched = 0;
+    if (!live_latched) live_sound = 0;
     if (page_id != LIVE_MIXER && page_id != LIVE_MENU) {
         unsigned t = smk37_screen_track();
         if (live_latched && (t >= GROOVE_TRACKS || groove_source_type(t) != GROOVE_DX7))
@@ -256,7 +257,7 @@ static void live_voice(unsigned id, int value)
         !groove_midi_setting(t, 3)) return;
     groove_get_view(t, 0, &v);
     if (!v.ready || v.type != GROOVE_DX7) return;
-    int target = (int)live_program(v.program, id, value);
+    int target = (int)live_program(v.program, id == 4 ? v.program >> 5 : id, value);
     if (target != v.program) {
         live_program_edit(t, target - v.program);
         live_clear();
@@ -264,16 +265,15 @@ static void live_voice(unsigned id, int value)
 }
 
 /* Coalesce only sound-shaping controls. Do not delay key / pad releases,
- * transport, the master outside PATCH, or either wheel. */
+ * transport, navigation, master volume or either wheel. */
 static struct {
-    unsigned active, latched, changed, mask, bank_down;
-    int data[12];
+    unsigned active, changed, mask, bank_down;
+    int data[8];
 } live_batch;
 
 void live_begin_scan(void)
 {
     live_batch.mask = live_batch.changed = 0;
-    live_batch.latched = live_latched;
     live_batch.bank_down = physical_buttons & 1U;
     live_batch.active = 1;
 }
@@ -283,8 +283,7 @@ static int live_queue(unsigned kind, unsigned id, int value)
     unsigned slot;
     if (kind == SMK37_FADER && id < 4) {
         slot = id;
-    } else if (kind == SMK37_ENCODER && id < 8 &&
-               (id < 4 || live_batch.latched || live_latched)) {
+    } else if (kind == SMK37_ENCODER && id < 4) {
         slot = id + 4;
         if (live_batch.mask & (1U << slot)) value += live_batch.data[slot];
         value = value < -32767 ? -32767 : value > 32767 ? 32767 : value;
@@ -307,7 +306,7 @@ static void live_finish_scan(void)
     }
     /* A bank change supersedes a concurrent fader or parameter edit. */
     unsigned edits = live_batch.mask;
-    if (live_latched && (edits & 0xf0U)) edits &= 0xf0U;
+    if (live_latched && !live_sound && (edits & 0xf0U)) edits &= 0xf0U;
     while (edits) {
         unsigned i = (unsigned)__builtin_ctz(edits);
         edits &= edits - 1;

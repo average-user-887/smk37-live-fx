@@ -8,7 +8,7 @@ let e, events, failures = 0;
 const state = () => new Uint8Array(e.memory.buffer, e.sim_state(), 168);
 const patch = () => !!(e.sim_live_effects() & 65536);
 const shift = () => ((e.sim_live_panel() >>> 2) & 31) - 12;
-const guide = () => e.sim_live_panel() & 3;
+const guide = () => (e.sim_live_panel() & 3) | ((e.sim_live_panel() >>> 24) & 4);
 function tick(n = 24) {
   while (n--) {
     e.sim_render();

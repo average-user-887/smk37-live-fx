@@ -29,7 +29,7 @@ async function exercisePads(bytes, progress=()=>{}) {
     e.sim_boot(3);e.sim_midi_capture(1);tick(2600);
     if(e.sim_live_pad_mode){
       check(e.sim_live_pad_mode()===0&&new Set(frame()).size===2,"Missing split rows at startup");
-      button(10,1);button(10,0);send(4,5,3);tick(75);
+      button(10,1);button(10,0);send(4,6,3);tick(75);
       button(10,1);button(10,0);tick(2100);
       e.sim_boot(2);e.sim_midi_capture(1);tick(2600);
       check(e.sim_live_pad_mode()===3,"D1 setting did not persist");

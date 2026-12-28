@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Four beats to a loop · SMK-37 Pro · Live FX RC6</title>
+<style>
+:root{color-scheme:light;--text:#142f3a;--fg:#355460;--teal:#006e62;--line:#cbdcda;--red:#a64028}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:#f7f9f8;font:17px/1.6 "Segoe UI",system-ui,sans-serif}
+a{color:var(--teal);font-weight:600;text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible{outline:3px solid #e67343;outline-offset:3px}
+a:hover{color:var(--red)}
+header{background:#102e39;color:#fff;padding:1.75rem 0 2.4rem}
+.wrap{width:min(1110px,92%);margin:0 auto}
+header .line,footer .line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand,.build,.kicker,nav b{font-size:.77rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase}
+.brand i,.brand i:after{display:inline-block;background:#50dec5;width:22px;height:10px;border-radius:2px;position:relative}
+.brand i{margin-right:22px}
+.brand i:after{content:"";width:10px;display:block;background:#ff976e;left:26px}
+.build{color:#fff3e6;letter-spacing:.07em}
+.intro{display:grid;grid-template-columns:1.62fr 1fr;gap:3.3rem;align-items:center;margin-top:1.35rem}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(2rem,4.4vw,3.55rem);line-height:1.05;letter-spacing:-.043em;font-weight:710}
+.lead{font-size:1.12rem;line-height:1.56;margin:1.05rem 0 1.4rem;color:#dbebee;max-width:60ch}
+.actions{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
+.actions a{font-size:1rem;text-decoration:none;background:#204651;color:white;border:1px solid #48727c;padding:9px 14px;border-radius:7px;line-height:1.5}
+.actions a:first-child{background:#81ead2;color:#0c3535;border-color:#81ead2;font-weight:750}
+.actions a:hover{background:#fff;color:#102e39}
+.steps{padding:1.35rem 1.4rem;background:#173d49;border-radius:10px}
+.kicker{color:#98ead8}
+.clock{display:grid;grid-template-columns:repeat(4,1fr) 2fr;gap:6px;margin:.8rem 0}
+.clock span{display:grid;place-items:center;min-height:44px;background:#285461;border-radius:4px;font:bold 1.15rem/1.4 Consolas,monospace}
+.clock span:last-child{background:#ff936c;color:#341807;white-space:nowrap}
+.steps p{color:#e2eef0;font-size:.96rem;line-height:1.45}
+.note{padding:1rem 0;border-bottom:1px solid var(--line);font-size:.96rem;line-height:1.55;background:#e2f2eb}
+.note .wrap{display:flex;gap:.4rem 1.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.note strong{color:var(--teal)}
+.layout{display:grid;grid-template-columns:213px minmax(0,1fr);column-gap:2.5rem;padding:2rem 0 3rem}
+nav{position:sticky;top:15px;align-self:start;display:grid;gap:.65rem;line-height:1.4;font-size:.94rem}
+nav b{color:var(--fg);margin-bottom:.22rem}
+nav a{text-decoration:none;display:block}
+nav a:last-child{border-top:1px solid var(--line);padding-top:.7rem;font-size:.9rem}
+article{min-width:0}
+h2{font-size:1.68rem;letter-spacing:-.02em;line-height:1.2;padding-top:1.6rem;margin-top:2rem;border-top:1px solid var(--line);scroll-margin-top:.7rem}
+h2:first-child{margin:0;padding:0;border:0}
+h3{font-size:1.23rem;letter-spacing:-.01em;margin-top:1.45rem;color:var(--teal)}
+article p,ol,ul{margin:.85rem 0 0;max-width:84ch;color:#294751}
+article strong{color:var(--text)}
+ol,ul{padding:0 0 0 1.55rem}
+li{padding-left:.24rem;margin:.75rem 0}
+li::marker{font-weight:bold;color:var(--teal)}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;margin:1.1rem 0}
+table{width:100%;border-collapse:collapse;font-size:.95rem;line-height:1.43;text-align:left;background:white}
+td,th{padding:.68rem .75rem;vertical-align:top}
+th{background:#193f49;color:#fff;font-weight:600;white-space:nowrap}
+td:first-child{font-weight:600;min-width:7rem}
+tr:nth-child(even){background:#eaf3f0}
+tr+tr td{border-top:1px solid #dfeae8}
+figure{margin:1.35rem 0 1.15rem}
+img{display:block;width:100%;max-width:760px;margin:0 auto;border-radius:7px}
+figcaption{font-size:.9rem;line-height:1.4;color:var(--fg);margin-top:.55rem;text-align:center}
+code{font: .9em Consolas,monospace;overflow-wrap:anywhere}
+#if-the-keyboard-still-runs-rc5{color:var(--red)}
+footer{background:#e5efeb;padding:1.5rem 0;font-size:.93rem}
+footer p{max-width:80ch}footer a{white-space:nowrap}
+@media(max-width:940px){.intro{gap:1.5rem;grid-template-columns:1.3fr 1fr}.layout{grid-template-columns:100%;gap:1.8rem}nav{position:static;display:flex;flex-wrap:wrap;gap:.6rem 1.05rem}nav b{width:100%}nav a:last-child{padding:0;border:none}}
+@media(max-width:730px){.intro{grid-template-columns:1fr}header{padding:1.1rem 0 1.4rem}.wrap{width:91%}.actions a{padding:9px 11px;font-size:.94rem}body{font-size:16px}.steps{padding:1rem}.clock span{min-height:36px}.lead{font-size:1.05rem}td,th{padding:.5rem}nav{font-size:.9rem}.layout{padding-top:1.15rem}h2{font-size:1.45rem}.brand,.build{font-size:.72rem}.build{letter-spacing:.03em}}
+@media print{body{font-size:10pt;background:white}header,nav,.note,footer{display:none}.layout{width:100%;display:block;padding:0}figure,li,tr{break-inside:avoid}h2,h3{break-after:avoid}.scroll{overflow:visible}table{font-size:9pt}th{color:var(--text)}img{max-width:150mm}a{color:inherit}}
+</style>
+</head>
+<body id="top">
+<header>
+<div class="wrap">
+<div class="line"><span class="brand"><i aria-hidden="true"></i>Live FX &nbsp; / &nbsp; SMK-37 Pro</span><span class="build">RC6 preview &nbsp; · &nbsp; 040332b4</span></div>
+<div class="intro">
+<div>
+<h1>Four beats to a loop</h1>
+<p class="lead">Choose a track, hold <strong>SEQ PLAY</strong> and tap <strong>SEQ REC</strong>. Release both. The count takes you to step 01. Tap REC again to hear your loop continue on the Pro.</p>
+<div class="actions">
+<a href="01-Loop-Studio.html">Open Loop Studio &nbsp; ↗</a>
+<a href="03-Shortcuts.pdf">Shortcut card</a>
+<a href="02-Profile-Editor.html">Profile editor</a>
+</div>
+</div>
+<div class="steps">
+<span class="kicker">Count in · play on REC</span>
+<div class="clock" aria-label="Four, three, two, one, record at step one"><span>4</span><span>3</span><span>2</span><span>1</span><span>REC 01</span></div>
+<p>The count restarts all tracks together. The focused track takes the new local hits. For an overdub in place, tap REC while playing.</p>
+</div>
+</div>
+</div>
+</header>
+<div class="note"><div class="wrap"><span><strong>Try it offline.</strong> Loop Studio is silent. This kit cannot update the keyboard.</span><a href="#if-the-keyboard-still-runs-rc5">Using RC5? See its controls ↓</a></div></div>
+<main class="wrap layout">
+<nav aria-label="Guide">
+<b>Player’s guide</b>
+<a href="#record-your-first-loop">First loop</a>
+<a href="#choose-a-way-to-record">Recording choices</a>
+<a href="#read-the-controls">K1–K8 map</a>
+<a href="#length-meter-and-count">Loop length &amp; meter</a>
+<a href="#change-tracks-and-instruments">Tracks &amp; voices</a>
+<a href="#program-the-drum-grid">Layer drums</a>
+<a href="#shape-the-sound">Effects</a>
+<a href="#keep-help-on-the-screen">Onboard help</a>
+<a href="#play-all-16-pads">Pad map</a>
+<a href="#control-profiles">Control profiles</a>
+<a href="#if-the-keyboard-still-runs-rc5">RC5 shortcuts</a>
+<a href="#top">↑ Back to the studio</a>
+</nav>
+<article>
+<!-- REFERENCE -->
+</article>
+</main>
+<footer><div class="wrap line">
+<p><b>Local RC6 preview.</b> The profile editor offers optional audio and MIDI input. The integrated installer is separate. Hardware qualification is pending.</p>
+<a href="NOTICE.txt">Licenses and build</a></div></footer>
+</body></html>

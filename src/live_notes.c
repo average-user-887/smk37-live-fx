@@ -1,17 +1,26 @@
 /* SPDX-License-Identifier: MIT */
 #include "live_notes.h"
 
-/* Each set bit denotes a semitone above the root, including the root. */
-static const struct { unsigned short mask; char suffix[8]; } shapes[] = {
-    {0x091, ""}, {0x089, "MIN"}, {0x049, "DIM"}, {0x111, "AUG"},
-    {0x0a1, "SUS4"}, {0x085, "SUS2"}, {0x491, "7"},
-    {0x891, "MAJ7"}, {0x489, "MIN7"}, {0x889, "MINMAJ7"},
-    {0x449, "MIN7B5"}, {0x249, "DIM7"}, {0x291, "6"},
-    {0x289, "MIN6"}, {0x4a1, "7SUS4"}, {0x451, "7B5"},
-    {0x511, "7#5"}, {0x095, "ADD9"}, {0x08d, "MINADD9"},
-    {0x495, "9"}, {0x895, "MAJ9"}, {0x48d, "MIN9"},
-    {0x493, "7B9"}, {0x499, "7#9"}, {0x295, "6/9"}, {0x28d, "MIN6/9"}
-};
+/* Each mask is relative to the root. Keep the two arrays in lockstep
+ * without pointers or fixed-width suffix slots. Suffixes are
+ * walked only when formatting a recognized chord, never in the mixer. */
+#define LIVE_CHORDS(X) \
+    X(0x091, "") X(0x089, "MIN") X(0x049, "DIM") \
+    X(0x111, "AUG") X(0x0a1, "SUS4") X(0x085, "SUS2") \
+    X(0x491, "7") X(0x891, "MAJ7") X(0x489, "MIN7") \
+    X(0x889, "MINMAJ7") X(0x449, "MIN7B5") X(0x249, "DIM7") \
+    X(0x291, "6") X(0x289, "MIN6") X(0x4a1, "7SUS4") \
+    X(0x451, "7B5") X(0x511, "7#5") X(0x095, "ADD9") \
+    X(0x08d, "MINADD9") X(0x495, "9") X(0x895, "MAJ9") \
+    X(0x48d, "MIN9") X(0x493, "7B9") X(0x499, "7#9") \
+    X(0x295, "6/9") X(0x28d, "MIN6/9")
+#define LIVE_MASK(mask, name) mask,
+static const unsigned short shapes[] = { LIVE_CHORDS(LIVE_MASK) };
+#undef LIVE_MASK
+#define LIVE_NAME(mask, name) name "\0"
+static const char suffixes[] = LIVE_CHORDS(LIVE_NAME);
+#undef LIVE_NAME
+#undef LIVE_CHORDS
 
 static char *pitch(char *p, unsigned pc)
 {
@@ -42,7 +51,7 @@ void live_notes_text(char out[36], const unsigned char *notes, unsigned count)
         unsigned shape = ((classes >> root) | (classes << (12 - root))) & 0xfffU;
         if (!(shape & 1)) continue;
         for (unsigned j = 0; j < best; ++j) {
-            if (shape == shapes[j].mask) {
+            if (shape == shapes[j]) {
                 best = j;
                 chosen = root;
                 break;
@@ -52,7 +61,10 @@ void live_notes_text(char out[36], const unsigned char *notes, unsigned count)
     }
     if (best < total) {
         p = pitch(p, chosen);
-        for (const char *s = shapes[best].suffix; *s; ++s) *p++ = *s;
+        const char *suffix = suffixes;
+        for (unsigned j = 0; j < best; ++j)
+            while (*suffix++) {}
+        while (*suffix) *p++ = *suffix++;
         if (chosen != bass % 12) {
             *p++ = '/';
             p = pitch(p, bass % 12);

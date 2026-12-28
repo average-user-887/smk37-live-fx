@@ -86,6 +86,7 @@
   function create({ canvas, onChange = () => {}, onError = () => {} } = {}) {
     const draw = makeLCD(canvas);
     let vm, bindings, codec, timer, epoch = 0, serial = 0;
+    let pagedPatch = false;
     let page = "quick", profile = null, heldPedal = false, failure = "";
     let portMask = 7; // Virtual DIN, USB and BLE, independent of Web MIDI.
     let shiftHeld = false;
@@ -218,7 +219,7 @@
         screen: "", program: null, daw: false, latched: false, patchAvailable: false,
         portsAvailable: typeof vm?.sim_midi_ports === "function", shiftHeld,
         panelAvailable: typeof vm?.sim_live_panel === "function",
-        guidePage: 0, keyShift: 0, lastPad: null, padColors: [],
+        pagedPatch, soundPage: false, master: null, guidePage: 0, keyShift: 0, lastPad: null, padColors: [],
         heldPads: Array.from(heldPads).sort((a, b) => a - b),
         usb: !!vm && !!(portMask & 2), ble: !!vm && !!(portMask & 4)
       };
@@ -239,7 +240,9 @@
       const mask = vm.sim_smk37_state() >> 8;
       if (state.panelAvailable) {
         const panel = vm.sim_live_panel() >>> 0;
-        state.guidePage = panel & 3;
+        state.soundPage = !!(panel & (1 << 27));
+        state.master = Math.round((vm.sim_smk37_state() >>> 16) * 127 / 1023);
+        state.guidePage = (panel & 3) | ((panel >>> 24) & 4);
         state.keyShift = ((panel >> 2) & 31) - 12;
         const pad = (panel >> 7) & 31;
         if (pad) state.lastPad = { id: pad, note: (panel >> 12) & 127, velocity: (panel >> 19) & 127 };
@@ -247,7 +250,7 @@
           state.padColors = Array.from({ length: 16 }, (_, i) => vm.sim_live_pad_rgb(i) & 0xffffff);
         }
       }
-      state.screen = state.guidePage ? "GUIDE " + state.guidePage + "/3" :
+      state.screen = state.guidePage ? "GUIDE " + state.guidePage + (pagedPatch ? "/4" : "/3") :
         shiftHeld ? "SHORTCUTS" : patch ? "PATCH" : page === "quick" ? "DX7 QUICK EDIT" : "TRACK FX";
       state.pickup = state.pickup.map((_, i) => !!(mask & (1 << i)));
       const slots = patch ? [...profile.fx.slice(0, 4), ...profile.quick.slice(4)] : profile[page];
@@ -288,6 +291,7 @@
       shiftHeld = false;
       portMask = 7;
       vm = profile = null;
+      pagedPatch = false;
       heldPedal = false;
       keys.clear();
       heldPads.clear();
@@ -314,6 +318,13 @@
         vm.sim_boot(1);
         vm.sim_midi_ports?.(portMask, 0);
         step(14);
+        // RC6 starts in PATCH BANKS. Older snapshots boot with the
+        // four parameter fields and route all eight encoders directly.
+        if (vm.sim_knobs && vm.sim_live_panel && (patchFlags() & (1 << 16))) {
+          const fields = new Uint8Array(vm.memory.buffer,vm.sim_knobs(),128);
+          pagedPatch = [0,32,64,96].some(at =>
+            String.fromCharCode(...fields.subarray(at,at+5)) === "BANK\0");
+        }
         changePage(nextPage);
         profile = exchange();
         if (next) applyProfile(next);
@@ -353,7 +364,8 @@
       guide(command) {
         checkPanel();
         // Bare arrows go to HOME and SAVE, so never guess the guide state.
-        const pinned = vm.sim_live_panel() & 3;
+        const panel = vm.sim_live_panel() >>> 0;
+        const pinned = (panel & 3) | ((panel >>> 24) & 4);
         if (command === "pin") {
           if (!pinned) withButton(0, () => tap(2));
         } else if (command === "next" || command === "exit") {
@@ -409,7 +421,21 @@
       },
       knob(index, ticks) {
         checkReady();
-        send(4, integer(index, 0, page === "patch" ? 7 : 3, "Knob"), integer(ticks, -127, 127, "Ticks"));
+        integer(index, 0, page === "patch" ? 7 : 3, "Knob");
+        integer(ticks, -127, 127, "Ticks");
+        if (page === "patch" && pagedPatch) {
+          // The editor shows both sets of four for MIDI learn. Choose
+          // their real page before dispatching a physical K1–K4 turn.
+          const flags = vm.sim_live_panel() >>> 0;
+          if (flags & (3 | (1 << 26))) tap(2);
+          const sound = index >= 4;
+          if (!!(flags & (1 << 27)) !== sound) send(4, 4, sound ? 1 : -1);
+          if (!!(vm.sim_live_panel() & (1 << 27)) !== sound) {
+            throw new Error("Firmware did not enter the requested PATCH page");
+          }
+          index &= 3;
+        }
+        send(4, index, ticks);
         settle();
         return publish();
       },

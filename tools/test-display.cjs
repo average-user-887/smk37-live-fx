@@ -123,7 +123,9 @@ assert.equal(events.length,9);
 const before=e.sim_live_effects();
 events=[];
 send(0,0,1);
-ink(crop(8,39,110,14),cyan); // RC5 HELP
+ink(crop(8,39,96,14),cyan); // RC6 HELP
+ink(crop(112,42,18),dim); // VOL
+ink(crop(136,42,18),cyan); // 3 digits
 ink(crop(166,42,24),dim); // SEMI
 ink(crop(202,42,18),cyan); // current shift
 ink(crop(8,64,200,7),white);
@@ -145,7 +147,8 @@ for (const id of [13,14]) {
   tap(id);
   tick(820);
   const surface=main();
-  status(true,green,true,green);
+  if(id===13)status(true,green,true,green);
+  else ink(crop(8,40,84,14),cyan);
   send(0,0,1);
   assert.deepEqual(crop(0,58,240,154),patchHelp.slice(240*26,240*180));
   assert.notDeepEqual(main(),patchHelp,"Binding hint must match the active surface");
@@ -160,3 +163,22 @@ ink(crop(8,39,220),amber);
 port(7);
 ink(crop(8,39,220),green);
 console.log("PASS shortcut overlay, held chord, KNOB BANK release, Quick and FX hints, Bluetooth page");
+
+boot();
+for (const id of [12,16,19]) send(1,id,86);
+send(3,0,96);send(3,0,0);
+const playingStrip=()=>crop(8,150,224,30);
+const refStrip=playingStrip();
+tap(14);
+for (let i=0;i<3;i++) {
+  if(i)send(4,4,1);
+  tick(125);
+  assert.deepEqual(playingStrip(),refStrip,"FX page "+(i+1)+" lost held chord, last pad or master");
+  send(4,7,2);tick(100);
+  assert.notDeepEqual(playingStrip(),refStrip,"K8 did not update on page "+(i+1));
+  send(4,7,-2);tick(100);
+}
+for (const id of [12,16,19]) send(1,id,0);
+tick(125);
+assert.deepEqual(crop(8,150,224,14),prompt);
+console.log("PASS held chord, release, last pad and K8 level across all three EFFECTS pages");

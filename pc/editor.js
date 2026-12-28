@@ -192,7 +192,9 @@
       left.textContent = guidePage ? "← Exit" : "← Pin guide";
       left.title = guidePage ? "Left arrow closes the guide" : "Hold KNOB BANK, tap ←, then let go";
       byId("guide-right").disabled = !guidePage;
-      byId("guide-page").textContent = ["Guide off", "1/3 Play", "2/3 FX", "3/3 Pads"][guidePage];
+      byId("guide-page").textContent = (telemetry.pagedPatch ?
+        ["Guide off", "1/4 Play", "2/4 FX", "3/4 Pads", "4/4 SEQ"] :
+        ["Guide off", "1/3 Play", "2/3 FX", "3/3 Pads"])[guidePage];
       const semitones = (keyShift > 0 ? "+" : "") + keyShift + " st";
       byId("oct-value").textContent = semitones;
       byId("oct-reset").setAttribute("aria-label", semitones + " · Reset semitones to zero");
@@ -914,7 +916,7 @@
         button.disabled = button.dataset.page === "patch" && virtual && telemetry.patchAvailable === false;
       }
       document.querySelector(".faders h2").textContent = patch ? "FX faders" : "Faders";
-      document.querySelector(".rotaries h2").textContent = patch ? "Quick encoders" : "Encoders";
+      document.querySelector(".rotaries h2").textContent = patch ? "Sound · K1–K4" : "Encoders";
       for (const bank of banks) {
         if (patch) bank.root.dataset.slot = bank.id;
         else delete bank.root.dataset.slot;
@@ -922,8 +924,10 @@
       drawBanks();
       for (const slot of strips) {
         const t = parameter(slot);
-        slot.id = slotIds[controlIndex(slot)];
-        slot.root.dataset.slot = slot.id;
+        // CC assignments retain their twelve stable logical slots.
+        // On RC6 the two pages use the same physical K1–K4 controls.
+        slot.id = slotIds[patch && (!virtual || telemetry.pagedPatch) ? slot.index : controlIndex(slot)];
+        slot.root.dataset.slot = slotIds[controlIndex(slot)];
         slot.root.querySelector("h3").textContent = slot.id;
         slot.root.setAttribute("aria-label", slot.id);
         slot.target.setAttribute("aria-label", slot.id + " binding");
@@ -964,14 +968,21 @@
       setStatus("Reset all preview values. Your assignments are unchanged.");
     });
 
+    function learnLabel(index) {
+      if (page === "patch" && (!virtual || telemetry.pagedPatch)) {
+        if (index >= 8) return "Sound " + slotIds[index - 4];
+        if (index >= 4) return "Banks " + slotIds[index];
+      }
+      return slotIds[index];
+    }
     function showLinks() {
       const note = byId("surface-note");
       note.classList.toggle("learning", learning !== null);
-      const patchHint = virtual ? "Choose a bank with K1–K4. Cross the gold marks to pick up values." :
-        "Select A–D. Faders follow FX and K5–K8 follow Quick.";
+      const patchHint = virtual && !telemetry.pagedPatch ? "Choose a bank with K1–K4. Cross the gold marks for pickup." :
+        "K5 switches Banks and Sound. Both use K1–K4. K8 is master. Cross the gold marks for pickup.";
       const hint = page === "patch" ? patchHint : virtual ? virtualHint : normalHint;
       note.textContent = learning === null ? hint :
-        "Move a MIDI control for " + slotIds[learning] + ". Esc cancels.";
+        "Move a MIDI control for " + learnLabel(learning) + ". Esc cancels.";
       for (const slot of activeSlots()) {
         const armed = learning === controlIndex(slot);
         const assigned = ccLinks.get(controlIndex(slot));
@@ -1014,7 +1025,7 @@
         ccLinks.set(index, { channel, cc });
         learning = null;
         showLinks();
-        setStatus("Channel " + channel + " CC " + cc + " now moves " + slotIds[index] + " in this session.");
+        setStatus("Channel " + channel + " CC " + cc + " now moves " + learnLabel(index) + " in this session.");
       }
       if (index === undefined) return;
       const slot = activeSlots().find(item => controlIndex(item) === index);
