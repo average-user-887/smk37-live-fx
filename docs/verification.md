@@ -1,6 +1,6 @@
 # Live FX Pro verification
 
-**Live FX RC1 · 27 December 2026.** One Pro completed the V016 to RC1 migration and rebooted into the matching application. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
+**Live FX D1 · 28 December 2026.** One Pro completed the earlier V016 to RC1 migration and later booted RC2. D1 has only been checked offline. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
 
 ## D1 diagnostic build
 
@@ -49,7 +49,7 @@ The player observed on-screen movement from faders and encoders and saw pad colo
 | P5, P6 · Faders | Soft pickup, changed owners, calibration and navigation guards, held mixer, USB-only CC20–23 and a fresh baseline on reconnect | ADC noise, travel, physical bank indicator and actual DAW reception |
 | P7, P8 · Mapping | All 22 targets, USB-only volatile profile exchange, physical arming, rejection of invalid input, readback, power-cycle reset and no flash mutation in the exercised flows | A known running Live FX application and explicit authorization for a device-side profile transfer |
 | P9a · MIDI | Simulated key and pad attacks and releases on channels 1, 3 and 10. Disabled destinations, no stale replay after reconnect, queue saturation, meter rollover and note release after BLE clock congestion. | Radio notification delivery, real transport buffers, host compatibility and latency |
-| P10 · Build | 9 C suites, 16 Python cases, 51 JavaScript tests including a muted Chromium interaction test, a separate editor-only browser run and the firmware simulator checks | Target timing, bootloader and power-cycle behavior |
+| P10 · Build | 10 C suites, 24 Python cases, 60 JavaScript tests including the editor and synthetic camera browser runs, plus the firmware simulator checks | Target timing, bootloader and power-cycle behavior |
 | P11 · Board qualification | Factory image and resource checks, recovery and loader-resume rehearsals | Physical rollback, independent cold boot and the remaining physical checks above |
 
 ## Reference comparison
@@ -58,9 +58,9 @@ The [package checks](../tests/test_candidate.py) use the default hardware build.
 
 ## Display and shortcuts
 
-The [display test](../tools/test-display.cjs) reads the actual 240 × 240 RGB565 framebuffer. It checks a link changing without another keypress, separate availability and mute indications, simulated congestion and recovery, output channel changes and the Bluetooth settings page. The SHIFT help view restores a held chord and the current controls when released. Changing a link while reading help is reflected on return. The PC editor's separate help and virtual link controls have browser tests with simulated MIDI.
+The [display test](../tools/test-display.cjs) reads the actual 240 × 240 RGB565 framebuffer. It checks a link changing without another keypress, separate availability and mute indications, simulated congestion and recovery, output channel changes and the Bluetooth settings page. The KNOB BANK help view restores a held chord and the current controls when released. Changing a link while reading help is reflected on return. The PC editor's separate help and virtual link controls have browser tests with simulated MIDI.
 
-The compressed screen table preserves 408 distinct captions in 3,304 bytes with 5,546 bytes of fixed working space at startup. The compiled C decoder reproduces every byte twice. The repacked 128-voice table uses 8,172 bytes. Both transforms operate on verified build inputs and add no decoding to the audio callback.
+The compressed screen table preserves 414 distinct captions in 2,821 bytes with 5,733 bytes of fixed working space at startup. The compiled C decoder reproduces every byte twice. The repacked 128-voice table uses 8,172 bytes. Both transforms operate on verified build inputs and add no decoding to the audio callback.
 
 ## Physical notes and external MIDI
 

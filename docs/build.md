@@ -48,6 +48,7 @@ The [read-only checker](../tools/check_candidate.py) accepts a local prepared tr
 ```sh
 python tools/test.py --open ../pro-live
 python tests/test_factory.py ../open-v01.zip
+python tests/test_caption_tokens.py
 python tests/test_profiles.py
 python tests/test_usb_inventory.py
 ```
@@ -72,6 +73,8 @@ node --test --test-concurrency=2 @tests
 ```
 
 Use the default mapping for the performance test. It verifies the embedded module checksum, runs the actual synth entirely in memory and checks note ownership at the moment of each edit. To verify a custom startup map, give the boot-profile test the JSON used for that build. It reads all sixteen assignments over a virtual port after a fresh start and a soft restart. It sends no profile replacement.
+
+To run the optional camera test, set `LIVE_FX_CAMERA_TEST` to `1` before the Node test command. It substitutes synthetic canvases for both video sources, verifies a rotated view and two passes, and reads back the exported JSON. Playwright and Chromium are required. No camera access or physical hardware is needed.
 
 To include the browser interaction test, make Playwright and its Chromium executable available and set `LIVE_FX_HTML` to the new HTML file. `LIVE_FX_CHROME` can select an existing Chromium executable. Tests needing an unavailable optional build are reported as skipped. For the editor alone, run `python tools/bundle.py ../Editor.html` without a simulator. Bundle generation refuses to overwrite an existing file.
 

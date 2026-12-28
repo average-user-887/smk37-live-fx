@@ -27,6 +27,18 @@ Use a fixed camera with the LCD and both rows in view. Reduce exposure until whi
 
 A discrepancy between the LCD number and physical light narrows the investigation to the path after the logical color computation. A wrong detected number on a physical tap also warrants an input check. A dark field alone cannot identify a wiring fault. D1 does not change the board scanner, channel order, strip map, SPI speed or update protocol. The built-in 808 mapping has sound on pads 1–11 and five silent positions. The light test covers all 16 regardless of sound assignment.
 
+## Optional camera comparison
+
+Open [pad-camera.html](../pc/pad-camera.html) as a local file in desktop Chrome or Edge. It starts with the camera off. Select **Use camera** for a laptop webcam or a video source already listed by Windows. The page also accepts a local MP4 or WebM clip. It has no network connection, microphone, recording or MIDI interface.
+
+1. Frame the LCD and the entire pad grid. A fixed side view works. Choose **Rotate view 90°** before calibration if useful. Keep the camera and keyboard securely supported and do not move them during a pass. Avoid clipping the white lights.
+2. Enter the test and tap one pad to hold it. Click the four corner centers in order. **01** is by the knobs at the LCD end. **08** is the far end of that row. **16** is the far end of the row by the keys. **09** is the LCD end of the key row. This is the measurement convention to compare with the device. Rotation, perspective and mirroring are handled by the four clicks. Check that the 16 markers land on the pad centers. Click near a marker to refine it.
+3. The live camera defaults to two passes. Choose **Save readings on completion** to download the results locally. Click **Watch sequence**, wait one second, then tap **FADER BANK** on the keyboard. Leave the page visible for 46 seconds. No further input is needed. A saved clip starts at the selected playback time and defaults to one pass.
+4. The page looks for a white rise and a second colored field. If white itself is missing, use **White starts now** at the same time as FADER BANK or on the first WHITE frame of a paused clip. Double-check the LCD throughout. The software does not read the LCD or infer which physical pad you struck.
+5. The table shows the first pass, the lit position or positions for each request and the field signals above dark. Low contrast is marked **Unclear**. An asterisk warns of a hue mismatch and an exclamation mark of different observations between passes. The export contains the RGB readings for every phase and both passes if selected. It contains no images, microphone data or device IDs. Select **Stop video** to release the camera.
+
+The numbers are estimates. Exposure, ambient light, an obstructing hand, missed frames or a late display update can affect them. Use a manual K1 hold to check individual positions. A synthetic video test covers a rotated oblique view, two missing lamps, a displaced light and a difference between passes. A real instrument still requires observation.
+
 ## Verification boundary
 
 D1 is an offline-verified diagnostic candidate. The original lighting issue and the hardware timing remain open. See [the build record](verification.md) for the exact identity, [build steps](build.md) and [the Pro recovery checklist](preflight.md). The simulator exercises the shared control and LCD logic, not the physical LED bus. The normal OPEN updater verifies the device build. Never identify a candidate from the shared V01 label alone.

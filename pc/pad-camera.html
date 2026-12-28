@@ -1,0 +1,389 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Pad check · Live FX D1</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#76efdb;--dim:#b3bfc9;--line:#34424a}
+body{margin:0;background:#0d1419;color:#edf4f6;font:15px/1.53 system-ui,sans-serif}
+main{width:min(1250px,95vw);margin:24px auto}
+header,nav,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,34px);line-height:1.15;letter-spacing:-.04em}
+h2{font-size:17px}p,ol{color:var(--dim)}strong,b{color:#fff}
+small,.mono{font:600 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.07em;color:var(--a)}
+nav{margin:18px 0}
+button,select{font:600 14px system-ui;color:#ecf0f3;background:#21323e;padding:10px 14px;border:1px solid #405461;border-radius:8px;cursor:pointer;max-width:100%}
+button:disabled,select:disabled{opacity:.48;cursor:default}
+button:not(:disabled):hover{border-color:var(--a)}:focus-visible{outline:2px solid #f3c96e;outline-offset:3px}
+#watch,#start{background:var(--a);color:#082522;border:1px solid var(--a)}
+#stop:not(:disabled){color:#ffb7a4;border-color:#a8736e}
+section,aside{border:1px solid var(--line);border-radius:16px;background:#152028;padding:18px;min-width:0}
+.layout{display:grid;grid-template-columns:1.65fr 1fr;gap:16px;align-items:start}
+canvas{display:block;width:auto;max-width:100%;height:auto;max-height:62vh;object-fit:contain;touch-action:manipulation;cursor:crosshair;border-radius:8px;margin:12px auto;background:#080e11}
+ol{padding-left:22px;margin:10px 0 16px}li+li{margin-top:10px}li::marker{font-weight:bold;color:var(--a)}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:12px 0}
+#grid i{font:600 12px monospace;display:grid;place-items:center;aspect-ratio:1.4;border-radius:5px;border:1px solid #405461}
+#state{min-height:44px;color:#c7f5ea;font-weight:600;margin:8px 0}
+#report{margin:16px 0}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:12px 0}
+td,th{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--dim)}
+.bad{color:#ffbf88}.ok{color:var(--a)}
+input[type=range]{width:100%;accent-color:var(--a)}
+footer{color:var(--dim);margin-top:14px;font-size:13px}
+@media(max-width:820px){.layout{grid-template-columns:1fr}section,aside{padding:13px}main{margin-top:14px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><small>SMK-37 PRO &nbsp; / &nbsp; LIVE FX D1</small><h1>Pad light check</h1></div><div class="mono" id="source">CAMERA OFF</div></header>
+<nav>
+<button id="start">Use camera</button><select id="device" aria-label="Video source" hidden></select>
+<button id="choose">Open local clip</button><input id="file" type="file" accept="video/*" hidden>
+<button id="rotate" disabled>Rotate view 90°</button>
+<button id="stop" disabled>Stop video</button>
+</nav>
+<div class="layout">
+<section>
+<div class="line"><h2>Camera view</h2><span id="corner" class="mono">0 / 4 CORNERS</span></div>
+<video id="video" playsinline muted hidden></video>
+<canvas id="screen" width="960" height="540" aria-label="Select the four pad centers shown in the instructions"></canvas>
+<div id="playback" hidden><button id="play">Play</button> <input type="range" min="0" max="1" value="0" step=".01" id="seek" aria-label="Clip position"></div>
+<div class="line"><h2>Measured centers</h2><button id="reset" disabled>Reset corners</button></div>
+<div id="grid"></div>
+<p id="state" role="status">Choose a source. The camera starts only when you request it.</p>
+<div class="line"><select id="passes" aria-label="Passes"><option value="1">One pass · 23 s</option><option value="2">Compare two passes · 46 s</option></select>
+<label><input type="checkbox" id="auto"> Save readings on completion</label></div>
+<div class="line" style="margin-top:12px"><button id="watch" disabled>Watch sequence</button> <button id="manual" disabled>White starts now</button> <button id="cancel" disabled>Cancel</button></div>
+</section>
+<aside>
+<h2>Set up the keyboard</h2>
+<ol>
+<li>On <b>PATCH ON</b> hold <b>KNOB BANK</b>, tap <b>←</b>, then release both. D1 shows PAD LIGHTS. Tap a pad to hold it.</li>
+<li>Frame both rows and the LCD. Lower exposure until the lit pads show distinct colors. Keep the camera still. Sideways is fine. Rotate the view before marking corners if helpful.</li>
+<li>Click the centers of the four corner pads in the requested order. Face the keyboard as a player would. Use the row near the knobs first, starting at the LCD end. Check the markers on all 16 pads. Click any misaligned pad center to fine-tune its nearest marker.</li>
+<li>Select one or two passes. Click <b>Watch sequence</b>. Wait a second, then tap <b>FADER BANK</b> to start white. Keep this page visible and the keyboard still until the result appears.</li>
+</ol>
+<h2>Using a saved clip</h2>
+<p>Include a second on one isolated pad before FADER BANK and a complete pass afterward. Pause on the isolated pad, mark the corners and click Watch sequence. Playback starts at that position.</p>
+<p>If the white field stays dark, pause a clip when WHITE first appears on the LCD. Click <b>White starts now</b> to use that frame as the start. With a live camera, click it at the same time as FADER BANK.</p>
+<br><h2>Reading the result</h2>
+<p>Check the LCD against the numbers in the table. Glare, auto exposure and incorrect corners can mimic an LED fault. Repeat with K1 to hold a suspect position. Tap ← to return to PATCH.</p>
+</aside>
+</div>
+<section id="report" hidden><div class="line"><h2 id="summary">One pass</h2><button id="save">Save readings · JSON</button></div>
+<p id="quality"></p><div class="scroll"><table><thead><tr><th>Requested</th><th>Lit position</th><th>White</th><th>Red</th><th>Green</th><th>Blue</th><th>Yellow</th><th>Dark</th></tr></thead><tbody id="results"></tbody></table></div>
+<p>Field values show the strongest increase in a color channel above the dark reading, on a 0–255 scale. Dark shows the brightest channel at rest. The saved readings include RGB values for all phases. An asterisk means the color differs from the expected hue. Hover over a field for its RGB reading. An exclamation mark highlights changes between passes. The timer follows the white transition or your manual start. It does not read the LCD.</p></section>
+<footer>Local analysis only. No MIDI, microphone, recording, uploads or saved images. Saving readings exports a file on this computer.</footer>
+</main>
+<script id="analysis">
+"use strict";
+const STEP=1024, NAMES=["White","Red","Green","Blue","Yellow","Dark"];
+const padName=i=>String(i+1).padStart(2,"0");
+const label=i=>NAMES[i]||"Pad "+padName(i-6);
+// The four clicks are on a plane. Project an evenly spaced 8 by 2 grid
+// through the quadrilateral so rotation, mirroring and foreshortening work.
+function gridPoints([a,b,c,d]){
+  const bx=b[0]-c[0],by=b[1]-c[1],dx=d[0]-c[0],dy=d[1]-c[1];
+  const sx=a[0]-b[0]+c[0]-d[0],sy=a[1]-b[1]+c[1]-d[1];
+  const det=bx*dy-by*dx;
+  if(Math.abs(det)<1)return [];
+  const g=(sx*dy-sy*dx)/det,h=(bx*sy-by*sx)/det;
+  if(Math.min(1+g,1+h,1+g+h)<.08)return [];
+  return Array.from({length:16},(_,i)=>{
+    const u=(i%8)/7,v=i>>3;
+    return a.map((p,k)=>(p+(b[k]*(1+g)-p)*u+(d[k]*(1+h)-p)*v)/(1+g*u+h*v));
+  });
+}
+function sampleRadius(pts,i){
+  const [x,y]=pts[i];
+  const space=Math.min(...pts.map(([u,v],k)=>i===k?Infinity:Math.hypot(u-x,v-y)));
+  return Math.max(2,Math.min(16,Math.floor(space*.13)));
+}
+function mean(frames){
+  return frames[0].map((p,i)=>p.map((_,k)=>Math.round(frames.reduce((n,f)=>n+f[i][k],0)/frames.length)));
+}
+function bright(p){return (p[0]+p[1]+p[2])/3;}
+function rise(p,q){return Math.max(0,...p.map((x,k)=>x-q[k]));}
+function checkHue(p,base,k) {
+  const d=p.map((v,i)=>Math.max(0,v-base[i]));
+  const peak=Math.max(...d);
+  if(peak<24)return true; // Low signal is reported separately.
+  if(k===0)return Math.min(...d)>=.22*peak;
+  if(k===4)return Math.min(d[0],d[1])>=.32*peak&&d[2]<.72*peak;
+  return d[k-1]>=.78*peak&&d.every((v,i)=>i===k-1||v<.78*peak);
+}
+function resultsFor(frames) {
+  const dark=frames[5];
+  const rows=dark.map((base,i)=>{
+    const chase=frames[6+i].map((p,j)=>rise(p,dark[j]));
+    const strongest=Math.max(...chase);
+    const seen=chase.flatMap((v,k)=>v>=Math.max(24,strongest*0.68)?[k+1]:[]);
+    const colorAlerts=frames.slice(0,5).flatMap((f,k)=>checkHue(f[i],base,k)?[]:[NAMES[k]]);
+    return {requested:i+1,seen,signal:strongest,colorAlerts,fields:frames.slice(0,5).map(f=>rise(f[i],base)),darkPeak:Math.max(...base)};
+  });
+  const consistent=rows.filter(r=>r.seen.length===1&&r.seen[0]===r.requested).length;
+  const white=rows.filter(r=>r.fields[0]>=24).length;
+  const broad=rows.filter(r=>Math.max(...r.fields)>=24).length;
+  const clipped=frames.slice(0,5).filter(f=>f.filter(p=>Math.min(...p)>242).length>=8).length;
+  const quality=[];
+  if(white<8||broad<8)quality.push("White transition unclear. Check timing, exposure and corners.");
+  const flagged=rows.filter(r=>r.colorAlerts.length).length;
+  if(flagged)quality.push("Unexpected hue at "+flagged+" of 16 positions. Check white balance, color order and timing.");
+  if(clipped>=2)quality.push("Several fields look overexposed. Reduce exposure.");
+  if(frames.slice(6).filter(f=>f.filter((p,j)=>rise(p,dark[j])>=24).length>5).length>2)
+    quality.push("Too many lights during the chase. Check for an early start or exposure changes.");
+  return {consistent,rows,quality,phases:frames.map((rgb,i)=>({name:label(i),rgb}))};
+}
+function comparePasses(passes) {
+  const first=passes[0];
+  if(passes.length===1)return first;
+  const unstable=first.rows.filter((row,i)=>passes.slice(1).some(next=>{
+    const alt=next.rows[i];
+    return row.seen.join()!==alt.seen.join() ||
+      row.fields.some((v,k)=>(v<24)!==(alt.fields[k]<24)) ||
+      row.colorAlerts.join()!==alt.colorAlerts.join();
+  })).map(r=>r.requested);
+  const quality=[...new Set(passes.flatMap(p=>p.quality))];
+  quality.unshift(unstable.length?
+    "Readings varied at "+unstable.map(n=>padName(n-1)).join(", ")+". The table shows pass 1. Both passes are in the export.":
+    "Both passes agreed on all 16 positions and field checks.");
+  const consistent=first.rows.filter(row=>!unstable.includes(row.requested)&&row.seen.length===1&&row.seen[0]===row.requested).length;
+  return {...first,consistent,unstable,quality,passes};
+}
+function observer(manual=false,passes=1) {
+  let prev=[],start=null,last=null,first=null,locked=manual;
+  const bins=Array.from({length:22*passes},()=>[]);
+  return (time,frame)=>{
+    if(last!==null&&(time<last||time-last>530))return {error:"Video timing changed. Restart from an isolated pad."};
+    if(last===time)return {waiting:true};
+    last=time;
+    if(first===null)first=time;
+    if(manual&&start===null)start=time;
+    if(start===null) {
+      prev=prev.filter(p=>time-p.time<550);
+      const ref=prev.find(p=>time-p.time>=240);
+      // Ignore decoder startup and single-color flashes. White raises all channels.
+      const whitening=(p,i)=>{
+        const delta=p.map((v,k)=>v-ref.frame[i][k]);
+        return bright(delta)>=24&&Math.min(...delta)>=Math.max(9,Math.max(...delta)*.22);
+      };
+      if(time-first>=650&&ref&&frame.filter(whitening).length>=8) start=time;
+      prev.push({time,frame});
+      if(start===null)return {waiting:true};
+    }
+    const elapsed=time-start,step=Math.floor(elapsed/STEP);
+    if(!locked&&elapsed>=STEP+590){
+      // A room light or a camera exposure jump can look like the white field.
+      // Confirm a second, colored field before accepting the time origin.
+      const white=bins[0].length&&mean(bins[0]),second=bins[1].length&&mean(bins[1]);
+      if(!white||!second||second.filter((p,i)=>
+          Math.max(...p)-Math.min(...p)>20&&rise(white[i],p)>16).length<8) {
+        start=null;prev=[];bins[0]=[];bins[1]=[];
+        return {retry:true,waiting:true};
+      }
+      locked=true;
+    }
+    if(step>=bins.length){
+      if(bins.some(b=>b.length<2))return {error:"Some phases had too few frames. Use a smooth clip and try again."};
+      return {done:comparePasses(Array.from({length:passes},(_,j)=>resultsFor(bins.slice(j*22,j*22+22).map(mean))))};
+    }
+    if(elapsed%STEP>=220&&elapsed%STEP<770)bins[step].push(frame);
+    return {step:step%22,pass:Math.floor(step/22)+1};
+  };
+}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const video=$("video"),canvas=$("screen"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+const statusText=message=>$("state").textContent=message;
+const hints=["01 · knobs / LCD end","08 · knobs / far end","16 · keys / far end","09 · keys / LCD end"];
+let rotation=0,radii=[],corners=[],centers=[],stream=null,clip=null,session=0,lastPaint=-1,watcher=null,report=null;
+const swatches=Array.from({length:16},(_,i)=>{
+  const s=document.createElement("i");s.textContent=padName(i);$("grid").append(s);return s;
+});
+function blank(){
+  canvas.width=960;canvas.height=540;ctx.fillStyle="#10191f";ctx.fillRect(0,0,960,540);
+  ctx.strokeStyle="#415662";ctx.lineWidth=2;ctx.textAlign="center";
+  for(let i=0;i<16;++i){
+    const x=38+112*(i%8),y=153+125*Math.floor(i/8);
+    ctx.strokeRect(x,y,96,98);ctx.font="bold 23px monospace";ctx.fillStyle="#92abae";
+    ctx.fillText(padName(i),x+48,y+56);
+  }
+  ctx.fillStyle="#8ac4bc";ctx.font="600 20px system-ui";ctx.fillText("LCD END     /     KNOBS ABOVE     /     KEYS BELOW",480,98);
+  ctx.fillText("Choose a video source to begin",480,464);
+}
+function controls(){
+  $("stop").disabled=!clip&&!stream&&!$("start").disabled;
+  $("rotate").disabled=(!clip&&!stream)||!!watcher;
+  $("passes").disabled=!!watcher;
+  $("reset").disabled=!corners.length||!!watcher;
+  $("manual").disabled=$("watch").disabled=centers.length!==16||!!watcher;
+  $("cancel").disabled=!watcher;
+  $("play").disabled=$("seek").disabled=!!watcher;
+  $("corner").textContent=centers.length?"16 CENTERS":(clip||stream)?"MARK "+hints[corners.length]:"0 / 4 CORNERS";
+}
+function reset(){
+  watcher=null;corners=[];centers=[];report=null;$("report").hidden=true;
+  swatches.forEach(s=>s.removeAttribute("style"));
+  controls();
+}
+function stop(){
+  ++session;
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  video.pause();video.srcObject=null;video.removeAttribute("src");video.load();
+  if(clip)URL.revokeObjectURL(clip);clip=stream=null;rotation=0;
+  $("start").disabled=false;$("device").hidden=$("playback").hidden=true;
+  $("source").textContent="CAMERA OFF";$("play").textContent="Play";
+  const previous=report;reset();
+  if(previous){report=previous;$("report").hidden=false;}
+  blank();statusText("Video stopped. No images were saved.");
+}
+async function camera(id){
+  stop();reset();const sid=session;
+  $("start").disabled=true;controls();statusText("Waiting for camera access…");
+  try{
+    if(!navigator.mediaDevices)throw Error();
+    const s=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id}}:{width:{ideal:1280},height:{ideal:720}},audio:false});
+    if(sid!==session){s.getTracks().forEach(t=>t.stop());return;}
+    stream=s;video.srcObject=stream;await video.play();
+    if(sid!==session)return;
+    const track=s.getVideoTracks()[0];track.onended=()=>{if(sid===session)stop();};
+    $("passes").value="2";$("source").textContent="CAMERA LIVE";statusText("Mark pad centers, starting with 01.");controls();
+    const devices=(await navigator.mediaDevices.enumerateDevices()).filter(t=>t.kind==="videoinput");
+    if(sid!==session)return;
+    $("device").replaceChildren(...devices.map((dev,i)=>new Option(dev.label||"Camera "+(i+1),dev.deviceId)));
+    $("device").value=track.getSettings().deviceId||"";$("device").hidden=devices.length<2;
+  }catch{if(sid===session){stop();statusText("Camera unavailable. Check your camera permission or open a local clip.");}}
+}
+function show(data){
+  report=data;$("results").replaceChildren();
+  $("summary").textContent=data.consistent+" / 16 positions matched"+(data.passes?" twice":"");
+  $("quality").textContent=data.quality.join(" ")||"Compare these estimates with the LCD. An empty reading means low contrast.";
+  for(const row of data.rows){
+    const tr=document.createElement("tr");
+    [padName(row.requested-1),row.seen.map(n=>padName(n-1)).join(" + ")||"Unclear",...row.fields,row.darkPeak].forEach((value,i)=>{
+      const td=document.createElement("td");td.textContent=value;
+      if(i===0&&data.unstable?.includes(row.requested)){td.textContent+=" !";td.className="bad";}
+      if(i===1)td.className=row.seen.length===1&&row.seen[0]===row.requested?"ok":"bad";
+      if(i>1&&i<7){
+        td.title="RGB "+data.phases[i-2].rgb[row.requested-1].join(", ");
+        const odd=row.colorAlerts.includes(NAMES[i-2]);
+        if(odd)td.textContent+=" *";
+        if(value<24||odd)td.className="bad";
+      }
+      tr.append(td);
+    });
+    $("results").append(tr);
+  }
+  $("report").hidden=false;
+  if($("auto").checked)$("save").click();
+}
+function finish(message){watcher=null;if(clip){video.pause();$("play").textContent="Play";}controls();statusText(message);}
+function sample(time){
+  const values=centers.map(([x,y],index)=>{
+    const radius=radii[index];
+    const pix=ctx.getImageData(Math.round(x)-radius,Math.round(y)-radius,2*radius,2*radius).data;
+    const a=[0,0,0];for(let i=0;i<pix.length;i+=4){a[0]+=pix[i];a[1]+=pix[i+1];a[2]+=pix[i+2];}
+    return a.map(n=>Math.round(n*4/pix.length));
+  });
+  values.forEach((v,i)=>{swatches[i].style.background="rgb("+v.join(",")+")";swatches[i].style.color=bright(v)>138?"black":"white";});
+  if(!watcher)return;
+  const state=watcher(time,values);
+  if(state.error)finish(state.error);
+  else if(state.done){show({...state.done,sync:manualStart?"manual":"white"});finish(clip?"Cycle complete. Check readings below.":"Cycle complete. Check readings below. Stop video to release the camera.");}
+  else if(state.retry)statusText("No color transition after white. Waiting for the next white or use the manual start.");
+  else if(state.step!==undefined)statusText("Pass "+state.pass+" / "+$("passes").value+"  ·  "+label(state.step)+" · "+(state.step+1)+" of 22. Check that the LCD agrees.");
+}
+function draw(time){
+  requestAnimationFrame(draw);
+  if((!clip&&!stream)||video.readyState<2||time-lastPaint<55||!video.videoWidth)return;
+  lastPaint=time;
+  const scale=Math.min(1,1080/Math.max(video.videoWidth,video.videoHeight));
+  const w=Math.round(scale*video.videoWidth),h=Math.round(scale*video.videoHeight);
+  const width=rotation%2?h:w,height=rotation%2?w:h;
+  if(canvas.width!==width||canvas.height!==height){
+    canvas.width=width;canvas.height=height;if(corners.length){reset();statusText("Frame dimensions changed. Mark the corners again.");}
+  }
+  ctx.clearRect(0,0,width,height);
+  ctx.save();ctx.translate(width/2,height/2);ctx.rotate(rotation*Math.PI/2);
+  ctx.drawImage(video,-w/2,-h/2,w,h);ctx.restore();
+  if(clip){$("seek").value=video.currentTime;$("play").textContent=video.paused?"Play":"Pause";}
+  if(centers.length)sample(clip?video.currentTime*1000:time);
+  const pts=centers.length?centers:corners;
+  ctx.font="bold "+Math.max(11,Math.floor(width/66))+"px monospace";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  pts.forEach(([x,y],i)=>{
+    ctx.beginPath();ctx.arc(x,y,Math.max(9,width/72),0,2*Math.PI);ctx.fillStyle="rgba(8,19,24,.82)";ctx.fill();ctx.strokeStyle="#76efdb";
+    ctx.lineWidth=1.6;ctx.stroke();ctx.fillStyle="#ffffff";ctx.fillText(padName(centers.length?i:[0,7,15,8][i]),x,y);
+  });
+}
+canvas.onclick=ev=>{
+  if(watcher||(!clip&&!stream)||video.readyState<2)return;
+  const box=canvas.getBoundingClientRect();
+  const x=(ev.clientX-box.left)*canvas.width/box.width,y=(ev.clientY-box.top)*canvas.height/box.height;
+  if(centers.length){
+    const dist=centers.map(([u,v])=>Math.hypot(x-u,y-v));
+    const i=dist.indexOf(Math.min(...dist));
+    if(Math.min(x,y,canvas.width-x,canvas.height-y)<10||dist.some((v,j)=>j!==i&&v<12))return;
+    centers[i]=[x,y];radii=centers.map((_,k)=>sampleRadius(centers,k));
+    statusText("Adjusted "+padName(i)+". Check the markers before starting.");return;
+  }
+  if(Math.min(x,y,canvas.width-x,canvas.height-y)<10 || corners.some(([a,b])=>Math.hypot(x-a,y-b)<18)){statusText("Select a different center, clear of the image edge.");return;}
+  corners.push([x,y]);
+  if(corners.length===4){
+    const pts=gridPoints(corners);
+    const turns=corners.map(([x,y],i)=>{
+      const [x2,y2]=corners[(i+1)%4],[x3,y3]=corners[(i+2)%4];
+      return (x2-x)*(y3-y)-(y2-y)*(x3-x);
+    });
+    if(pts.length!==16||!turns.every(v=>v*turns[0]>0)||pts.some(([x,y],i)=>pts.some(([u,v],k)=>k<i&&Math.hypot(x-u,y-v)<12))){
+      reset();statusText("Corners cross or the grid is too small. Start again at 01.");return;
+    }
+    centers=pts;radii=centers.map((_,k)=>sampleRadius(centers,k));statusText("Check the markers, isolate one pad and click Watch sequence.");
+  }else statusText("Next pad "+hints[corners.length]+".");
+  controls();
+};
+$("start").onclick=()=>camera("");
+$("device").onchange=ev=>camera(ev.target.value);
+$("stop").onclick=stop;
+$("rotate").onclick=()=>{rotation=(rotation+1)%4;reset();statusText("View rotated. Start with pad 01 at the LCD end of the knob row.");};
+$("reset").onclick=()=>{reset();statusText("Start again with pad 01.");};
+$("choose").onclick=()=>$("file").click();
+$("file").onchange=ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  stop();reset();clip=URL.createObjectURL(f);$("file").value="";
+  video.src=clip;video.load();$("playback").hidden=false;
+  $("passes").value="1";$("source").textContent="LOCAL CLIP · CAMERA OFF";statusText("Seek to the isolated pad before white, then mark the corners.");controls();
+};
+video.onloadedmetadata=video.ondurationchange=()=>{if(clip){$("seek").hidden=!Number.isFinite(video.duration);if(!$("seek").hidden)$("seek").max=video.duration;}};
+video.onerror=()=>{if(clip){stop();statusText("Cannot play that file. Try a compatible MP4 or WebM clip.");}};
+video.onended=()=>{if(watcher)finish("The clip ended before the full pass. Include at least 23 seconds after white.");};
+$("play").onclick=()=>video.paused?video.play():video.pause();
+$("seek").oninput=ev=>{video.pause();video.currentTime=+ev.target.value;};
+let manualStart=false;
+function begin(manual){
+  if(centers.length!==16)return;
+  manualStart=manual;watcher=observer(manual,Number($("passes").value));report=null;$("report").hidden=true;
+  if(clip)video.play().catch(()=>finish("Cannot start the clip."));
+  statusText(manual?"Measuring from this frame…":clip?"Looking for the transition to white…":"Wait a second, then press FADER BANK. Looking for white…");controls();
+}
+$("watch").onclick=()=>begin(false);
+$("manual").onclick=()=>begin(true);
+$("cancel").onclick=()=>finish("Stopped measuring. Isolate a pad before restarting.");
+$("save").onclick=()=>{
+  if(!report)return;
+  const href=URL.createObjectURL(new Blob([JSON.stringify({format:"D1",phaseMs:STEP,...report},null,2)],{type:"application/json"}));
+  const link=document.createElement("a");link.download="D1-pad-readings.json";link.href=href;link.click();setTimeout(()=>URL.revokeObjectURL(href),3000);
+};
+window.addEventListener("pagehide",stop);
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&watcher)finish("Page hidden. Restart with the page visible.");});
+blank();controls();requestAnimationFrame(draw);
+</script>
+</body>
+</html>
