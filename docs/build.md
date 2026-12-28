@@ -74,7 +74,18 @@ node --test --test-concurrency=2 @tests
 
 Use the default mapping for the performance test. It verifies the embedded module checksum, runs the actual synth entirely in memory and checks note ownership at the moment of each edit. To verify a custom startup map, give the boot-profile test the JSON used for that build. It reads all sixteen assignments over a virtual port after a fresh start and a soft restart. It sends no profile replacement.
 
-To run the optional camera test, set `LIVE_FX_CAMERA_TEST` to `1` before the Node test command. It substitutes synthetic canvases for both video sources, verifies a rotated view and two passes, and reads back the exported JSON. Playwright and Chromium are required. No camera access or physical hardware is needed.
+### Hands-free pad tests
+
+Use the verified default D1 simulator from the build above. The first command runs silently on the host. The second creates an offline page with no firmware installer or physical MIDI interface.
+
+```powershell
+node tools/test-hands-free.cjs $env:LIVE_FX_WASM
+python tools/bundle-pad-tests.py $env:LIVE_FX_WASM ../D1-Automatic.html
+```
+
+The bundler checks the simulator hash and refuses to replace an existing file. Open the output locally and follow [the camera instructions](pad-diagnostics.md#optional-camera-comparison). The source page alone runs camera checks without the simulator.
+
+Set `LIVE_FX_CAMERA_TEST` to `1` before the Node test suite to run synthetic camera tests. They cover a rotated manual view and automatic calibration, use generated canvases and inspect the downloaded JSON. Set `D1_AUTOMATIC_HTML` to the generated page to test its bundled simulator too. Playwright and Chromium are required. No camera access or physical hardware is needed.
 
 To include the browser interaction test, make Playwright and its Chromium executable available and set `LIVE_FX_HTML` to the new HTML file. `LIVE_FX_CHROME` can select an existing Chromium executable. Tests needing an unavailable optional build are reported as skipped. For the editor alone, run `python tools/bundle.py ../Editor.html` without a simulator. Bundle generation refuses to overwrite an existing file.
 

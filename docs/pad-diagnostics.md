@@ -14,7 +14,7 @@ The test consumes pad strikes, the encoders and four faders. It sends no test no
 
 ## What to record
 
-Use a fixed camera with the LCD and both rows in view. Reduce exposure until white and yellow are distinguishable. Keep exposure stable if possible. Capture two complete passes, then try the isolated positions. A recording kept locally is enough. Never publish images or identifiers as part of a source report.
+Use a fixed camera with the LCD and both rows in view. Reduce exposure until white and yellow are distinguishable. Keep exposure stable if possible. The automatic test uses the live image and records only readings. A local clip is also supported. Never publish images or identifiers as part of a source report.
 
 | Test | Compare |
 | --- | --- |
@@ -29,16 +29,21 @@ A discrepancy between the LCD number and physical light narrows the investigatio
 
 ## Optional camera comparison
 
-Open [pad-camera.html](../pc/pad-camera.html) as a local file in desktop Chrome or Edge. It starts with the camera off. Select **Use camera** for a laptop webcam or a video source already listed by Windows. The page also accepts a local MP4 or WebM clip. It has no network connection, microphone, recording or MIDI interface.
+Already in **PAD LIGHTS · AUTO**? Leave the keyboard untouched. Open [the local page](../pc/pad-camera.html) in desktop Chrome or Edge, or [bundle it with the D1 simulator](build.md#hands-free-pad-tests).
 
-1. Frame the LCD and the entire pad grid. A fixed side view works. Choose **Rotate view 90°** before calibration if useful. Keep the camera and keyboard securely supported and do not move them during a pass. Avoid clipping the white lights.
-2. Enter the test and tap one pad to hold it. Click the four corner centers in order. **01** is by the knobs at the LCD end. **08** is the far end of that row. **16** is the far end of the row by the keys. **09** is the LCD end of the key row. This is the measurement convention to compare with the device. Rotation, perspective and mirroring are handled by the four clicks. Check that the 16 markers land on the pad centers. Click near a marker to refine it.
-3. The live camera defaults to two passes. Choose **Save readings on completion** to download the results locally. Click **Watch sequence**, wait one second, then tap **FADER BANK** on the keyboard. Leave the page visible for 46 seconds. No further input is needed. A saved clip starts at the selected playback time and defaults to one pass.
-4. The page looks for a white rise and a second colored field. If white itself is missing, use **White starts now** at the same time as FADER BANK or on the first WHITE frame of a paused clip. Double-check the LCD throughout. The software does not read the LCD or infer which physical pad you struck.
-5. The table shows the first pass, the lit position or positions for each request and the field signals above dark. Low contrast is marked **Unclear**. An asterisk warns of a hue mismatch and an exclamation mark of different observations between passes. The export contains the RGB readings for every phase and both passes if selected. It contains no images, microphone data or device IDs. Select **Stop video** to release the camera.
+1. Frame both rows with the LCD on the left and the knobs above the keys. For a sideways view, select **Use camera** and rotate the view on screen first.
+2. Select **Run automatic tests** and keep the page visible. It finds a fresh 2 × 8 grid on green, waits for white and a second color, then measures four cycles. Allow about two minutes with synchronization. Select eight passes for a longer run. A timing gap restarts the interrupted pass. Cancel or stop video at any time.
+3. The tool saves one local JSON file with each phase, retry count, calibration method and optional simulation results. It never requests audio or MIDI. No image, camera identifier or keyboard setting is exported. Select **Stop video** to release the camera.
+4. If the grid cannot be verified, leave AUTO running. Mark **01, 08, 16, 09** on the image. Start at the LCD end of the knob row, go across, down and back along the key row. Refine any marker by clicking near it. Run again to use these points once. A missing lamp should remain a measurable failure. Never assign positions by chase order.
 
-The numbers are estimates. Exposure, ambient light, an obstructing hand, missed frames or a late display update can affect them. Use a manual K1 hold to check individual positions. A synthetic video test covers a rotated oblique view, two missing lamps, a displaced light and a difference between passes. A real instrument still requires observation.
+The table displays pass one. Raw RGB readings cover all passes. Each step uses the strongest channel increase over that pad's dark reading. A candidate needs at least 24 levels and 68% of the strongest increase in that step. A position matches only when it is the sole candidate. The five color responses count brightness above dark. Hue warnings are separate and can reflect white balance or overexposure. An exclamation mark indicates disagreement between passes. The software does not read the LCD.
+
+For a short check, set the count and choose **Watch sequence** after marking the corners. For a local MP4 or WebM, pause on a single light before the transition to white. If white is missing, pause at the first WHITE frame on the LCD and choose **White starts now**.
 
 ## Verification boundary
 
-D1 is an offline-verified diagnostic candidate. The original lighting issue and the hardware timing remain open. See [the build record](verification.md) for the exact identity, [build steps](build.md) and [the Pro recovery checklist](preflight.md). The simulator exercises the shared control and LCD logic, not the physical LED bus. The normal OPEN updater verifies the device build. Never identify a candidate from the shared V01 label alone.
+On one D1 Pro, six camera passes gave **96/96** unique position matches and **480/480** responses across white, red, green, blue and yellow. The operator saw uniform colors and matching LCD numbers. Thirteen blue readings triggered hue warnings. No position failed. These measurements came from the earlier camera workflow. The new unattended workflow has a separate synthetic test with missing and misrouted lights.
+
+The chase measures slow diagnostic output. It cannot certify pad pressure, the normal rainbow at idle, fast shimmer, or physical KNOB BANK timing. The simulator tests those software transitions with injected control events and virtual MIDI. It does not drive the board scanner or LED bus.
+
+See [the build record](verification.md) for the exact identity, [build steps](build.md) and [the Pro recovery checklist](preflight.md). The normal OPEN updater verifies the device build. Never identify a candidate from the shared V01 label alone.

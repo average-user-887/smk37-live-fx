@@ -7,8 +7,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const html = fs.readFileSync(path.join(__dirname, "..", "pad-camera.html"), "utf8");
-const {observer,gridPoints} = vm.runInNewContext(
-  html.split('<script id="analysis">')[1].split('</script>')[0] + "\n({observer,gridPoints})", {},
+const {observer,gridPoints,comparePasses,locateGreen} = vm.runInNewContext(
+  html.split('<script id="analysis">')[1].split('</script>')[0] + "\n({observer,gridPoints,comparePasses,locateGreen})", {},
   {timeout: 1000}
 );
 test("D1 corner order handles a rotated camera", () => {
@@ -109,4 +109,36 @@ test("D1 skips an exposure jump and compares two passes with one intermittent pa
   assert.deepEqual([...result.unstable],[3]);
   assert.equal(result.passes[0].consistent,16);
   assert.equal(result.passes[1].consistent,15);
+});
+
+test("D1 a color warning cannot erase a correct position", () => {
+  const clean=series(encode);
+  const yellowLooksWhite=series((p,i)=>encode(p===4&&i===5?0:p,i));
+  const result=comparePasses([clean,yellowLooksWhite,clean,yellowLooksWhite]);
+  assert.equal(result.consistent,16);
+  assert.equal(result.matched,64);
+  assert.equal(result.responses,320);
+  assert.deepEqual([...result.positionChanges],[]);
+  assert.deepEqual([...result.hueChanges],[6]);
+  assert.equal(result.observations,64);
+  const missing=series((p,i)=>p===10&&i===4?[0,0,0]:encode(p,i));
+  const failed=comparePasses([clean,missing,clean,yellowLooksWhite]);
+  assert.equal(failed.matched,63);
+  assert.equal(failed.consistent,15);
+  assert.deepEqual([...failed.positionChanges],[5]);
+});
+test("D1 finds the lit grid through weak green spill and refuses a missing lamp", () => {
+  const w=384,h=216,pixels=new Uint8ClampedArray(w*h*4);
+  function paint(i,rgb){
+    const x=52+(i%8)*38,y=75+(i>>3)*36;
+    for(let b=y-11;b<=y+11;++b)for(let a=x-12;a<=x+12;++a)
+      pixels.set(rgb,4*(a+b*w));
+  }
+  for(let x=50;x<320;++x)pixels.set([55,180,118],4*(x+75*w));
+  for(let i=0;i<16;++i)paint(i,[128,248,213]);
+  const pts=locateGreen(pixels,w,h);
+  assert.equal(pts.length,16);
+  assert.ok(Math.hypot(pts[10][0]-128,pts[10][1]-111)<1);
+  paint(10,[22,21,24]);
+  assert.equal(locateGreen(pixels,w,h),null);
 });
