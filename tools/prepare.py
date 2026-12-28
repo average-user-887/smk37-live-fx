@@ -20,7 +20,7 @@ PATCHED = {
     "app/board/wheel.inc": "33a86dda7cef49b2937e4962e733c4e26410bbd9ea2cff967531c03ddf01701e",
     "app/midi_router.c": "214f83e2fd88c556dd1fb0ef73646bd494fdbf851a9ee3f818c56f0a82a91e86",
     "app/project.c": "c0871f95d881427c414ec6d3b464d9c26d7c4f7d5099b0da9637ed0c451ed039",
-    "app/screen.c": "6a61ff31df8addf55d3fe613c9452be69c897b34db4fca511c6a9e6472c1d9ce",
+    "app/screen.c": "53e526ca81f94265b09d5683d35136e46e1dbd14676d671c0d8a4d0c9de0c082",
     "app/smk37_controls.c": "9a53405e0d3b67c62be301d1555efe07bcec5167f28350e42627a7259954d091",
     "app/transfer.c": "989d1cc54141110857496777bc851951a69420665777e1a1649aeed5772aea4f",
     "web/engine/Simulator.c": "3da9c45b5dad44c80268b5fad9ba29d02cb656ca25ddfad26d94efa8e74ed6fa"

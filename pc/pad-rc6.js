@@ -11,7 +11,7 @@
     $("build").textContent = "Simulator unavailable";
   }
   if (!module) {
-    unavailable("Open the bundled RC6B panel or build it with tools/bundle-rc6.py.");
+    unavailable("Open the bundled RC6C panel or build it with tools/bundle-rc6.py.");
     return;
   }
   let vm;
@@ -23,7 +23,7 @@
     if (typeof vm.sim_live_panel !== "function") throw Error();
     vm._initialize();
   } catch {
-    unavailable("The RC6B simulator could not start. Check the bundle and WebAssembly support.");
+    unavailable("The RC6C simulator could not start. Check the bundle and WebAssembly support.");
     return;
   }
   const padKeys = "QWERTYUIASDFGHJK";
@@ -31,6 +31,7 @@
                  "Cym","Open","Hat","Kick′","Snare′","Low′","Cym′","Hat′"];
   const pitches = [36,38,41,45,48,37,39,56,49,46,42,35,40,43,51,44];
   const shared = [1,2,3,9,11];
+  const samplePitches = [36,38,37,41,47,48,42,46];
   const digits = [12,14,16,17,19,21,23,24];
   const pages = ["","Play","FX","Pads","SEQ"];
   const buttons = Array.from(document.querySelectorAll("[data-mode]"));
@@ -233,7 +234,7 @@
   function focus(pad) {
     if(snapshot()[1]===10)tap(15);
     if(pad!==padFocus())tap(7);
-    if(snapshot()[1]!==1||pageName().split(" ")[0]!=="1/7")tap(15);
+    if(snapshot()[1]!==1||pageName().split(" ")[0]!=="1/3")tap(15);
   }
   $("patchView").onclick=scene(()=>{ if(!patchOn())tap(12); });
   $("seqView").onclick=scene(()=>focus(false));
@@ -246,8 +247,13 @@
   $("take").onclick=scene(()=>{button(16,1);tap(17);button(16,0)});
   $("rewind").onclick=scene(()=>{button(2,1);tap(16);button(2,0);tap(15)});
   $("rhythm").onclick=scene(()=>{
+    if(pageName().startsWith("A"))tap(15);
     const current=Number(pageName().slice(0,1));
-    if(current>=1 && current<=7 && current!==3)send(4,4,3-current);
+    if(current>=1 && current<=3 && current!==2)send(4,4,2-current);
+  });
+  $("advanced").onclick=scene(()=>{
+    if(pageName().startsWith("A"))tap(15);
+    else banked(()=>tap(15));
   });
   $("source").onclick=scene(()=>banked(()=>tap(12)));
   $("cancel").onclick=scene(()=>tap(15));
@@ -267,14 +273,15 @@
     const flags=vm.sim_live_panel(), single=!!(flags&(1<<28)), sound=!!(flags&(1<<27));
     const guide=guidePage(), role=vm.sim_smk37_session(t)&255;
     const page=seq?pageName():source?"SOURCE":fx?"FX · "+pageName("FX PAGE"):latched?sound?"2/2 SOUND":"1/2 BANKS":"OVERVIEW";
-    const padGrid=seq&&!!(vm.sim_smk37_state()&2), inGroup=seq&&(page.startsWith("2/")||page.startsWith("4/"));
+    const padGrid=seq&&!!(vm.sim_smk37_state()&2), inGroup=seq&&(page.startsWith("A3/")||page.startsWith("A4/"));
+    const advanced=seq&&page.startsWith("A");
     const first=seq?vm.sim_step_first():0, cursor=state[2], position=state[row+7];
     const length=state[209+t], target=state[217+t];
     $("master").disabled=bankedNow;
     $("master").value=String(master());
     text($("volume"),String(master()).padStart(3,"0")+" / 127");
     text($("gesture"),bankedNow?"Release KNOB BANK":"K8 · MASTER");
-    text($("kitView"),(state[8+(kit-1)*20]===2?"Drums":"Pads")+" · T"+kit);
+    text($("kitView"),(state[8+(kit-1)*20]===2?"Drums":state[8+(kit-1)*20]===5?"Samples":"Pads")+" · T"+kit);
     pressed($("patchView"),latched);pressed($("seqView"),seq&&!pad);pressed($("kitView"),seq&&pad);
     pressed($("fxView"),fx);pressed($("grid"),padGrid);
     $("transport").hidden=false;
@@ -295,7 +302,11 @@
     $("take").disabled=!!count||(source&&role!==0);
     text($("take"),role!==0?"PLAY + REC · Setup":"● PLAY + REC · 4 beats");
     $("swap").disabled=source;
-    $("grid").hidden=$("rhythm").hidden=!seq;
+    $("grid").hidden=$("rhythm").hidden=$("advanced").hidden=!seq;
+    text($("advanced"),advanced?"SEQ · Back":"Advanced");
+    $("advanced").title=advanced?"Tap SEQ to return to PLAY":"Hold KNOB BANK and tap SEQ";
+    pressed($("advanced"),advanced);
+    pressed($("rhythm"),seq&&page.startsWith("2/3"));
     $("grid").disabled=rec;
     $("source").disabled=source||rec||playing;
     $("sourceButtons").hidden=!source;
@@ -316,13 +327,14 @@
       const n=source?["Engine","Track role"][i]||"":i<4?label(knobs,i*32):["Page","Track",seq?"Step":"Voice"][i-4];
       const v=source?(i===0?"See LCD":roles[role]):guide?guide+"/4":i<4?label(knobs,i*32+16):
         [fx?pageName("FX PAGE"):page.split(" ")[0],"T"+(t+1),seq?number(cursor+1):String.fromCharCode(65+(state[row+1]>>>5))+number((state[row+1]&31)+1)][i-4];
-      text(name,"K"+(i+1)+" "+n);text(value,v||"—");
+      const unused=seq&&i<4&&!n.trim();
+      text(name,"K"+(i+1)+" "+(unused?"Unused":n));text(value,v||"—");
       buttons.forEach((b,j)=>{
-        b.disabled=bankedNow||el.hidden||rec&&((inGroup&&i<4)||(playing&&i===6));
+        b.disabled=bankedNow||el.hidden||unused||rec&&((inGroup&&i<4)||(playing&&i===6));
         b.setAttribute("aria-label","K"+(i+1)+" "+n+(j?" increase":" decrease"));
       });
     });
-    const sync=seq&&page.startsWith("5/")&&label(knobs,0)==="CLOCK";
+    const sync=seq&&page.startsWith("3/3")&&label(knobs,0)==="CLOCK";
     text($("coach"),source?(role!==0?
       "Turn K2 left to PROJECT to record T"+(t+1)+". The role changes immediately and may load the project sound. Leave K1 alone.":
       "PROJECT is ready. Choose SEQ for length or PLAY + REC for a counted take. Apply commits K1 and changing engines can clear steps.") :
@@ -331,18 +343,23 @@
       count?"Wait for REC. The Pro counts four beats. This silent preview follows the same clock.":
       role!==0?"PLAY + REC opens Source. Turn K2 to PROJECT, then choose SEQ to set length. LIVE and OFF tracks do not record.":
       sync&&label(knobs,16)!=="INT"?"This offline panel has no external clock. Turn K1 left to INT, then retry PLAY + REC.":
-      sync?"Internal clock is ready. Use PLAY + REC for a new count or turn K5 left to 1/7 for length.":
+      sync&&!padGrid&&!rec?"Internal clock is ready. K2 sets tempo and K3 sets length. PLAY + REC starts a counted take.":
       state[row+4]?"Muted. Hold B and tap pad "+number(t+9)+" to unmute.":
       fx?"K1–K4 follow the four effect fields. K5 changes pages. Tap EFFECTS again to return.":
       rec&&inGroup?"Recording continues. End the take before changing these four step values.":
       rec?(playing?single?"Recording T"+(t+1)+". "+(pad?"Play the pads. ":"Play the keys. ")+"NOTE REPEAT swaps focus. Press REC to finish.":
           "Recording live. Play keys and pads together. Tap REC to finish and let the loop play.":
           "Step take. Play a note, chord or pad group. The last release advances one step. K7 moves and ends step entry."):
-      padGrid?(inGroup?"Pads select a step. K1–K4 edit its four values.":"GRID · K3 chooses a drum lane or note on page 1. Pads toggle steps. Click GRID again to play."):
+      padGrid?(inGroup?"Pads select a step. K1–K4 edit the four fields. Turn GRID off before returning to PLAY.":
+        "GRID · Pads toggle steps. Use K3 on PLAY to choose a lane or note. Turn GRID off to play sounds."):
       latched?"K1–K4 "+(sound?"edit the sound.":"choose voices.")+" K5 switches pages. Quick REC starts immediately on a new project. PLAY + REC gives four beats.":
-      page.startsWith("3/")?"K2 sets the click, K3 the one-bar count and K4 the track length. PLAY + REC always counts in.":
+      inGroup?"K7 picks the step. Turn GRID on to select a step with a pad. Tap SEQ to return to PLAY.":
+      advanced?(page.startsWith("A1/")?"K1 input channel, K2 output channel, K3 sequence route, K4 port. Turn K5 for more or tap SEQ to return.":
+        "K1 switches sequence output. K2 switches key output. K5 moves to STEP. Tap SEQ to return."):
+      seq&&page.startsWith("2/3")?"K2 sets the click, K3 the one-bar count and K4 the track length. PLAY + REC always counts in.":
+      seq&&state[row]===5?(pad?"Pads 01–08 play the eight sample slots. K3 chooses a slot. In the factory project K6 returns to T8 drums.":"The first eight white keys trigger the sample slots. On the Pro, tap PARA to edit a slot."):
       playing?"Tap REC to add keys and drums to the loop. PLAY + REC starts the focused track from step 01.":
-      seq?"K5 changes pages. K6 picks a track. Page 1 puts length on K2 and FM voice or drum on K3. PLAY + REC starts a counted take.":
+      seq?"K2 sets length. K3 selects a voice or drum. K5 moves through Play, Rhythm and Sync. KNOB BANK + SEQ opens Advanced.":
       "Choose PATCH or SEQ to return to the instrument.");
     return source?"source":fx?"fx":padGrid?(inGroup?"select":"grid"):seq?"play":"";
   }
@@ -358,15 +375,16 @@
     const grid=view==="grid"||view==="select", source=view==="source";
     const padTrack=1+((instruments>>3)&7);
     const kit=state[8+(padTrack-1)*20]===2;
-    const layout=[bankedNow,view,first,padTrack,kit].join("-");
+    const samples=state[8+(padTrack-1)*20]===5;
+    const layout=[bankedNow,view,first,padTrack,kit,samples].join("-");
     text($("patch"),source?"SOURCE":view==="fx"?"EFFECTS":view?"SEQ":latched?"PATCH ON":"PATCH OFF");
     text($("track"),"KEYS T"+((instruments&7)+1)+" · PADS T"+(((instruments>>3)&7)+1));
     text($("shift"),(shift>0?"+":"")+shift+" st");
     text($("guidePage"),guide?"Guide "+guide+"/4 · "+pages[guide]:"");
-    text($("lastPad"),grid?"Grid · "+number(first+1)+"–"+number(first+16):source?"Select an engine":!kit?"Pads · T"+padTrack:pad?"Pad "+number(pad)+" · "+names[pad-1]+(pad>11?" shares "+number(shared[pad-12]):""):"Play a pad");
-    text($("level"),!grid&&!source&&pad?"Pitch "+note+" · Velocity "+velocity:"");
-    text($("rowName"),bankedNow?"TRACK / MUTE":source?"SOUND ENGINE":grid?(view==="select"?"SELECT STEP":"STEP GRID"):kit?"808 PADS":"PADS · T"+padTrack);
-    text($("padHelp"),bankedNow?"Upper selects · Lower mutes":"Q – I / A – K");
+    text($("lastPad"),grid?"Grid · "+number(first+1)+"–"+number(first+16):source?"Select an engine":samples?"Sampler · slots 01–08":!kit?"Pads · T"+padTrack:pad?"Pad "+number(pad)+" · "+names[pad-1]+(pad>11?" shares "+number(shared[pad-12]):""):"Play a pad");
+    text($("level"),!grid&&!source&&!samples&&pad?"Pitch "+note+" · Velocity "+velocity:"");
+    text($("rowName"),bankedNow?"TRACK / MUTE":source?"SOUND ENGINE":grid?(view==="select"?"SELECT STEP":"STEP GRID"):kit?"808 PADS":samples?"SAMPLES · T"+padTrack:"PADS · T"+padTrack);
+    text($("padHelp"),bankedNow?"Upper selects · Lower mutes":samples&&!source&&!grid?"Q – I · top row":"Q – I / A – K");
     text($("bankState"),owners.has("latch")?"Click again to release":bankedNow?"Held":"Hold B or click to latch");
     text($("guide"),guide?"← Exit guide":"← Pin guide");
     text($("guideHint"),!latched?"Select T1 and return to PATCH to use shortcuts.":
@@ -383,11 +401,12 @@
     pads.forEach(({node,name,note},i) => {
       illuminate(node,vm.sim_live_pad_rgb(i));
       if (previousBank===layout) return;
-      const label = bankedNow ? (i<8?"T":"M")+(i%8+1) : source?(engines[i]||"—"):grid?number(first+i+1):kit?names[i]:"Pad "+number(i+1);
+      const label = bankedNow ? (i<8?"T":"M")+(i%8+1) : source?(engines[i]||"—"):grid?number(first+i+1):samples?(i<8?"S"+(i+1):"—"):kit?names[i]:"Pad "+number(i+1);
       const detail = bankedNow ? (i<8?"Select":"Mute")+" track "+(i%8+1) :
+        samples&&!source&&!grid?(i<8?"Sample slot "+(i+1)+" · pitch "+samplePitches[i]:"No sample assigned"):
         source||grid||!kit ? label : names[i]+" · pitch "+pitches[i]+(i>=11?" · same sound as "+number(shared[i-11]):"");
       text(name,label);
-      text(note,bankedNow||source||grid||!kit?"":String(pitches[i]));
+      text(note,bankedNow||source||grid?"":samples&&i<8?String(samplePitches[i]):kit?String(pitches[i]):"");
       node.title = "Pad "+number(i+1)+" · "+detail+" · "+padKeys[i];
       node.setAttribute("aria-label",node.title);
     });
@@ -494,7 +513,7 @@
     requestAnimationFrame(animate);
   }
   restart(true);
-  text($("build"),"RC6B · "+module.dataset.build.slice(0,8));
+  text($("build"),"RC6C · "+module.dataset.build.slice(0,8));
   $("panel").disabled = false;
   requestAnimationFrame(animate);
 })();

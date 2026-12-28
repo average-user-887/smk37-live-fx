@@ -66,16 +66,29 @@ assert.equal(steps(1),1n);tap(13);assert.equal(page(),15);turn(7);tap(13);
 assert.equal(page(),1);assert.equal(data()[9],33);
 console.log("PASS SEQ K3 changes FM voice, GRID K3 tunes notes, PARA jog returns to playing track");
 reset();tap(17);play(12);const t=steps(1);assert.ok(t);
-for(let i=1;i<=6;++i) {
-  turnWhileRecording(5);
-  if (i===1 || i===3) {
+const seqName=()=>{
+  wait(105);
+  const a=e.sim_lcd_targets(), n=e.sim_lcd_count();
+  const b=Buffer.from(new Uint8Array(e.memory.buffer,a,n*64));
+  const str=i=>b.subarray(i,i+16).toString('ascii').split('\0')[0];
+  for(let off=0;off<b.length;off+=64)if(str(off+32)==='SEQ PAGE')return str(off+48);
+  throw Error('Missing SEQ page '+data()[1]);
+};
+const pages=['1/3 PLAY','2/3 RHYTHM','3/3 SYNC','A1/4 MIDI TRK','A2/4 MIDI OUT','A3/4 STEP','A4/4 LOCKS'];
+for(let i=0;i<pages.length;++i) {
+  if(i===3)bank(()=>tap(15));else if(i)turnWhileRecording(5);
+  assert.equal(seqName(),pages[i]);
+  assert.deepEqual(ons(),[1,1]);
+  if (i===5 || i===6) {
     const frozen=val();
     for(let k=1;k<=4;k++)turnWhileRecording(k);
     assert.deepEqual(val(),frozen);
   }
   assert.equal(steps(1),t);
 }
-turnWhileRecording(5,-6);turnWhileRecording(7);turnWhileRecording(3);
+turnWhileRecording(5,-9);assert.equal(seqName(),pages[3]);
+tap(15);assert.equal(seqName(),pages[0]);assert.deepEqual(ons(),[1,1]);
+turnWhileRecording(7);turnWhileRecording(3);
 assert.equal(data()[9],1);tap(14);assert.equal(page(),10);
 turnWhileRecording(5);tap(14);assert.equal(page(),1);
 tap(13);assert.equal(page(),15);turnWhileRecording(7);tap(13);

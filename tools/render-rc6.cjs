@@ -49,7 +49,7 @@ snap("start");en(5);snap("sound");en(8,16);part([15]);chord();snap("played");off
 b(0,1);tap(2);b(0,0);snap("play");tap(3);snap("helpfx");tap(3);snap("pads");tap(3);snap("seq");tap(2);
 tap(14);snap("fx");en(5);snap("fx2");en(5);snap("fx3");
 reset();tap(17);snap("quick");chord();off();tap(7);snap("rec-drums");part([1,2,11]);snap("take");tap(17);snap("continue");tap(16);
-reset();tap(7);tap(15);en(2,-3);render(500);snap("kit");tap(17);part([1,2,11]);part([1,10]);part([2,4,8]);part([1]);part([1,2,3,4,5,6,7,8,9,10,11]);snap("stack");tap(17);b(0,1);tap(7);b(0,0);en(3,-10);render(850);snap("grid");b(0,1);tap(7);b(0,0);tap(7);render(700);snap("basic");en(6);snap("track");en(5,2);en(2,1);en(3,1);en(4,-3);snap("rhythm");
+reset();tap(7);tap(15);en(2,-3);render(500);snap("kit");tap(17);part([1,2,11]);part([1,10]);part([2,4,8]);part([1]);part([1,2,3,4,5,6,7,8,9,10,11]);snap("stack");tap(17);b(0,1);tap(7);b(0,0);en(3,-10);render(850);snap("grid");b(0,1);tap(7);b(0,0);tap(7);render(700);snap("basic");en(6);snap("track");en(5);en(2,1);en(3,1);en(4,-3);snap("rhythm");
 reset();tap(15);tap(17);chord();off();snap("step");tap(17);tap(12);snap("back");
 reset();tap(10);snap("mix");reset();tap(13);snap("quick-edit");reset();b(0,1);tap(12);b(0,0);snap("source");
 reset();tap(7);tap(15);en(2,-3);b(16,1);b(17,1);b(16,0);b(17,0);snap("count");render(1970);snap("record");part([1,2,11]);snap("rhythm-hit");tap(17);snap("record-out");
@@ -57,12 +57,12 @@ for(const [id,names] of [["count-in",["count","record","record-out"]],["strip",[
 
 // Recover a saved live-only drum part and an absent external clock.
 // K2 is the only gesture here that changes a role. Do not apply a source.
-reset();tap(15);en(5,4);en(1,1);en(5,-4);tap(7);b(0,1);tap(12);b(0,0);
+reset();tap(15);en(5,2);en(1,1);en(5,-2);tap(7);b(0,1);tap(12);b(0,0);
 en(2,1);tap(15);render(500);snap("locked");
 const both=()=>{b(16,1);tap(17);b(16,0)};
 both();snap("role");
 en(2,-1);tap(15);both();snap("sync");
-en(1,-1);en(5,-4);en(2,-3);render(720);snap("unlocked");
+en(1,-1);en(5,-2);en(2,-3);render(720);snap("unlocked");
 both();snap("retry");
 for (let i=0; i<1040 && e.sim_count_in(); i++) render(1);
 assert.equal(e.sim_count_in(),0);
@@ -73,4 +73,17 @@ for (const v of [75,0]) {
 snap("success");
 png("recovery",["locked","role","sync"].map(name=>frames[name]));
 png("ready",["unlocked","retry","success"].map(name=>frames[name]));
+
+// The UI is navigated through physical gestures in the web build.
+reset();tap(15);snap('perform');en(5);snap('rhythmMain');en(5);snap('syncMain');
+b(0,1);tap(15);b(0,0);snap('midiTrack');en(5);snap('midiOut');
+en(5);snap('stepInfo');en(5);snap('locks');tap(15);snap('returnPlay');
+reset();tap(15);tap(7);en(6,-3);snap('sampleTrack');
+part([1]);tap(13);snap('sampleEdit');
+b(13,1);render(245);b(13,0);en(5);snap('sampleMore');
+for (const [file, names] of [
+  ['simple', ['perform', 'rhythmMain', 'syncMain']],
+  ['advanced', ['midiTrack', 'midiOut', 'stepInfo', 'locks']],
+  ['sampler', ['sampleTrack', 'sampleEdit', 'sampleMore']]
+]) png(file, names.map(k=>frames[k]));
 console.log("LCD renders",Object.keys(frames));

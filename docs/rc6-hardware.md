@@ -41,4 +41,4 @@ The host provided a transport command, MIDI Start and an external clock at 24 pu
 
 **REC stayed on after clock loss.** Dropping the external clock for 2.4 seconds during either the lead-in or a rolling take left recording armed after playback stopped. The next notes wrote into the stopped pattern. With a normal punch out, the same notes made no edits. The temporary changes were discarded.
 
-[RC6B qualification](verification.md) covers the separate candidate. Its simulator tests include explicit role and clock guidance and automatic disarming when a running take stops. RC6B has no hardware result yet.
+The [RC6B follow-up on the same Pro](rc6b-hardware.md) confirmed automatic REC disarm after MIDI clock loss. After switching the T8 role to PROJECT, the same channel 10 test recorded and replayed all 16 pad pitches.

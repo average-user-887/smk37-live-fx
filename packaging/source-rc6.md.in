@@ -1,6 +1,6 @@
-# Live FX RC6B · corresponding source for SMK-37 Pro
+# Live FX RC6C · corresponding source for SMK-37 Pro
 
-**Offline preview 84e7c864.** This archive contains the editable project and the prepared source for the native application and WebAssembly simulator. It includes no compiled firmware or vendor binary. Hardware testing and recovery are still pending. The published RC5 installer belongs to a different revision.
+**Offline preview a8707154.** This archive contains the editable project and the prepared source for the native application and WebAssembly simulator. It includes no compiled firmware or vendor binary. Hardware testing and recovery are still pending. The published RC5 installer belongs to a different revision.
 
 ## Structure
 

@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SMK-37 Pro · Live FX RC6B · Performance panel</title>
+<title>SMK-37 Pro · Live FX RC6C · Performance panel</title>
 <link rel="stylesheet" href="pad-rc6.css">
 </head>
 <body>
 <main id="instrument">
   <header>
-    <div><p class="eyebrow"><i aria-hidden="true"></i>SMK-37 PRO &nbsp; / &nbsp; LIVE FX RC6B</p>
+    <div><p class="eyebrow"><i aria-hidden="true"></i>SMK-37 PRO &nbsp; / &nbsp; LIVE FX RC6C</p>
       <h1>Loop studio</h1></div>
     <div class="identity"><strong>Silent simulator</strong><span id="build">Starting…</span></div>
   </header>
@@ -38,7 +38,8 @@
         <button id="swap" title="Switch focus between keys and pads">NOTE REPEAT</button>
         <button id="grid" aria-pressed="false" title="Hold KNOB BANK and tap NOTE REPEAT">GRID</button>
         <button id="rewind" title="Left arrow + SEQ PLAY stops and rewinds">↤ Rewind</button>
-        <button id="rhythm">Rhythm · 3/7</button>
+        <button id="rhythm" aria-pressed="false">Rhythm · 2/3</button>
+        <button id="advanced" aria-pressed="false" title="Hold KNOB BANK and tap SEQ">Advanced</button>
         <button id="source" title="KNOB BANK and PATCH">Source</button>
       </div>
       <span id="status" role="status">NO REC</span>
@@ -120,6 +121,14 @@
         <p>Switch to the kit with <b>NOTE REPEAT</b>. Tap REC during playback to overdub. Want both parts immediately? Tap REC from PATCH for keys and pads.</p>
         <p>For steps, stop in SEQ and tap REC. Release the last note to advance. For a drum lane, exit REC, click GRID, choose a drum with K3 and tap steps. A step can hold all eleven kit sounds.</p>
       </div>
+    </div>
+  </details>
+  <details>
+    <summary>Pages and sample slots</summary>
+    <div class="tips">
+      <div><h2>Everyday controls</h2><p>Press SEQ. K5 moves between Play, Rhythm and Sync. The four values on each screen belong to K1–K4. K6 selects a track. K8 stays on master volume.</p></div>
+      <div><h2>Advanced</h2><p>Hold KNOB BANK and tap SEQ, or click Advanced here. Turn K5 for MIDI Track, MIDI Out, Step or Locks. Press SEQ to go back to Play. In Step and Locks, GRID selects a cell for editing.</p></div>
+      <div><h2>Sampler</h2><p>Choose Drums and turn K6 left three clicks from T8 to T5. With GRID off, Q to I trigger the eight slots. On the Pro, import WAV files over USB and tap PARA to edit a slot. This silent simulator sends nothing to the instrument.</p></div>
     </div>
   </details>
   <details>

@@ -36,7 +36,16 @@ const writing = () => data()[4] === 1;
 const playing = () => data()[14] === 1;
 const length = t => data()[208+t];
 const pending = t => data()[216+t];
-const toRhythm = () => turn(5,2);
+const seqName=()=>{
+  wait(105);
+  const a=e.sim_lcd_targets(), n=e.sim_lcd_count();
+  const b=Buffer.from(new Uint8Array(e.memory.buffer,a,n*64));
+  const str=i=>b.subarray(i,i+16).toString('ascii').split('\0')[0];
+  for(let off=0;off<b.length;off+=64)if(str(off+32)==='SEQ PAGE')return str(off+48);
+  throw Error('Missing SEQ page '+data()[1]);
+};
+const pages=['1/3 PLAY','2/3 RHYTHM','3/3 SYNC','A1/4 MIDI TRK','A2/4 MIDI OUT','A3/4 STEP','A4/4 LOCKS'];
+const toRhythm = () => turn(5);
 const ctr = () => [track(), keys(), pads(), isPad(), page()];
 const mode = () => [playing(),writing()];
 const rewind = () => {press(2);tap(16);release(2)};
@@ -119,7 +128,11 @@ console.log("PASS simultaneous scan, 16 count ticks, 4 measured audio clicks at 
 for (const [view, open, id] of [
   ['PATCH',()=>{},0],['MIX',()=>tap(10),6],['FM quick',()=>tap(13),15],
   ['EFFECTS',()=>tap(14),10],['DELAY',()=>{tap(14);turn(5,2)},10],
-  ...Array.from({length:7},(_,i)=>['SEQ '+(i+1),()=>{tap(15);if(i)turn(5,i)},1])
+  ...pages.map((caption,i)=>[caption,()=>{
+    if(i<3)tap(15);else bank(()=>tap(15));
+    const offset=i<3?i:i-3;if(offset)turn(5,offset);
+    assert.equal(seqName(),caption);
+  },1])
 ]) for(const moving of [false,true])for(const first of [16,17]){
   reset();
   if (moving) { tap(16);wait(370);assert.ok(playing()); }

@@ -1,11 +1,11 @@
-# RC6B Pro preview
+# RC6C Pro preview
 
-This folder produces the offline practice kit for Pro **84e7c864**. The first page links the illustrated guide, the silent Loop Studio, the profile editor and a one-page printable card. You can try it without a device. Loop Studio cannot access MIDI. The editor has optional MIDI input and audio monitoring. The kit contains no installer or transfer utility.
+This folder produces the offline practice kit for Pro **a8707154**. The first page links the illustrated guide, the silent Loop Studio, the profile editor and a one-page printable card. You can try it without a device. Loop Studio cannot access MIDI. The editor has optional MIDI input and audio monitoring. The kit contains no installer or transfer utility.
 
 Build on Python 3.10+ with ReportLab and pypdf. Use a fresh output directory and a completed [reference build](../docs/build.md). Run from the repository root.
 
 ```powershell
-python packaging/preview6.py ../pro-live ../RC6B-Pro
+python packaging/preview6.py ../pro-live ../RC6C-Pro
 ```
 
 The builder first runs the read-only candidate checks. It pins the Pro simulator, embeds the actual LCD captures, includes the four factory profiles and writes SHA-256 checksums. It also makes an adjacent ZIP and verifies every member. The panel and editor run directly from the extracted directory. Web MIDI and local audio depend on the browser and are separate from trying the silent panel. See the [build record](../docs/verification.md) for what was tested.
@@ -13,7 +13,7 @@ The builder first runs the read-only candidate checks. It pins the Pro simulator
 To render only the printable shortcut card, choose an unused output path.
 
 ```powershell
-python packaging/card-rc6.py ../RC6B-Shortcuts.pdf
+python packaging/card-rc6.py ../RC6C-Shortcuts.pdf
 ```
 
 ### Matching source
@@ -25,6 +25,20 @@ To archive the editable repository and all text inputs from a clean Git revision
 ```powershell
 python packaging/source-rc6.py ../open-v01.zip ../pro-live ../rc6-source
 ```
+
+## Check the practice panel offline
+
+With Playwright installed, run `node packaging/test-preview.cjs ../RC6C-Pro`. An optional second argument names a folder for local screenshots. The test visits all seven sequencer pages, the T5 pad layout and onboard help in six viewport sizes. It also reproduces T8 LIVE with MIDI clock, then follows both recovery prompts in isolation. It never opens the firmware installer.
+
+## Check the sample workflow offline
+
+With the matching local Workbench, Playwright and Chromium available, run the following test. Set `LIVE_FX_CHROME` to an installed browser executable if needed.
+
+```powershell
+node packaging/test-samples.cjs ../pro-live/build/official-web/pro/SMK37-Open-Source.html
+```
+
+This uses an offline, muted browser context with Web MIDI disabled. It exports the initial browser bank, trims an in-memory stereo impulse, encodes one slot, checks the other seven payloads, sends to the simulator, rejects a corrupt bank and restores the original bank byte for byte. It never writes to the keyboard.
 
 ## Earlier hardware release
 
@@ -55,12 +69,12 @@ The quick-start page also links to the other files in the complete kit. The HTML
 
 For a modified release, review the [build and licensing requirements](../docs/build.md), provide the actual corresponding source, and update the reviewed digests and release references. Verify that the exact source URL is publicly accessible before distributing the workbench.
 
-## Check RC6B startup with saved settings
+## Check RC6C startup with saved settings
 
-Run the following command using Node.js. The first file must be the RC6B simulator. Optionally add the paths of older trusted Pro simulator files to exercise their settings layouts.
+Run the following command using Node.js. The first file must be the RC6C simulator. Optionally add the paths of older trusted Pro simulator files to exercise their settings layouts.
 
 ```powershell
 node packaging/test-startup.cjs ../pro-live/build/web/simulator.wasm
 ```
 
-Each input is tested from six starting states. The test changes a program and octave, visits a screen or mode, and lets delayed writes complete. It copies only the in-memory user storage to RC6B. Across two virtual starts it checks that PATCH is on, A01 is selected, recording and playback are stopped, master is 016, SEMI is zero, the guide is closed and storage is unchanged. No MIDI device is opened.
+Each input is tested from six starting states. The test changes a program and octave, visits a screen or mode, and lets delayed writes complete. It copies only the in-memory user storage to RC6C. Across two virtual starts it checks that PATCH is on, A01 is selected, recording and playback are stopped, master is 016, SEMI is zero, the guide is closed and storage is unchanged. No MIDI device is opened.

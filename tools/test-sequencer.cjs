@@ -36,7 +36,7 @@ const writing = () => data()[4] === 1;
 const playing = () => data()[14] === 1;
 const length = t => data()[208+t];
 const pending = t => data()[216+t];
-const toRhythm = () => turn(5,2);
+const toRhythm = () => turn(5);
 const ctr = () => [track(), keys(), pads(), isPad(), page()];
 const mode = () => [playing(),writing()];
 const rewind = () => {press(2);tap(16);release(2)};
@@ -112,8 +112,8 @@ for (let n=16;n<=64;n+=16) {
   assert.equal(length(1),n);assert.equal(length(8),64);
 }
 toRhythm();turn(4,-3);assert.equal(length(1),16);turn(4,3);
-turn(5,2);turn(3,-3);assert.equal(length(1),16);
-turn(5,-2);turn(2,1);turn(3,1);turn(5,-2);
+turn(5);turn(3,-3);assert.equal(length(1),16);
+turn(5,-1);turn(2,1);turn(3,1);turn(5,-1);
 tap(17);tap(16);assert.ok(e.sim_count_in()>=15);
 wait(390);assert.ok(e.sim_count_in()>8 && e.sim_count_in()<16);wait(1650);
 assert.equal(e.sim_count_in(),0);assert.deepEqual(mode(),[true,true]);
@@ -124,7 +124,7 @@ tap(16);tap(17);tap(16);assert.equal(e.sim_count_in(),0);
 tap(17);rewind();assert.deepEqual(mode(),[false,false]);
 tap(15);tap(17);tap(16);assert.ok(e.sim_count_in()>=15);
 console.log("PASS per-track loop on pages 1, 3 and 5, deferred length when playing, count-in, resume and rewind");
-reset();tap(15);toRhythm();turn(3,1);turn(5,-2);
+reset();tap(15);toRhythm();turn(3,1);turn(5,-1);
 tap(16);tap(17);assert.equal(e.sim_count_in(),0);
 key(12);pad(1);key(12,0);pad(1,0);wait(135);hit(16);
 assert.ok(steps(1)>0n && steps(8)>0n);assert.equal(track(),1);

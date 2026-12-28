@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Four beats to a loop · SMK-37 Pro · Live FX RC6B</title>
+<title>Four beats to a loop · SMK-37 Pro · Live FX RC6C</title>
 <style>
 :root{color-scheme:light;--text:#142f3a;--fg:#355460;--teal:#006e62;--line:#cbdcda;--red:#a64028}
 *{box-sizing:border-box}
@@ -73,7 +73,7 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 <body id="top">
 <header>
 <div class="wrap">
-<div class="line"><span class="brand"><i aria-hidden="true"></i>Live FX &nbsp; / &nbsp; SMK-37 Pro</span><span class="build">RC6B preview &nbsp; · &nbsp; 84e7c864</span></div>
+<div class="line"><span class="brand"><i aria-hidden="true"></i>Live FX &nbsp; / &nbsp; SMK-37 Pro</span><span class="build">RC6C preview &nbsp; · &nbsp; a8707154</span></div>
 <div class="intro">
 <div>
 <h1>Four beats to a loop</h1>
@@ -92,7 +92,7 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 </div>
 </div>
 </header>
-<div class="note"><div class="wrap"><span><strong>Try it offline.</strong> Loop Studio is silent. This kit cannot update the keyboard.</span><a href="#if-the-keyboard-still-runs-rc5">Using RC5? See its controls ↓</a></div></div>
+<div class="note"><div class="wrap"><span><strong>Try it offline.</strong> Loop Studio is silent. This kit cannot update the keyboard.</span><a href="#on-rc6b">Playing on RC6B? See its controls ↓</a></div></div>
 <main class="wrap layout">
 <nav aria-label="Guide">
 <b>Player’s guide</b>
@@ -101,12 +101,15 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 <a href="#choose-a-way-to-record">Recording choices</a>
 <a href="#read-the-controls">K1–K8 map</a>
 <a href="#length-meter-and-count">Loop length &amp; meter</a>
+<a href="#advanced-controls">Advanced controls</a>
 <a href="#change-tracks-and-instruments">Tracks &amp; voices</a>
 <a href="#program-the-drum-grid">Layer drums</a>
+<a href="#play-and-load-samples">T5 sampler &amp; WAVs</a>
 <a href="#shape-the-sound">Effects</a>
 <a href="#keep-help-on-the-screen">Onboard help</a>
 <a href="#play-all-16-pads">Pad map</a>
 <a href="#control-profiles">Control profiles</a>
+<a href="#on-rc6b">RC6B page map</a>
 <a href="#if-the-keyboard-still-runs-rc5">RC5 shortcuts</a>
 <a href="#top">↑ Back to the studio</a>
 </nav>
@@ -115,6 +118,6 @@ footer p{max-width:80ch}footer a{white-space:nowrap}
 </article>
 </main>
 <footer><div class="wrap line">
-<p><b>Local RC6B preview.</b> The profile editor offers optional audio and MIDI input. This preview includes the recorder fixes. RC6B still needs a hardware check.</p>
+<p><b>Local RC6C preview.</b> The profile editor offers optional audio and MIDI input. The new SEQ layout has been tested in simulation. The Pro hardware run used RC6B.</p>
 <a href="NOTICE.txt">Licenses and build</a></div></footer>
 </body></html>

@@ -1,30 +1,34 @@
-# Live FX RC6B · Playing the SMK-37 Pro
+# Live FX RC6C · Playing the SMK-37 Pro
 
-This is the guide for the **RC6B preview, build 84e7c864**. See [RC6 hardware notes](rc6-hardware.md) for build 040332b4. The last public installer is [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). Its controls differ. See [the RC5 shortcuts](#if-the-keyboard-still-runs-rc5) if you have not changed firmware.
+**RC6C preview a8707154** introduces a shorter SEQ menu. It is still awaiting a physical run. For the installed RC6B build 84e7c864, use [the hardware notes](rc6b-hardware.md) and [the seven-page map](#on-rc6b). The last public installer is [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5). See [RC5 shortcuts](#if-the-keyboard-still-runs-rc5).
 
 ## Record your first loop
 
 1. Start with the amplifier low. For headphones use the audio output. The MIDI OUT jack carries data. PATCH SELECT opens on A01 with master volume **016 / 127**. Turn **K8** from any playing page to adjust it. A digital level cannot predict headphone loudness.
-2. Tap **SEQ**. On page **1/7 PLAY**, turn **K2** down three clicks from 64 to **16**. Check **T1 KEYS**. Turn **K3** to hear a different FM voice as you play. K4 changes the internal tempo.
+2. Tap **SEQ**. On page **1/3 PLAY**, turn **K2** down three clicks from 64 to **16**. Check **T1 KEYS**. Turn **K3** to hear a different FM voice as you play. K4 changes the internal tempo.
 3. **Hold SEQ PLAY, press SEQ REC and release both.** Either button can go first. Both must be down together. Watch **CNT 4 → 3 → 2 → 1**. Start when **REC** appears. This restarts the shared transport at step **01**. The keyboard only admits new local notes for the track in focus during this kind of take.
 4. Tap **SEQ REC** to finish the take and leave the loop playing. Tap **NOTE REPEAT** once. Check **T8 PADS**. Set **K2** to 16 there too. A pending length is marked **NEXT** until that track wraps.
 5. For a fresh count and a downbeat together, press **PLAY + REC** again. To join the running loop immediately, tap **REC** alone. Play the kit. Tap **REC** to finish. **PLAY** pauses. A single PLAY resumes a paused position.
 
 ![Count the beats, start on REC and tap REC again to keep the loop playing](images/rc6-count-in.png)
 
-A counted start preserves the pattern. A solo PLAY or REC tap takes effect when you release the button. New pitched input can replace the chord on the step you play. Drum hits add parts. The transport is shared, so the other tracks also return to their beginnings. For external MIDI clock, start the clock source first. The four-beat shortcut uses the engine’s existing clock and click. It leaves the page 3 count setting as you found it.
+A counted start preserves the pattern. A solo PLAY or REC tap takes effect when you release the button. New pitched input can replace the chord on the step you play. Drum hits add parts. The transport is shared, so the other tracks also return to their beginnings. For external MIDI clock, start the clock source first. The four-beat shortcut uses the engine’s existing clock and click. It leaves the RHYTHM count setting as you found it.
 
 ## If length or recording is stuck
 
-**Drums play but nothing records.** Check the track role. With recording stopped, select **T8 PADS** using **NOTE REPEAT**. Hold **KNOB BANK**, tap **PATCH** and release. On **SOURCE**, leave K1 alone. Turn **K2 left to PROJECT**. That change is immediate and can load the project sound in place of the temporary live sound. Tap **SEQ** to return to **1/7 PLAY**, then use **K2** for length. **←** goes to the overview.
+**Drums play but nothing records.** Check the track role. With recording stopped, select **T8 PADS** using **NOTE REPEAT**. Hold **KNOB BANK**, tap **PATCH** and release. On **SOURCE**, leave K1 alone. Turn **K2 left to PROJECT**. That change is immediate and can load the project sound in place of the temporary live sound. Tap **SEQ** to return to **1/3 PLAY**, then use **K2** for length. **←** goes to the overview.
 
-**WAIT MIDI.** For standalone playing, go to **SEQ**, turn **K5** to **5/7 SYNC/LOOP** and turn **K1 left** until **CLOCK** reads **INT**. Keep MIDI selected when you want to follow a DAW or another clock source. Start that source first.
+**WAIT MIDI.** For standalone playing, go to **SEQ**, turn **K5** to **3/3 SYNC** and turn **K1 left** until **CLOCK** reads **INT**. Keep MIDI selected when you want to follow a DAW or another clock source. Start that source first.
 
-![RC6B shows a LIVE length, SOURCE with K2 for the role and SYNC for the clock](images/rc6-recovery.png)
+![RC6C shows a LIVE length, SOURCE with K2 for the role and SYNC for the clock](images/rc6-recovery.png)
 
-**RC6B preview.** A blocked record request takes you to the setting that needs attention. Resolve the role first. If you also need a clock, resolve that next. The instrument keeps both choices until you change them. Overlap **PLAY + REC** again for a new count. You can retry directly from SOURCE after choosing PROJECT. This leaves an unconfirmed K1 preview alone. Stopped STEP entry works without a running clock.
+**Try again.** A blocked record request takes you to the setting that needs attention. Resolve the role first. If you also need a clock, resolve that next. The instrument keeps both choices until you change them. Overlap **PLAY + REC** again for a new count. You can retry directly from SOURCE after choosing PROJECT. This leaves an unconfirmed K1 preview alone. Stopped STEP entry works without a running clock.
 
 ![A PROJECT track takes a new length, counts in and stores two drum parts together](images/rc6-ready.png)
+
+### On RC6B
+
+The same recording shortcuts, role switch and sampler apply to **RC6B 84e7c864**. The seven SEQ pages on that version are **1 PLAY**, **2 STEP INFO**, **3 RHYTHM/REC**, **4 LOCKS**, **5 SYNC/LOOP**, **6 MIDI TRK** and **7 MIDI OUT**. From PLAY turn K5 two clicks right for the count or four for the clock. Enable GRID **before** choosing page 2 or 4 on RC6B. Switching GRID on can take you back to PLAY, where a pad changes the pattern.
 
 **Already on RC6 040332b4?** Use the two manual routes above. This version does not open the setup pages for you. After an external clock interruption, **check REC before playing**. If it is on, tap **SEQ REC** to turn it off. A stopped recorder can still write the next note as a step. RC6B automatically disarms the recorder on this transition.
 
@@ -46,6 +50,10 @@ When you start an ordinary take with REC, the keys and pads keep their own track
 
 ## Read the controls
 
+**Tap SEQ to play.** K5 moves between **PLAY**, **RHYTHM** and **SYNC**. It stops at either end. PLAY puts the track length and sound side by side. RHYTHM sets the click and count. SYNC chooses the clock.
+
+![The three everyday pages in the order you reach them with K5](images/rc6-simple.png)
+
 **K1–K4** match the four fields at the bottom of the LCD. **K5** changes the page on multi-page views. **K6** selects a track on the performance views. **K7** follows the screen. **K8** is master. A page may label a dedicated editing function, such as a character position or a slot.
 
 | View | K1 | K2 | K3 | K4 |
@@ -53,8 +61,8 @@ When you start an ordinary take with REC, the keys and pads keep their own track
 | PATCH · Banks | A | B | C | D |
 | PATCH · Sound, default map | Algorithm | Feedback | Mono / Poly | Track level |
 | SEQ · Play | Track level | Length | FM voice, drum, sample slot or note | BPM |
-| SEQ · Rhythm/Rec | Swing | Click | Count-in | Length |
-| SEQ · Sync/Loop | Clock | BPM | Length | Clock input |
+| SEQ · Rhythm | Swing | Click | Count-in | Length |
+| SEQ · Sync | Clock | BPM | Length | Clock input |
 | EFFECTS · Assigned, default map | Reverb time | Delay feedback | Return | Track level |
 | EFFECTS · Shared | Reverb time | Time / division | Feedback | Return |
 | EFFECTS · Delay | Sync | Time / division | BPM | Feedback |
@@ -67,7 +75,22 @@ The track level affects just one track. If K8 is above zero but the keyboard is 
 
 The grid is **4/4** with four sixteenth-note cells per beat. K2 on the first SEQ page chooses 16, 32, 48 or 64 steps per track, giving one to four bars. There is no 3/4 or 6/8 switch. Different track lengths can loop together. Shortening a track changes its playback boundary. Steps beyond that boundary become available again when you lengthen it.
 
-Turn K5 two clicks right from page 1 for **3/7 RHYTHM/REC**. K2 controls the metronome and K3 selects OFF or one bar for a normal armed start from the beginning. K4 is another way to set length. **PLAY + REC** gives one count even if the ordinary setting is OFF. Browsing all seven pages preserves an active take. End REC before editing STEP INFO or LOCKS. K7 cannot move the playhead during a running take.
+Turn K5 one click right from PLAY for **2/3 RHYTHM**. K2 controls the metronome and K3 selects OFF or one bar for a normal armed start from the beginning. K4 is another way to set length. **PLAY + REC** gives one count even if the ordinary setting is OFF. Browsing pages preserves an active take. End REC before editing STEP or LOCKS. K7 cannot move the playhead during a running take.
+
+### Advanced controls
+
+Hold **KNOB BANK** first and tap **SEQ**. Release both. K5 now stays in a separate set of four pages. Tap **SEQ** alone to return to PLAY. This shortcut opens a page without changing the saved track role, clock or notes.
+
+![Advanced routing, step detail and locks. SEQ returns to PLAY](images/rc6-advanced.png)
+
+| Page | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| A1 MIDI TRK | Input channel | Output channel | Sequence route | Output port |
+| A2 MIDI OUT | Sequence output | Key output | — | — |
+| A3 STEP | Velocity | Gate | Probability | Chord |
+| A4 LOCKS | Tie | Lock | Value | Note |
+
+For step edits, end REC, then open A3 or A4. Hold **KNOB BANK** and tap **NOTE REPEAT** to enter GRID. Tap a pad to **select** that step. The editor stays open. Use the same shortcut to turn GRID off before returning to PLAY. On the regular SEQ pages, GRID pads **toggle** steps instead.
 
 ### Change tracks and instruments
 
@@ -86,7 +109,29 @@ The kit shares a track. A single cell can contain **11 different 808 parts**, or
 - To enter a stack while stopped, select T8, tap SEQ REC and press the pads together. Release the last pad to advance.
 - To place hits without recording, end REC, then hold KNOB BANK and tap NOTE REPEAT for **GRID**. On SEQ page 1 use K3 to select the part. Press the pads for the steps where you want it. Tapping the same step again removes only that part. OCTAVE − / + switches 16-step groups.
 - **K S H O** mean kick, snare, closed hat and open hat. **L M T R C B Y** indicate low, mid and high toms, rim, clap, bell and cymbal. The selected lane is highlighted. The other parts stay visible.
-- In GRID on a pitched FM track, K3 edits the note. On pages 2 and 4 a pad selects a step for editing. Repeat the GRID shortcut to return to playable pads.
+- In GRID on a pitched FM track, K3 edits the note. On **A3 STEP** and **A4 LOCKS** a pad selects a step for editing. Repeat the GRID shortcut to return to playable pads.
+
+## Play and load samples
+
+The SAMPLER is an eight-slot sample player. **SEQ REC records when you trigger a sound and how hard you play.** The actual audio comes from the shared sample bank. You can play the built-in samples without connecting a computer.
+
+1. With REC and GRID off, open **SEQ**. Tap **NOTE REPEAT** if needed so the track says **PADS**. From the factory **T8** turn **K6 three clicks left** to **T5 PADS**. Check for **SLOT** on K3.
+2. Tap the **upper row 01–08** by the knobs, starting at the LCD. These eight pads select and play the eight slots. The lower row has no second set of samples. If the keys are assigned to the sampler, use the first eight white keys.
+3. Tap **PARA** and strike a pad. **K1 level**, **K2 tune**, **K3 length** and **K4 choke** shape that slot. For variation and velocity filtering hold **PARA** until the full editor opens, release, then turn **K5 right**. Tap SEQ to return.
+4. Choose **PROJECT** if needed. Overlap **PLAY + REC** and play the samples after the count. End REC to hear the loop. Turn K6 back to **T8 PADS** for the synthesized 808 in the factory project. Switching focus to T5 leaves the T8 steps intact.
+
+![T5 PADS with slot 01 and the two SAMPLER pages reached through PARA](images/rc6-sampler.png)
+
+### Bring in a WAV
+
+Record the audio on a phone or computer and export a WAV. The full **OPEN Workbench** has the sample tools. Loop Studio is a silent practice panel. No firmware update is needed to change the sounds.
+
+1. In desktop Chrome or Edge, open the matching Workbench, connect the Pro by USB and allow MIDI with SysEx. Open **Projects & sounds → 8-slot sample bank**.
+2. Choose **Read device sample bank** first. The browser starts with its own sounds. Open **Sample bank files → Back up browser sample bank** and keep the original `.fm1s` file. Make this backup **before** choosing a WAV. Export can include a pending trim automatically. A project file alone cannot restore the audio.
+3. Choose a slot, load the WAV, trim and audition it. Use **Encode & replace browser slot**. To try the edited bank in the browser, choose **Send to simulator**.
+4. Check every slot before using **Write device sample bank**. This replaces **all eight sounds for every project** that refers to them. Stay connected through verification. To undo, use **Restore sample bank file** on your saved `.fm1s`, check the browser bank, then write the full bank again.
+
+Allow about **19.5 seconds total** across the eight slots after conversion to 32 kHz mono. Use an uncompressed mono or stereo WAV. The importer accepts 8–192 kHz PCM at 8, 16, 24 or 32 bits and 32-bit float, up to 32 MiB and 120 seconds before trimming.
 
 ## Shape the sound
 
@@ -132,4 +177,4 @@ Tap **GLOBE**, turn **K7** on the mixer, then tap **GLOBE** again and return to 
 
 On RC5 **495fbac4**, tap NOTE REPEAT from PATCH for the kit, then SEQ. **K5 changes track and K6 changes page on RC5.** Go to **3/7 RHYTHM/REC** and turn **K4 left** to shorten that track. Set its role to PROJECT if the length refuses to move. During playback the new length starts at that track’s next loop boundary. K2 sets the click and K3 enables one bar of count-in.
 
-On RC5, start PLAY and then tap REC for live keys and drums. For a normal counted start, rewind with **LEFT + SEQ PLAY**, return to SEQ, enable the count, tap REC, then PLAY in separate taps. For step entry press REC while stopped. With REC off, the old SEQ pads can edit steps. The new two-button take, direct K3 FM voice, K2 length on page 1 and fixed K8 master are RC6B features.
+On RC5, start PLAY and then tap REC for live keys and drums. For a normal counted start, rewind with **LEFT + SEQ PLAY**, return to SEQ, enable the count, tap REC, then PLAY in separate taps. For step entry press REC while stopped. With REC off, the old SEQ pads can edit steps. The new two-button take, direct K3 FM voice, K2 length on page 1 and fixed K8 master arrived with RC6.

@@ -53,7 +53,7 @@ function ticks(n) {
   while (n--) { midi(248); wait(13); }
 }
 function external() {
-  tap(SEQ); turn(5, 4); turn(1, 1); turn(5, -4);
+  tap(SEQ); turn(5, 2); turn(1, 1); turn(5, -2);
   assert.equal(data()[16], 1);
 }
 function arrive() {
@@ -74,7 +74,7 @@ assert.deepEqual([page(), role(8), data()[16]], [0, 1, 1]);
 tap(SEQ); tap(PART);
 const rev = e.sim_flash_revision();
 assert.equal(data()[0], 7);
-for (const [advance, col] of [[0, 1], [2, 3], [2, 2]]) {
+for (const [advance, col] of [[0, 1], [1, 3], [1, 2]]) {
   if (advance) turn(5, advance);
   assert.deepEqual(knobs().slice(col * 2, col * 2 + 2), ['LENGTH', 'LIVE']);
   for (const delta of [-3, -1, 2]) turn(col + 1, delta);
@@ -89,7 +89,7 @@ turn(2, -1); tap(SEQ); assert.equal(role(8), 0);
 pair(REC); check(0, 0);
 assert.deepEqual(knobs().slice(0, 2), ['CLOCK', 'MIDI']);
 turn(1, -1); assert.deepEqual(knobs().slice(0, 2), ['CLOCK', 'INT']);
-turn(5, -4); turn(2, -3); assert.equal(length(8), 16);
+turn(5, -2); turn(2, -3); assert.equal(length(8), 16);
 pair(); check(1, 1); assert.ok(e.sim_count_in() >= 13);
 pad(); assert.equal(mask(8), 0n); arrive();
 pad(); assert.equal(mask(8), 1n); tap(REC); check(1, 0);
