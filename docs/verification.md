@@ -1,16 +1,18 @@
 # Live FX Pro verification
 
-**Live FX D1 · 28 December 2026.** One Pro completed the earlier V016 to RC1 migration and later booted RC2. D1 has only been checked offline. The status below applies to the default 128-voice configuration. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
+**Live FX RC3 · 28 December 2026.** This candidate has passed offline checks. The D1 reference was installed on one Pro and passed the [diagnostic chase](pad-diagnostics.md#verification-boundary). RC3 has no physical installation, power, audio or recovery result. See the [control specification](spec.md), the [build procedure](build.md) and [Bluetooth diagnostics](bluetooth.md).
 
-## D1 diagnostic build
+## RC3 lighting build
 
-This branch starts from [RC2](https://github.com/average-user-887/smk37-live-fx/tree/v0.1.0-rc.2) and adapts the MIDI assertions in [1ee627f](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22). It retains the rainbow performance path. The earlier RC2 installation booted on a Pro. Its physical lighting discrepancy is the reason for the [D1 field and chase tests](pad-diagnostics.md). No D1 hardware verification is claimed.
+This branch builds on [D1](https://github.com/average-user-887/smk37-live-fx/tree/v0.1.0-diag.1) and keeps the MIDI assertions adapted from [1ee627f](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22). It adds [four saved lighting layouts](spec.md#pad-lighting), defaults to Split Rows and preserves the original D1 diagnostic controls. The integration keeps the SDK, scanner, strip order, MIDI router, audio output and transfer implementation unchanged from D1.
 
-Two independent source preparations produced matching Pro firmware and simulator bytes with Windows PowerShell 5.1. The manufacturer's package limit leaves 61 bytes before the fixed boundary. All 128 factory voices and the reserved regions remain intact. Caption storage uses 2,821 ROM bytes before decoder code. The packer checks every copy range and every caption. A C test compares the 5,733 expanded bytes on two starts.
+Two clean source preparations produced matching Pro firmware and simulator bytes with Windows PowerShell 5.1. The native application uses 453,764 of 453,921 available bytes, leaving 157 bytes. The SDK reports 248,940 runtime heap bytes. All 128 factory voices and the reserved regions remain intact.
 
 Ten C suites and the WebAssembly application exercise every light, shortcut priority, all 11 assigned 808 pads, the five silent positions, all 16 pitched pads, and held-note ownership. Diagnostic tests check two cycles across a timer wrap, manual stepping, isolated strikes, reset, no extra MIDI and no simulated storage edits. The PC suite uses virtual MIDI. These checks do not measure electrical output, physical SPI timing, audio headroom or real recovery.
 
-The unmodified update scripts ran against virtual devices. The forward and reverse runs each passed 26 scenarios, including RC2 to D1, D1 to RC2, stock V016 restoration, loader resume and rejection of incorrect builds, refused writes and busy targets. Repeated scenarios overlap. The source archive plus pinned kit restored all 179 build inputs byte for byte.
+The [RC3 simulator checks](../tools/test-rc3.cjs) verify idle animation before the first input, K6 end stops, saved modes after restart, silent diagnostics in each mode, adjacent pad isolation and immediate KNOB BANK takeover. With the earlier D1 simulator they also verify an imported octave setting, rejection of a bad CRC and the effect of downgrading with a non-default mode saved. Only one panel data byte and its checksum differed between the tested records. This does not predict whether a real installer will preserve user content.
+
+The unmodified update scripts ran against virtual devices. The forward and reverse runs each passed 26 scenarios, including D1 to RC3, RC3 to D1, stock V016 restoration, loader resume and rejection of incorrect builds, refused writes and busy targets. Repeated scenarios overlap. The source archive plus pinned kit restored all 179 build inputs byte for byte.
 
 ## Build record
 
@@ -18,16 +20,18 @@ The unmodified update scripts ran against virtual devices. The forward and rever
 | --- | --- |
 | M-VAVE source | [SMK37 OPEN V01, 931d8c0](https://github.com/m-vave/smk37_open/tree/931d8c0b8c07b0f8ab7a3b4904553a34575e18db). The preparation tool verifies the source tree digest and the SDK manifest before applying the adapter. |
 | Native toolchain | Official JieLi PI32 2.5.3 distribution, Pro profile, original linker and packager |
-| Application | 453,860 bytes, startup entry and application callbacks verified |
+| Application | 453,764 bytes, startup entry and application callbacks verified |
 | Offline package | Fits 1 MiB. The image area is 471,040 bytes. VM has 32,768 bytes, BTIF has 4,096 bytes and the user area has 536,576 bytes. The SDK reports no board access. |
 | Transports | BLE peripheral and central support, USB MIDI, USB audio playback and capture linked. These checks cover the image layout and symbols. |
-| Native build ID | `2a005acd52ddf1aa3fd5a1fd7ea5bb472a1e4a4ffae27df3b61854dae55bca26` |
-| Default Pro package | 492,084 bytes. SHA-256 `a88ef93d6f04a8d575cc6dfb848ab37f6d43e68091b52f08bc88355601b17118` |
+| Native build ID | `e507a7b77d42c0230f4f69994df73325cb4e9e5fe56f74295ecbbea2f943771c` |
+| Default Pro package | 492,084 bytes. SHA-256 `5bc23b0fd0b347aa140fb6651ca06a3419ec912882a90c77843921b872cf0259` |
 | Virtual instrument | WASI SDK 27. The test module has no imports. No physical MIDI or radio interface is attached. |
+| Simulator SHA-256 | `0b2e83042e1f3bb96c23294c6680925b737c423f3eb4244e0879f4fdb28fd46c` |
+| [Corresponding source](https://github.com/average-user-887/smk37-live-fx/releases/download/v0.1.0-rc.3/SMK37-Live-FX-RC3-corresponding-source.zip) | SHA-256 `153798a85f69caf7f01f0865709361fd9cdbdb9b4dbd8463ce3f19d6ba399e72` · 174 text files with the build recipe and notices. Nine SDK dependencies come from the pinned manufacturer kit. |
 
 ## Windows USB check
 
-The workbench reported firmware and sample bank ready. A fresh connection returned `SMK-37 Pro_8000001` and matched the full RC1 build ID at that time. The D1 build above has not been installed. The version label alone is shared with other OPEN builds. The [SDK connection check](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/WebUpdate.js#L363-L374) compares the device's reported build with the loaded package.
+The workbench reported firmware and sample bank ready. A fresh connection returned `SMK-37 Pro_8000001` and matched the full RC1 build ID at that time. RC2 and D1 booted later. RC3 is still a candidate. The version label alone is shared with other OPEN builds. The [SDK connection check](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/WebUpdate.js#L363-L374) compares the device's reported build with the loaded package.
 
 With the updater closed, Windows showed a healthy composite USB device, one USB-Midi input and one output, and USB-Audio playback and recording endpoints. A model-name search can miss this configuration. To list the generic entries too, run the following command on Windows.
 
@@ -60,7 +64,7 @@ The [package checks](../tests/test_candidate.py) use the default hardware build.
 
 The [display test](../tools/test-display.cjs) reads the actual 240 × 240 RGB565 framebuffer. It checks a link changing without another keypress, separate availability and mute indications, simulated congestion and recovery, output channel changes and the Bluetooth settings page. The KNOB BANK help view restores a held chord and the current controls when released. Changing a link while reading help is reflected on return. The PC editor's separate help and virtual link controls have browser tests with simulated MIDI.
 
-The compressed screen table preserves 414 distinct captions in 2,821 bytes with 5,733 bytes of fixed working space at startup. The compiled C decoder reproduces every byte twice. The repacked 128-voice table uses 8,172 bytes. Both transforms operate on verified build inputs and add no decoding to the audio callback.
+The compressed screen table preserves 418 distinct captions in 2,683 bytes with 5,821 bytes of fixed working space at startup. The C decoder reproduces every byte twice. The repacked 128-voice table uses 7,243 bytes before decoder code and alignment. The C test compares all 128 raw bytes of each voice against the original in two shuffled passes. Both transforms operate on verified build inputs.
 
 ## Physical notes and external MIDI
 

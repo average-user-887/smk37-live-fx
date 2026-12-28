@@ -114,9 +114,9 @@ test("Idle freeze, speed change and quick retrigger preserve continuity",()=>{
   assert.throws(()=>a.press(16,25));assert.throws(()=>a.press(1,0));
 });
 test("Bundled D1 LCD and palette match the verified simulation on all 16 pads",{
-  skip:!process.env.LIVE_FX_WASM&&"Set LIVE_FX_WASM to the D1 WebAssembly build"
+  skip:!process.env.LIVE_FX_D1_WASM&&"Set LIVE_FX_D1_WASM to the D1 WebAssembly build"
 },()=>{
-  const ref=reference(fs.readFileSync(process.env.LIVE_FX_WASM));
+  const ref=reference(fs.readFileSync(process.env.LIVE_FX_D1_WASM));
   const baseline=create(),actual=create(ref);
   assert.equal(ref.lcd().length,240*240);
   function compare(){assert.deepEqual(actual.frame().d1,baseline.frame().d1);}

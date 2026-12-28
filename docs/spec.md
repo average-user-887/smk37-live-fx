@@ -1,14 +1,14 @@
 # Live FX Pro firmware specification
 
-Revision 4 · D1 · SMK-37 Pro · 28 December 2026
+Revision 5 · RC3 · SMK-37 Pro · 28 December 2026
 
 The instrument should be playable as soon as the engine is ready. A player should be able to change voices, shape the sound, see held notes and switch the sliders to a DAW without opening a menu. This document defines acceptance targets. [Verification](verification.md) records the evidence for each target.
 
 ## Pro panel labels
 
-Use the printed names below when playing the Pro. RC2 uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
+Use the printed names below when playing the Pro. RC3 uses the [printed controls](https://www.m-vave.com/images/productInfo/smk-37-pro-1.webp) in its LCD prompts. The left arrow means back or HOME and the right arrow confirms or saves. The physical KNOB BANK shortcut and its color change have been checked on a Pro. Other aliases follow the [factory panel drawing](https://manualf.oss-cn-hongkong.aliyuncs.com/manual/MIDI-KEYBOARD/SMK-37PRO.pdf#page=1), the [scanner](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/app/board/scan.c#L202-L217) and [OPEN control names](https://github.com/m-vave/smk37_open/blob/931d8c0b8c07b0f8ab7a3b4904553a34575e18db/sdk/Simulator.js#L916).
 
-| Printed Pro control | RC1 action or screen name |
+| Printed Pro control | Live FX action |
 | --- | --- |
 | KNOB BANK | Hold for help on PATCH, Quick or track FX. Release to return. |
 | KNOB BANK + left arrow | From PATCH ON, enter [pad diagnostics](pad-diagnostics.md) when step mode is off. Left arrow exits. |
@@ -19,10 +19,25 @@ Use the printed names below when playing the Pro. RC2 uses the [printed controls
 | PARA / FX | EDIT / FX. |
 | NOTE REPEAT / KNOB BANK + NOTE REPEAT | PAD / STEP. |
 | CHORD / KNOB BANK + CHORD | ENV / LFO. |
-| GLOBE | MIX. |
+| GLOBE | MIX. Use K6 here to change pad lighting. |
 | KNOB BANK + SEQ | Open MIDI track settings. |
 
-**Pad lighting.** RC2 uses a custom eight-color spectrum repeated on both rows. Each physical pad tracks its own strike velocity independently of sound assignment or sustain. An initial highlight dips and rises once, softens into a held glow and fades over 256 ms after release. Pressure does not retrigger the light. KNOB BANK, step lights and navigation indicators take precedence over performance lighting. The original SPI driver and electrical channel order are unchanged.
+### Pad lighting
+
+Tap **GLOBE** from PATCH. Turn **K6** on the mixer until the LCD shows the desired layout. The choice stops at either end of the list. Tap **GLOBE** again and tap **PATCH** to resume the performance layer. On PATCH, K6 still edits its assigned parameter. Mixer pad presses can change mute and solo, so return to PATCH before playing the pads.
+
+| K6 setting | Idle | Strike |
+| --- | --- | --- |
+| Split Rows (default) | Each row breathes in one hue. The second row is half a cycle out of phase and four hues ahead. | Single glow |
+| Together | All 16 share one phase and hue. | Single glow |
+| Rainbow Glow | Eight steady colors repeated across both rows. | Single glow |
+| D1 Shimmer | Same rainbow. | Original dip and second glint, 256 ms release |
+
+One breath lasts 4.8 s. The eight colors repeat every 38.4 s. The hue changes at black, with the other row lit in Split Rows. The logical 0–255 envelope is scaled to a maximum idle RGB component of 15. A hard hit can reach 48. A single glow holds its peak for 48 ms and settles to a held level by 240 ms. The struck hue stays fixed across a row color change. Release fades to the moving idle color over 288 ms. Pressure does not retrigger. The clock uses unsigned deltas across timer wrap.
+
+The light follows the physical pad, even on a silent drum slot. KNOB BANK, step lights and navigation indicators take precedence over performance lights. Diagnostic fields take precedence over all of them. The original SPI driver, LED order, MIDI routing and audio outputs are unchanged relative to D1.
+
+**Saving.** RC3 uses bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
 
 ## The first screen
 

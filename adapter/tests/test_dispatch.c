@@ -532,8 +532,11 @@ static void verify_batch(void)
 static void check_pad_glow(void)
 {
     smk37_controls_reset();
+    struct fm1_controls frame;
+    assert(live_light_mode == PAD_SPLIT);
     const unsigned p = 15;
     test_millis = 300;
+    smk37_controls_snapshot(&frame);
     uint32_t idle = smk37_pad_color(p, 0);
     smk37_control_event(SMK37_PAD, p, 121);
     uint32_t peak = smk37_pad_color(p, 0);
@@ -544,14 +547,15 @@ static void check_pad_glow(void)
     assert(smk37_pad_color(p, 0) == 0x081808);
     smk37_control_event(SMK37_PAD, p, 0);
     test_millis += 300;
+    smk37_controls_snapshot(&frame);
     smk37_control_event(SMK37_BUTTON, 0, 0);
-    assert(smk37_pad_color(p, 0) == idle);
+    assert(smk37_pad_color(p, 0) == smk37_pad_color(14, 0));
     smk37_control_event(SMK37_PAD, p, 96);
     smk37_controls_panic();
-    assert(smk37_pad_color(p, 0) == idle);
+    assert(smk37_pad_color(p, 0) == smk37_pad_color(14, 0));
     smk37_control_event(SMK37_PAD, p, 64);
     smk37_controls_reset();
-    assert(smk37_pad_color(p, 0) == idle);
+    assert(smk37_pad_color(p, 0) == smk37_pad_color(14, 0));
 }
 
 /* MIDI assertions adapted from 1ee627f. Animation includes silent slots. */
@@ -563,6 +567,7 @@ static void check_pad_routing(void)
     pad_count = 11;
     midi_log_count = 0;
     live_play_hits = 0;
+    uint32_t hue;
     static const uint8_t velocities[3] = {1, 64, 127};
     for (unsigned p = 0; p < 11; ++p) {
         for (unsigned v = 0; v < 3; ++v) {
@@ -574,7 +579,7 @@ static void check_pad_routing(void)
             assert(midi_log_count == base + 2);
             assert(midi_log[base][0] == 0x97 && midi_log[base][1] == drum808_notes[p] && midi_log[base][2] == velocities[v]);
             assert(midi_log[base + 1][0] == 0x87 && midi_log[base + 1][1] == drum808_notes[p] && midi_log[base + 1][2] == 0);
-            assert(smk37_pad_color(p, 0) != live_pad_rgb(p, 0));
+            assert(smk37_pad_color(p, 0) != live_background(live_light_mode, p, live_lights.phase, &hue));
         }
     }
     for (unsigned p = 11; p < 16; ++p) {
@@ -584,7 +589,7 @@ static void check_pad_routing(void)
         smk37_control_event(SMK37_PAD, p, 0);
         assert(live_play_hits == prev_hits);
         assert(midi_log_count == base);
-        assert(smk37_pad_color(p, 0) != live_pad_rgb(p, 0));
+        assert(smk37_pad_color(p, 0) != live_background(live_light_mode, p, live_lights.phase, &hue));
     }
 
     /* Verify all 16 pads emit balanced Note On/Off on a pitched track. */
@@ -651,7 +656,7 @@ static void verify_pad_diagnostic(void)
     button_frame(2, 1); button_frame(2, 0);
     smk37_control_event(SMK37_PAD, 5, 0);
     assert(live_latched && !live_led_step && !midi_log_count);
-    assert(smk37_pad_color(5, 0) == live_pad_rgb(5, 0));
+    assert(smk37_pad_color(5, 0) == smk37_pad_color(4, 0));
     button_frame(0, 1); button_frame(2, 1); button_frame(2, 0); button_frame(0, 0);
     assert(live_led_step);
     smk37_controls_panic();

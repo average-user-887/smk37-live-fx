@@ -27,6 +27,14 @@ PATCHED = {
 }
 
 
+RC3_PATCHED = {
+    "app/smk37_controls.c": "2c35ca7c63c9df3e37bdd0f8fa44b57705eb156861e8ef0d57dbca960d28fc20",
+    "app/screen.c": "0aae7a4f904865855646a121bf89a5751461d561eb25fa211d785c93883994d5",
+    "app/project.c": "38a475c8542cd61f02a31171abc44c9c4d0c9d75b91177fc87054907f926f066",
+    "web/engine/Simulator.c": "8c6ada0386035fbb43f68df82bc134d660313e7ca1656b5c835f9eec34a92402",
+}
+
+
 def read_kit(archive):
     files = {}
     with ZipFile(archive) as kit:
@@ -60,13 +68,14 @@ def prepare(archive, output, profile=None, voices=128):
     for name in ("src/live_panel.h", "src/live_pad_lights.h", "src/live_pad_test.h", "src/live_tone.h", "src/live_notes.c", "src/live_notes.h", "src/live_faders.c", "src/live_faders.h", "adapter/app/live_faders.inc", "adapter/app/live_labels.h"):
         shutil.copyfile(ROOT / name, output / "app" / Path(name).name)
     (output / "app/live_mapping.h").write_bytes(header(layout))
-    patch = ROOT / "adapter" / "page-faders.patch"
-    for options in (["--check"], []):
-        subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "apply",
-                        "--no-index", *options, str(patch)], cwd=output, check=True)
-    for name, expected in PATCHED.items():
-        if hashlib.sha256((output / name).read_bytes()).hexdigest() != expected:
-            raise ValueError(f"Unexpected patched bytes in {name}")
+    for filename, pins in (("page-faders.patch", PATCHED), ("pad-settings.patch", RC3_PATCHED)):
+        patch = ROOT / "adapter" / filename
+        for options in (["--check"], []):
+            subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "apply",
+                            "--no-index", *options, str(patch)], cwd=output, check=True)
+        for name, expected in pins.items():
+            if hashlib.sha256((output / name).read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected bytes in {name} after {filename}")
     pack_labels(output / "app/screen.c")
     shutil.copyfile(ROOT / "adapter/app/performance_presets.c", output / "app/presets.c")
     if voices == 128:

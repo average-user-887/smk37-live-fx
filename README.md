@@ -4,15 +4,15 @@ A performance-first firmware project for the **M-VAVE SMK-37 Pro**. Switch on, p
 
 [Control specification](docs/spec.md) · [Test record](docs/verification.md) · [Build guide](docs/build.md) · [Bluetooth diagnostics](docs/bluetooth.md) · [Backup and recovery](docs/factory.md) · [Community projects](docs/community.md)
 
-## D1 · pad diagnostics
+## RC3 · pad lighting
 
-**Preview on PC** · [Audition pad lighting](docs/pad-audition.md) compares split or synchronized breathing, a new single glow over the existing rainbow, and the original D1 reference. These are simulation choices. The installed firmware and D1 release remain unchanged.
+**Split Rows** starts two offset, color-cycling rows. A hit brightens just the pad you played. Velocity sets the strength of the single glow. Hold **KNOB BANK** to see track and mute colors.
 
-This branch keeps the RC2 rainbow, shimmer and KNOB BANK overlays. From **PATCH ON** with step mode off, hold **KNOB BANK**, tap **left arrow**, then release both. The LCD shows six color and dark fields followed by a single-pad chase. Tap a pad to isolate it, turn K1 to step, press FADER BANK to restart and tap the left arrow to exit.
+**Choose a layout.** Tap **GLOBE**, turn **K6** on MIX and read the selection on the LCD. Choose Split Rows, Together, Rainbow Glow or D1 Shimmer. Tap **GLOBE** again and tap **PATCH** to play. Leave a few seconds for the setting to save. K6 on PATCH still controls the assigned sound parameter.
 
-[Run the pad tests](docs/pad-diagnostics.md) · [Hands-free tests](docs/pad-diagnostics.md#optional-camera-comparison) · [D1 build and hashes](docs/verification.md) · [MIDI test contribution](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22)
+[Try the RC3 virtual panel](docs/build.md#rc3-panel) · [Lighting settings](docs/spec.md#pad-lighting) · [D1 diagnostics](docs/pad-diagnostics.md) · [RC3 build and hashes](docs/verification.md) · [MIDI test contribution](https://github.com/average-user-887/smk37-live-fx/commit/1ee627f0c5330921c8d72119e5c9af44de4ebf22)
 
-On one Pro, all 16 positions matched the D1 chase over six passes. The operator confirmed uniform colors and matching LCD numbers. The RC2 issues during normal play still need a separate check. [Build the automatic test page](docs/build.md#hands-free-pad-tests) to run camera and simulator tests together.
+**Diagnostics are still included.** On PATCH ON with step mode off, hold **KNOB BANK**, tap **←** and release both. In PAD LIGHTS, tap a pad to isolate it, turn K1 to step, press FADER BANK to restart and tap ← to exit. One Pro passed the earlier D1 chase over six passes. RC3 is verified offline and awaits physical testing.
 
 **Development status**
 
@@ -20,9 +20,9 @@ The application builds against the real Pro SDK. Host tests and the WebAssembly 
 
 ## Play
 
-**RC2 adds velocity-sensitive RGB pads.** Both rows run from red through amber, yellow, lime, cyan, blue and violet to pink. A hard hit gives a brighter glint. Held pads glow and fade for about a quarter second on release. KNOB BANK requests the track and mute overlay. The mixer, menus and sequencer retain their indicators. The earlier physical verification section covers RC1.
+**Pad response.** Split Rows, Together and Rainbow Glow have a single velocity peak. D1 Shimmer keeps the original second glint. Both rainbow modes have the same colors on both rows. Pressure leaves the initial strike alone. The mixer, menus and sequencer retain their own indicators.
 
-**Hold KNOB BANK for shortcuts.** RC1 calls it SHIFT. RC2 uses the printed button names. Hold KNOB BANK alone on PATCH to see help and the track colors. Release the button before playing the pads. [Panel labels and shortcuts](docs/spec.md#pro-panel-labels) · [Windows USB check](docs/verification.md#windows-usb-check)
+**Hold KNOB BANK for shortcuts.** Hold KNOB BANK alone on PATCH to see help and the track colors. Release the button before playing the pads. [Panel labels and shortcuts](docs/spec.md#pro-panel-labels) · [Windows USB check](docs/verification.md#windows-usb-check)
 
 On a normal start the screen opens on **A01** with PATCH active. Notes sound as soon as the engine is ready. The transport stays stopped. The saved A01 library voice wins over the factory fallback. Saved projects remain available through the project menu.
 

@@ -77,7 +77,7 @@ def parse(data, copies, costs):
         best[i] = costs[data[i]] + best[i+1]
         for n, distance in copies[i].items():
             width = distance.bit_length()
-            cost = costs[width] + costs[88+n] + width-1 + best[i+n]
+            cost = costs[width] + costs[64+n] + width-1 + best[i+n]
             if cost < best[i]:
                 best[i] = cost
                 steps[i] = n, distance
@@ -90,9 +90,10 @@ def parse(data, copies, costs):
             n, distance = steps[i]
             width = distance.bit_length()
             # Widths 1..13 occupy unused control characters. The next
-            # symbol is length+88. The high bit of the distance is implicit.
+            # symbol is length+64, sharing frequent uppercase codes.
+            # This context is unambiguous. The distance high bit is implicit.
             yield width, []
-            yield 88+n, [(distance >> b) & 1 for b in reversed(range(width-1))]
+            yield 64+n, [(distance >> b) & 1 for b in reversed(range(width-1))]
             i += n
 
 
@@ -132,7 +133,7 @@ def encode(data):
     while pos < len(bits):
         width = symbol()
         if 1 <= width <= 13:
-            length = symbol() - 88
+            length = symbol() - 64
             distance = 1
             for _ in range(width-1):
                 distance = distance * 2 + read_bit()

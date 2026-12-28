@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Live FX D1 display adapter. The immutable prefix table and all copy
+ * Live FX RC3 display adapter. The immutable prefix table and all copy
  * bounds are checked by tools/pack_labels.py. No incoming data.
  */
 #ifndef SMK37_LIVE_LABELS_H
@@ -26,7 +26,7 @@ static void live_labels_init(void)
                 distance = distance * 2U + ((live_bits[bit >> 3] >> (bit & 7U)) & 1U);
                 ++bit;
             }
-            for (unsigned left = node - 88U; left; --left) {
+            for (unsigned left = node - 64U; left; --left) {
                 live_text[pos] = live_text[pos - distance];
                 ++pos;
             }

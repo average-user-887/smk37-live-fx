@@ -10,7 +10,7 @@ enum {
     LED_WHITE = 1, LED_RED, LED_GREEN, LED_BLUE, LED_YELLOW, LED_DARK,
     LED_FIRST, LED_LAST = LED_FIRST + 15, LED_HOLD = 32
 };
-extern uint8_t live_led_step;
+extern uint8_t live_led_step, live_light_mode;
 
 /* Tick once per scan so that no two pixels in one frame see different
  * phases. Unsigned subtraction tolerates the 32-bit millisecond wrap. */

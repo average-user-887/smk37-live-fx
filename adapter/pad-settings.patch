@@ -1,0 +1,195 @@
+Live FX Pro RC3, 2026-12-28. Add split rows, single-hit glow and saved pad lighting.
+SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
+Applied after the pinned D1 adapter. No board, updater or SDK edits.
+
+--- a/app/smk37_controls.c
++++ b/app/smk37_controls.c
+@@ -1,3 +1,4 @@
++/* Modified 2026-12-28 for the RC3 pad lighting settings. */
+ /* Modified 2026-12-27 for Live FX Pro page-aware faders. */
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
+  * Physical controls shared by Pro, Elite, host tests and the workbench. */
+@@ -6,7 +7,8 @@
+ #include "wheel.h"
+ #include "live_pad_lights.h"
+ #include "live_pad_test.h"
+-uint8_t live_led_step;
++uint8_t live_led_step, live_light_mode;
++static LivePadFrame live_lights;
+ static uint32_t live_led_start;
+ static LivePadLight pad_lights[16];
+ #include <string.h>
+@@ -109,6 +111,8 @@
+ {
+     memset(pad_lights, 0, sizeof pad_lights);
+     live_play_hits = 0;
++    live_light_mode = PAD_SPLIT;
++    live_lights = (LivePadFrame){fm1_millis(), 0};
+     live_clear();
+     live_led_step = 0;
+     live_pending = live_latched = live_daw = 0;
+@@ -290,9 +294,10 @@
+         }
+     } else if(kind==SMK37_PAD && id<16) {
+         unsigned bit=1U<<id;
++        live_pad_clock(&live_lights, fm1_millis());
+         /* Keep release ownership independent of focus changes and shortcuts. */
+         if (!value) {
+-            if (pad_lights[id].strike) live_pad_hit(&pad_lights[id], 0, fm1_millis());
++            if (pad_lights[id].strike) live_light_event(&pad_lights[id], live_light_mode, id, 0, &live_lights);
+         } else pad_lights[id].strike = pad_lights[id].tail = 0;
+         if(shortcut_pads&bit) {if(!value)shortcut_pads&=~bit;return;}
+         pressure(id,0);release(&held_notes[37+id]);
+@@ -314,7 +319,7 @@
+             else if(!smk37_screen_pad(id,(unsigned)value,step_pads)) {
+                 unsigned track=smk37_performance_track(1);
+                 /* Even an unassigned drum slot has a physical strike. */
+-                live_pad_hit(&pad_lights[id], (unsigned)value, fm1_millis());
++                live_light_event(&pad_lights[id], live_light_mode, id, (unsigned)value, &live_lights);
+                 unsigned count=groove_pad_count(track);
+                 unsigned note=count?groove_pad_note(track,id):48+id+12*smk37_performance_octave(1);
+                 play(&held_notes[37+id],note,(unsigned)value,track,0);
+@@ -442,6 +447,7 @@
+     groove_midi_poll();
+     if (live_batch.active) live_finish_scan();
+     live_sync();
++    live_pad_clock(&live_lights, fm1_millis());
+     if (!live_latched) live_led_step = 0;
+     else if (live_led_step && !(live_led_step & LED_HOLD))
+         live_led_step = live_led_auto(fm1_millis(), live_led_start);
+@@ -467,9 +473,11 @@
+      * can split the panel between navigation and real notes. */
+     if (lit || step_pads || smk37_screen_pad_key(pad) < 27)
+         return lit ? 0x183010 : step_pads ? 0x100818 : 0x040804;
+-    LivePadLight *p = &pad_lights[pad];
+-    unsigned gain = (p->strike || p->tail) ? live_pad_gain(p, fm1_millis()) : 0;
+-    return live_pad_rgb(pad, gain);
++#ifdef FM1_OPEN_WEB
++    /* The simulator can start drawing before its first panel scan. */
++    live_pad_clock(&live_lights, fm1_millis());
++#endif
++    return live_light_pixel(&pad_lights[pad], live_light_mode, pad, &live_lights);
+ }
+ unsigned smk37_pickup_mask(void) {return pickup;}
+ uint32_t smk37_fader_feedback(void) {return fader_feedback;}
+--- a/app/screen.c
++++ b/app/screen.c
+@@ -1,3 +1,4 @@
++/* Modified 2026-12-28 for the RC3 pad lighting settings. */
+ /* Modified 2026-12-27 for Live FX Pro page-aware faders. */
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+ #include "instrument.h"
+@@ -959,11 +960,15 @@
+ static __attribute__((noinline)) void mix_draw(const struct groove_view v[8])
+ {
+     if (paint_rendering && (paint_top >= 195 || paint_top + PAINT_ROWS <= 32)) return;
+-    unsigned banks = track / 4 | (smk37_fader_bank() << 1);
++    unsigned banks = track / 4 | (smk37_fader_bank() << 1) | (live_light_mode << 2);
+     if (cache->title_cache != banks) {
+         cache->title_cache = banks;
+         erase(0, 32, 240, 33);
++        static const char *const lights[] = {
++            "K6 PADS  SPLIT ROWS", "K6 PADS  TOGETHER", "K6 PADS  RAINBOW GLOW", "K6 PADS  D1 SHIMMER"
++        };
+         plain_text(8, 35, "MIX 8 TRKS");
++        accent_text(90, 35, lights[live_light_mode]);
+         dim_text(8, 51, "PADS 1-8 MUTE 9-16 SOLO");
+         erase(0, 184, 240, 11);
+         accent_text(8, 186, banks & 1U ? "K1-4: T5-8" : "K1-4: T1-4");
+@@ -1377,7 +1382,7 @@
+     if (cache->title_cache != 0) {
+         cache->title_cache = 0;
+         text(60, 48, "SMK37", 4, TEXT, BACK);
+-        accent_text(81, 98, "LIVE FX PRO");
++        accent_text(81, 98, "LIVE FX RC3");
+         text((240 - 12 * (sizeof FM1_RELEASE_VERSION - 1)) / 2, 120,
+              FM1_RELEASE_VERSION, 2, TEXT, BACK);
+         dim_text(102, 208, "M-VAVE");
+@@ -1449,7 +1454,7 @@
+     if (paint_rendering || cache->shortcut_cache != track) {
+         cache->shortcut_cache = track;
+         static const char *const tips[] = {
+-            "PATCH         LATCH / EXIT",
++            "PATCH  LATCH/EXIT   GLOBE K6 LIGHTS",
+             "K1-4          PATCH BANK A-D",
+             "K5-8          PATCH PARAMETERS",
+             "FADER BANK    FX / USB DAW CC20-23",
+@@ -1460,7 +1465,7 @@
+             "SEQ           MIDI SETTINGS",
+             "PADS 1-8      TRACK   9-16 MUTE"
+         };
+-        text(8, 39, "LIVE FX SHORTCUTS", 2, ACCENT, BACK);
++        text(8, 39, "LIVE FX RC3 HELP", 2, ACCENT, BACK);
+         for (unsigned i = 0; i < sizeof tips / sizeof *tips; ++i)
+             color_text(8, 64 + i * 15, tips[i], i == 4 ? ACCENT : TEXT);
+         accent_text(8, 215, live_frame.mode == 3 ? "K5-8 BIND   KNOB BANK + < PAD TEST" : "USE K1-4 TO BIND ON PARA OR FX");
+@@ -1542,7 +1547,7 @@
+         static const char *const fields[] = {"", "WHITE", "RED", "GREEN", "BLUE", "YELLOW", "DARK"};
+         if (paint_rendering || cache->title_cache != code) {
+             cache->title_cache = code;
+-            text(8, 8, "D1  PAD LIGHTS", 2, ACCENT, BACK);
++            text(8, 8, "RC3 PAD LIGHTS", 2, ACCENT, BACK);
+             erase(6, 40, 228, 104);
+             accent_text(8, 44, code & LED_HOLD ? "HOLD" : "AUTO");
+             if (phase < LED_FIRST)
+@@ -2475,6 +2480,12 @@
+         if (glo_down && (now - glo_ms >= 600U || key_down || encoder_active(controls->encoders)))
+             glo_used = 1;
+         select_track(controls->encoders[0]);
++        /* The GLOBE mixer leaves physical K6 (panel index 1) unassigned. */
++        unsigned lights = (unsigned)clamp(live_light_mode + controls->encoders[1], 0, 3);
++        if (lights != live_light_mode) {
++            live_light_mode = (uint8_t)lights;
++            groove_settings_panel_changed();
++        }
+         for (unsigned i = 0; i < 4; ++i)
+             if (controls->encoders[2 + i])
+                 groove_control_edit((track & ~3U) + i, 0, controls->encoders[2 + i], 0);
+@@ -3087,9 +3098,12 @@
+         data[i]=(uint8_t)smk37_performance_track(i);
+         data[i+2]=(uint8_t)(smk37_performance_octave(i)+2);
+     }
++    /* Legacy panel records have zeros in the two new bits. */
++    data[0] |= (uint8_t)(live_light_mode << 3);
+ }
+ void smk37_panel_preferences_apply(const uint8_t data[4])
+ {
++    live_light_mode = (data[0] >> 3) & 3U;
+     for(unsigned i=0;i<2;++i) {
+         /* Keep T1 on the keys at power-up. Respect pad and octave settings. */
+         instrument_track[i] = i ? data[i] : 0;
+--- a/app/project.c
++++ b/app/project.c
+@@ -1,3 +1,4 @@
++/* Modified 2026-12-28 for the RC3 pad lighting settings. */
+ /* Modified 2026-12-27 for Live FX startup without project auto-load. */
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+ /* Modified 2026-10-17: bind tuning to project contents, not device settings;
+@@ -816,7 +817,9 @@
+         struct panel_settings p;
+         r=fm1_flash_read(address+offsetof(struct tuning_sector,panel),&p,sizeof p);
+         if(r)return r;
+-        if(p.magic==PANEL_MAGIC && p.data[0]<8 && p.data[1]<8 &&
++        /* RC3 adds two lighting bits to the first track byte. The CRC,
++         * record length and all sector addresses stay unchanged. */
++        if(p.magic==PANEL_MAGIC && p.data[0]<32 && p.data[1]<8 &&
+            p.data[2]<=4 && p.data[3]<=4 &&
+            p.crc==~groove_crc32(~0U,&p,offsetof(struct panel_settings,crc)))
+             smk37_panel_preferences_apply(p.data);
+--- a/web/engine/Simulator.c
++++ b/web/engine/Simulator.c
+@@ -1,3 +1,4 @@
++/* Modified 2026-12-28 for the RC3 pad lighting settings. */
+ /* Modified 2026-12-27 for Live FX virtual control readback. */
+ /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+ /* Browser platform adapter: in-memory display, storage and MIDI input. */
+@@ -318,6 +319,9 @@
+     }
+     return &labels[0][0];
+ }
++/* RC3 readback for the PC lighting tests. */
++extern uint8_t live_light_mode;
++EXPORT("sim_live_pad_mode") unsigned sim_live_pad_mode(void) { return live_light_mode; }
+ /* Same logical pixel as app/board/panel.c, before GRB serialization. */
+ EXPORT("sim_live_pad_rgb") unsigned sim_live_pad_rgb(unsigned pad)
+ {

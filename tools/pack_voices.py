@@ -126,73 +126,209 @@ def fit(samples):
     return best[1:]
 
 
+# Fixed independent records for the pinned bank only. Chosen offline by
+# maximizing summed bit savings after each candidate base was added or
+# removed. They must never depend on other records. All other records
+# may be independent too if using a base costs more.
+BASES = (0, 7, 8, 10, 13, 21, 30, 35, 40, 41, 48, 51, 52, 53, 65,
+         75, 78, 79, 91, 99, 100, 102, 103, 105, 107, 112, 115, 116, 125)
+
+
+def literal_cost(row, codes):
+    return sum(len(codes[x]) if x in codes else 7 + len(codes[RAW])
+               for x in choices(row, codes))
+
+
+def masked_cost(a, b):
+    # For operator fields and the name, each bit selects a 7-bit update.
+    return len(a) + 7 * sum(x != y for x, y in zip(a, b))
+
+
+def plan(groups, books):
+    """Choose one independent base or none. Never follow a chain."""
+    costs = [[literal_cost(r, codes) for r in samples]
+             for samples, (_, codes) in zip(groups, books)]
+    bases = []
+    for i in range(128):
+        saving, base = 0, None
+        if i not in BASES:
+            for j in BASES:
+                # A base ID costs seven bits. Each row has a change flag.
+                gain = -7 - len(groups)
+                for samples, size in zip(groups, costs):
+                    a, b = samples[i], samples[j]
+                    if a == b:
+                        gain += size[i]
+                    elif len(a) > 1:
+                        # Changed multi-byte rows have a second mode bit.
+                        gain += max(0, size[i] - masked_cost(a, b)) - 1
+                if gain > saving:
+                    saving, base = gain, j
+        bases.append(base)
+    masks = []
+    for samples, size in zip(groups, costs):
+        modes = []
+        for i, j in enumerate(bases):
+            plain = j is None
+            if not plain and samples[i] == samples[j]:
+                modes.append("same")
+            elif not plain and len(samples[i]) > 1 and masked_cost(samples[i], samples[j]) < size[i]:
+                modes.append("mask")
+            else:
+                modes.append("full")
+        masks.append(modes)
+    return bases, masks
+
+
+def fit_bank(groups):
+    books = [fit(samples) for samples in groups]
+    for _ in range(4):
+        _, modes = plan(groups, books)
+        updated = []
+        for samples, flags, old in zip(groups, modes, books):
+            full = [row for row, flag in zip(samples, flags) if flag == "full"]
+            if len(set(full)) < 2:
+                updated.append(old)
+                continue
+            result = fit(full)
+            codes = result[1]
+            # Subsequent passes can choose to encode any row in full.
+            if RAW not in codes and any(x not in codes for row in samples for x in row):
+                result = old
+            updated.append(result)
+        if updated == books:
+            break
+        books = updated
+    return books
+
+
 def encode(voices):
-    sets = list(zip(*(rows(v) for v in voices)))
-    roots, edges, offsets, bits, books = [], [], [], [], []
-    for samples in sets:
-        branch, codes = fit(samples)
+    groups = list(zip(*(rows(v) for v in voices)))
+    books = fit_bank(groups)
+    bases, modes = plan(groups, books)
+    roots, edges, offsets, bits = [], [], [0] * len(voices), []
+    for branch, codes in books:
         roots.append(len(edges)//2)
         edges.extend(branch)
-        books.append(codes)
-    for patch in voices:
-        offsets.append(len(bits))
-        for row, codes in zip(rows(patch), books):
+
+    def put7(x):
+        if not 0 <= x < 128:
+            raise ValueError("Invalid literal escape")
+        bits.extend((x >> i) & 1 for i in range(7))
+
+    # Sorting by dependency makes one constant distinguish the two formats.
+    boundary = None
+    for i in sorted(range(len(voices)), key=lambda k: bases[k] is not None):
+        offsets[i] = len(bits)
+        j = bases[i]
+        if j is not None:
+            if boundary is None:
+                boundary = len(bits)
+            if bases[j] is not None:
+                raise ValueError("Nested voice dependency")
+            put7(j)
+        for samples, flags, (_, codes) in zip(groups, modes, books):
+            row = samples[i]
+            if j is not None:
+                bits.append(int(flags[i] != "same"))
+                if flags[i] == "same":
+                    continue
+                if len(row) > 1:
+                    bits.append(int(flags[i] == "mask"))
+                    if flags[i] == "mask":
+                        for x, y in zip(row, samples[j]):
+                            bits.append(int(x != y))
+                            if x != y:
+                                put7(x)
+                        continue
             for value in choices(row, codes):
                 if value in codes:
                     bits.extend(codes[value])
                 else:
-                    if value >= 128:
-                        raise ValueError("Invalid literal escape")
                     bits.extend(codes[RAW])
-                    bits.extend((value >> i) & 1 for i in range(7))
+                    put7(value)
     nbits = len(bits)
+    if boundary is None:
+        boundary = nbits
     if max(roots) > 255 or max(edges) > 255 or nbits > 65535:
         raise ValueError("ROM field overflow")
-    # The final guard byte allows unaligned two-byte reads for 7-bit literals.
+    # The guard byte permits unaligned two-byte reads for 7-bit literals.
     packed = bytearray((nbits + 7)//8 + 1)
     for i, bit in enumerate(bits):
         packed[i//8] |= bit << (i % 8)
-    return roots, edges, offsets, packed, nbits
+    return roots, edges, offsets, packed, nbits, boundary
 
 
-def verify(voices, roots, edges, offsets, packed, nbits):
+def verify(voices, roots, edges, offsets, packed, nbits, boundary):
+    """Decode the actual ROM tables, checking every record and dependency."""
+    starts = sorted(offsets)
+    ends = dict(zip(starts, starts[1:] + [nbits]))
+    if (len(ends) != 128 or starts[0] != 0 or starts[-1] >= nbits or
+            boundary not in ends and boundary != nbits):
+        raise ValueError("Invalid record boundaries")
     deepest = 0
     calls = []
+
+    def take(width):
+        nonlocal bit
+        if bit + width > end:
+            raise ValueError("Voice record overrun")
+        word = packed[bit//8] | packed[bit//8 + 1] << 8
+        value = (word >> (bit % 8)) & ((1 << width) - 1)
+        bit += width
+        return value
+
     for program, original in enumerate(voices):
-        bit = offsets[program]
+        start = offsets[program]
+        bit, end = start, ends[start]
         out = bytearray(128)
-        for group, fields in enumerate(rows(range(128))):
-            i = 0
-            while i < len(fields):
-                token = BRANCH
-                depth = 0
-                while token >= BRANCH:
-                    idx = 2 * (roots[group] + token - BRANCH)
-                    token = edges[idx + ((packed[bit//8] >> (bit % 8)) & 1)]
-                    bit += 1
-                    depth += 1
-                    if depth > 16 or bit > nbits:
-                        raise ValueError("Bad decoding tree")
-                deepest = max(deepest, depth)
-                if token == RAW:
-                    word = packed[bit//8] | packed[bit//8 + 1] << 8
-                    token = (word >> (bit % 8)) & 127
-                    bit += 7
-                if token in (REPEAT, TAIL):
-                    if 17 <= group < 33:
-                        raise ValueError("Bad repeat")
-                    copies = 1 if token == REPEAT else len(fields)-i
-                    token = out[fields[i-1]] if i else 0
-                else:
-                    copies = 1
-                for _ in range(copies):
-                    out[fields[i]] = token
-                    i += 1
-        if out != original or bit != (offsets + [nbits])[program+1]:
+        spans = [start]
+        if start >= boundary:
+            base = offsets[take(7)]
+            if base >= boundary:
+                raise ValueError("Nested voice dependency")
+            spans.insert(0, base)
+        for pos in spans:
+            overlay = pos >= boundary
+            bit, end = pos + (7 if overlay else 0), ends[pos]
+            for group, fields in enumerate(rows(range(128))):
+                if overlay and not take(1):
+                    continue
+                if overlay and len(fields) > 1 and take(1):
+                    for field in fields:
+                        if take(1):
+                            out[field] = take(7)
+                    continue
+                i = 0
+                while i < len(fields):
+                    token = BRANCH
+                    depth = 0
+                    while token >= BRANCH:
+                        idx = 2 * (roots[group] + token - BRANCH)
+                        token = edges[idx + take(1)]
+                        depth += 1
+                        if depth > 16:
+                            raise ValueError("Bad decoding tree")
+                    deepest = max(deepest, depth)
+                    if token == RAW:
+                        token = take(7)
+                    if token in (REPEAT, TAIL):
+                        if 17 <= group < 33:
+                            raise ValueError("Bad repeat")
+                        copies = 1 if token == REPEAT else len(fields)-i
+                        token = out[fields[i-1]] if i else 0
+                    else:
+                        copies = 1
+                    for _ in range(copies):
+                        out[fields[i]] = token
+                        i += 1
+            if bit != end:
+                raise ValueError(f"Program {program} did not consume record")
+        if out != original:
             raise ValueError(f"Program {program} did not round-trip")
-        calls.append(bit-offsets[program])
+        calls.append(sum(ends[pos] - pos for pos in spans))
     print(f"128/128 VMEM records verified. Maximum tree depth {deepest}, "
-          f"bits per record {min(calls)}..{max(calls)}.")
+          f"bits per call {min(calls)}..{max(calls)}.")
 
 
 def array(name, entries, ctype="uint8_t"):
@@ -206,15 +342,16 @@ def make(original):
     if hashlib.sha256(raw).hexdigest() != RAW_SHA:
         raise ValueError("Expected the unchanged OPEN V01 DX7 resource")
     voices = [raw[i:i+128] for i in range(0, len(raw), 128)]
-    roots, edges, offsets, packed, nbits = encode(voices)
-    verify(voices, roots, edges, offsets, packed, nbits)
+    roots, edges, offsets, packed, nbits, boundary = encode(voices)
+    verify(voices, roots, edges, offsets, packed, nbits, boundary)
     size = len(roots) + len(edges) + 2 * len(offsets) + len(packed)
     print(f"{size} ROM bytes. {9913-size} saved vs. OPEN tables, excluding code/alignment.")
     return """/* SPDX-License-Identifier: Apache-2.0
  * M-VAVE 2026 DX7 factory data. Live FX 2026 lossless prefix packing.
  * Retain the original resource and contributor notices in THIRD_PARTY.md.
  */
-""" + array("lf_starts", offsets, "uint16_t") + array("lf_roots", roots) + \
+""" + f"enum {{ LF_FIRST_DELTA = {boundary} }};\n" + \
+        array("lf_starts", offsets, "uint16_t") + array("lf_roots", roots) + \
         array("lf_edges", edges) + array("lf_stream", packed)
 
 

@@ -27,6 +27,13 @@ function boot() {
   e.sim_boot(3);
   e.sim_midi_capture(1);
   tick(2600);
+  if (e.sim_live_pad_mode) {
+    // Replay the original D1 vectors in its explicit RC3 preset.
+    assert.equal(e.sim_live_pad_mode(), 0);
+    tap(10); send(4,5,3); tick(75); tap(10); tick(2100);
+    e.sim_boot(2); e.sim_midi_capture(1); tick(2600);
+    assert.equal(e.sim_live_pad_mode(), 3);
+  }
   events.length = 0;
 }
 const button = (n, v) => { send(0,n,v); tick(55); };
