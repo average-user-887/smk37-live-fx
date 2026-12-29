@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Loop Studio · SMK-37 Pro · Live FX RC6D</title>
+<title>Loop Studio · SMK-37 Pro · Live FX RC6E</title>
 <link rel="stylesheet" href="pad-rc6.css">
 </head>
 <body>
@@ -59,7 +59,7 @@
           <button data-control="14" id="fx" title="Live effects">FX</button>
           <button data-control="15" id="seqView" title="Sequence · Hold to open Tools">SEQ</button>
           <button data-control="16" id="play" title="Play or pause · Hold to stop and rewind"><i aria-hidden="true">▶</i> SEQ PLAY</button>
-          <button data-control="17" id="rec" title="Count in, overdub or finish the take"><i aria-hidden="true">●</i> SEQ REC</button>
+          <button data-control="17" id="rec" title="Tap to record or finish · Hold for one loop"><i aria-hidden="true">●</i> SEQ REC</button>
         </div>
       </section>
       <section id="mixer" aria-label="Sliders">
@@ -84,9 +84,9 @@
     <button id="more" aria-controls="tips" aria-expanded="false">Quick guide <span aria-hidden="true">＋</span></button>
   </section>
   <div id="tips" hidden>
-    <section><h2>Make a loop</h2><p>Press <b>SEQ REC</b>. Follow the four beats on a fresh project. Play after the count, then tap REC again to hear the loop on the Pro. This practice panel is silent.</p><p><b>NOTE REPEAT</b> selects the pads. Tap REC while playing to add drums, then tap it again. Hold <b>SEQ PLAY</b> to stop and rewind.</p></section>
-    <section><h2>Edit the steps</h2><p>Tap <b>SEQ</b>. K2 changes length in 16-step blocks. K3 chooses a voice or drum. Hold <b>NOTE REPEAT</b> to use the two pad rows as a grid.</p><p>From PLAY, tap <b>←</b> for STEP. Tap REC while stopped for step entry. K7 skips a step. OCTAVE moves 16. Hold <b>SEQ</b> to find Undo.</p></section>
-    <section><h2>Keep your work</h2><p>Tap <b>GLOBE</b> for MIX, then <b>→</b> for SAVE. Turn K4 for a slot. Tap GLOBE to confirm. From MIX, <b>←</b> opens the browser.</p><p>Slots survive Restart in this tab. Closing or refreshing clears the virtual keyboard. <b>Export .fm1</b> keeps a file with the arrangement, sounds and tuning. Sample audio travels separately.</p></section>
+    <section><h2>Make a loop</h2><p>Hold <b>SEQ REC</b> for one loop or tap to keep recording. Follow the four beats on a fresh project. Play after the count, then tap REC to end a continuous take. This practice panel is silent.</p><p><b>NOTE REPEAT</b> selects the pads. Tap REC while playing to add drums, then tap it again. Hold <b>SEQ PLAY</b> to stop and rewind.</p></section>
+    <section><h2>Edit the steps</h2><p>Tap <b>SEQ</b>. K2 changes length in 16-step blocks. K3 chooses a voice or drum. Hold <b>NOTE REPEAT</b> to use the two pad rows as a grid. On drums and samples, K3 scrolls the matrix and each pad edits a step in the selected row.</p><p>From PLAY, tap <b>←</b> for STEP. Tap REC while stopped for step entry. K7 skips a step. OCTAVE moves 16. Hold <b>SEQ</b> for Undo. Turn K1 one click right for DUP BAR. Stop first, select the bar with K2 and confirm twice with GLOBE.</p></section>
+    <section><h2>Keep your work</h2><p>Tap <b>GLOBE</b> for MIX, then <b>→</b> for SAVE. Turn K3 right while stopped for SAVE AS or K4 to pick a slot. Tap GLOBE to confirm. From MIX, <b>←</b> opens the browser.</p><p>From MIX, tap ← twice for SCENES. Choose K1, store with GLOBE and recall with pads 01–08. Scenes clear on project load or restart. Saved projects survive Restart in this tab. Closing or refreshing clears the virtual keyboard. <b>Export .fm1</b> keeps a file with the arrangement, sounds and tuning. Sample audio travels separately.</p></section>
     <section><h2>Play on the computer</h2><p><b>Q–I</b> and <b>A–K</b> play the two rows. <b>1–8</b> play eight white keys. <b>Space</b> plays, <b>0</b> records, <b>B</b> is KNOB BANK, <b>Z</b> is GLOBE. Click a black key to choose its channel while holding Z.</p><p>Drag a knob up or down. Use its − and + buttons, wheel or ↑ ↓ for single steps. Only <b>← →</b> change pages. Hold a dual-purpose button for 0.6 seconds to use its second action.</p></section>
   </div>
   <footer><span id="fileStatus" role="status">Export before closing to keep your loop.</span><span id="build"></span></footer>

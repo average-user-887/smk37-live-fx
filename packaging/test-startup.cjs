@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Test two consecutive starts after copying only virtual user storage.
-// The first module must be RC6D. Additional modules supply earlier storage layouts.
+// The first module must be RC6E. Additional modules supply earlier storage layouts.
 'use strict';
 const fs = require('node:fs');
 const eq = require('node:assert/strict');
@@ -8,8 +8,8 @@ const { createHash } = require('node:crypto');
 const modules = process.argv.slice(2);
 if (!modules.length) throw Error('Usage: node packaging/test-startup.cjs rc6.wasm [older.wasm ...]');
 eq.equal(createHash('sha256').update(fs.readFileSync(modules[0])).digest('hex'),
-  'b998b32b106a0358b2b5b2ae79819b25fd1021ffba7301523c9aff72298cf50d',
-  'Expected the reference RC6D simulator as the first argument');
+  '29b281167c62d69990c5e31db3a27e928962b2625457108e2009bdfdfe827c10',
+  'Expected the reference RC6E simulator as the first argument');
 
 function make(file) {
   const wasm = new WebAssembly.Module(fs.readFileSync(file));
@@ -41,7 +41,7 @@ const setups=[
   ['step pads',b=>{b.send(0,0,1);b.tap(7);b.send(0,0,0)}]];
 let checked=0;
 for (const [i, file] of modules.entries()) {
-  const parent = i === 0 ? 'RC6D' : 'input ' + (i + 1);
+  const parent = i === 0 ? 'RC6E' : 'input ' + (i + 1);
   const a=make(file);
   const b=make(modules[0]);
   const modern=[
@@ -110,7 +110,7 @@ if(prior) {
     eq.equal(Buffer.compare(dump(current),bytes),0);
     eq.equal(Buffer.compare(current.flash(),saved),0);
   }
-  console.log('PASS RC6C saved MIDI + recorded slot 02 to RC6D INT on two boots, recall exact and no storage writes');
+  console.log('PASS RC6C saved MIDI + recorded slot 02 to RC6E INT on two boots, recall exact and no storage writes');
 } else {
   console.log('RC6C storage migration was not exercised. Supply the reference RC6C WASM to include it.');
 }

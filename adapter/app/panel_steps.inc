@@ -117,6 +117,25 @@ static void grid(const struct groove_view *v)
     struct groove_step cells[16];
     unsigned first=step_first(v), kit=groove_pad_count(track);
     groove_sequence_read(track,first,cells,16);
+    if (kit && !seq_page && smk37_pad_steps()) {
+        /* Six visible lanes, all sixteen steps. Each lane is a single
+         * text primitive even on a fully populated page. */
+        unsigned top=clamp((int)drum-2,0,(int)kit-6);
+        for (unsigned i=0;i<16;++i)
+            number(40+12*i,54,first+i+1,2,1,(i&3)?DIM:ACCENT,BACK);
+        for (unsigned row=0;row<6;++row) {
+            unsigned part=top+row, y=64+16*row;
+            char s[20]="   ";
+            part_code(s,kit,part);
+            for (unsigned i=0;i<16;++i)
+                s[i+3]=cells[i].drums&(1U<<part)?'O':(i&3)?'.':'-';
+            text(5,y,s,2,part==drum?BACK:TEXT,part==drum?ACCENT:BACK);
+        }
+        unsigned pos=v->playing?v->play_step:cursor;
+        if ((pos&~15U)==first) paint_fill(41+12*(pos&15U),61,10,2,ALERT);
+        hint="K3 LANE   PADS 01-16   HOLD REPEAT EXIT";
+        return;
+    }
     const char *name=kit ? groove_pad_name(track,drum) :
         v->type==GROOVE_DX7 ? frame_fm_names[track] : source_names[v->type];
     if (seq_page==5 || seq_page==6) {
@@ -229,10 +248,11 @@ static void sequencer(const struct groove_view *v)
         text(7,24,seq_pages[seq_page],3,ACCENT,BACK);
     } else {
         char title[16]="SEQ  ";
-        strcat(title,seq_pages[seq_page]);
+        strcat(title,!seq_page && smk37_pad_steps() && groove_pad_count(track)?"MATRIX":seq_pages[seq_page]);
         heading(title,rank,7);
     }
-    hint=writing ? v->playing?"REC TO FINISH    LOOP KEEPS PLAYING":"K7 SKIP    REC TO FINISH" :
+    hint=live_pass==1?"ONE LOOP AT STEP 01":live_pass?"ONE LOOP   AUTO REC OFF":
+        writing ? v->playing?"REC TO FINISH    LOOP KEEPS PLAYING":"K7 SKIP    REC TO FINISH" :
         smk37_pad_steps() ? (seq_page==1 || seq_page==3 ? "PADS SELECT A STEP":"PADS TOGGLE STEPS  HOLD REPEAT EXIT") :
         seq_page==3 && groove_step_setting(track,cursor,5) ? groove_lock_parameter_name(track,groove_step_setting(track,cursor,5)-1) :
         seq_page==1 && !v->playing ? "REC STEP ENTRY    K7 STEP" :
@@ -251,7 +271,7 @@ static void sequencer(const struct groove_view *v)
     else if (!smk37_pad_steps() && (seq_page==4 || seq_page==5)) key_legend(v);
     else if (!smk37_pad_steps() && seq_page==6) output_view();
     else grid(v);
-    if (!frame_count && !groove_pad_count(track) && seq_page<3) {
+    if (!writing && !frame_count && !groove_pad_count(track) && seq_page<3) {
         const char *notes=live_keys();
         if (notes) hint=notes;
     }

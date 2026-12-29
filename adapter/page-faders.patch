@@ -462,7 +462,7 @@ index 8f2af58..3b81b22 100644
      if (((config.thru >> 3) & 3U) == source && m[0] != 0xff && (m[0] < 0xf0 || clock)) {
          unsigned ports = config.thru & 7U & ~(1U << source) & fm1_midi_output_ports();
 diff --git a/app/project.c b/app/project.c
-index a3431d3..b0e2319 100644
+index a3431d3..7edbff0 100644
 --- a/app/project.c
 +++ b/app/project.c
 @@ -1,3 +1,6 @@
@@ -472,7 +472,16 @@ index a3431d3..b0e2319 100644
  /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
  /* Modified 2026-10-17: bind tuning to project contents, not device settings;
   * preserve valid version-1 entries before rewriting their project records;
-@@ -292,7 +295,9 @@ static int tuning_tables_valid(const struct groove_tuning *t)
+@@ -36,6 +39,8 @@ static char project_name[12] = {'U', 'N', 'T', 'I', 'T', 'L', 'E', 'D', ' ', ' '
+ static unsigned restore_pending, role_pending, settings_dirty;
+ static uint32_t settings_changed;
+ static uint32_t project_revision;
++/* Invalidate volatile scenes on successful replacement, never on a save. */
++unsigned live_project_epoch;
+ static int settings_result;
+ static unsigned session_dirty, session_pending;
+ extern void smk37_panel_preferences_read(uint8_t data[4]) __attribute__((weak));
+@@ -292,7 +297,9 @@ static int tuning_tables_valid(const struct groove_tuning *t)
  }
  static void tuning_zero(void)
  {
@@ -483,7 +492,31 @@ index a3431d3..b0e2319 100644
      if (groove_tuning_apply)
          (void)groove_arrangement_tuning_apply(zero);
  }
-@@ -714,11 +719,9 @@ int groove_settings_radio(unsigned flags, unsigned role)
+@@ -623,6 +630,7 @@ int groove_project_load_slot(unsigned slot)
+     }
+     if (!r) {
+         r = apply_edit(&record.project, 0x82000U + slot);
++        if (!r) ++live_project_epoch;
+         if (!r && groove_tuning_apply)
+             (void)groove_arrangement_tuning_apply(tables);
+     }
+@@ -661,6 +669,7 @@ int groove_project_import(const uint8_t *bytes, unsigned length)
+     if (!groove_project_valid(&record.project))
+         return GROOVE_PROJECT_INVALID;
+     int r = apply_edit(&record.project, 0x83000U);
++    if (!r) ++live_project_epoch;
+     if (!r) {
+         if (tuned && groove_tuning_apply)
+             (void)groove_arrangement_tuning_apply(block.t);
+@@ -694,6 +703,7 @@ int groove_factory_load(unsigned index)
+     int r = groove_factory_build(index, &record.project);
+     if (r) return r;
+     r = apply_edit(&record.project, 0x84000U + index);
++    if (!r) ++live_project_epoch;
+     if (!r) { tuning_zero(); groove_project_touch(); }
+     return r;
+ }
+@@ -714,11 +724,9 @@ int groove_settings_radio(unsigned flags, unsigned role)
  }
  void groove_settings_clock(unsigned mode)
  {
@@ -498,7 +531,7 @@ index a3431d3..b0e2319 100644
  }
  void groove_settings_midi(unsigned track, unsigned parameter, int delta)
  {
-@@ -749,7 +752,7 @@ void groove_settings_midi(unsigned track, unsigned parameter, int delta)
+@@ -749,7 +757,7 @@ void groove_settings_midi(unsigned track, unsigned parameter, int delta)
      else c.flags = (uint8_t)((c.flags & ~80U) | (value == 1 ? 0 : 64U) | (value ? 16U : 0));
      if (!memcmp(&settings.midi, &c, sizeof c)) return;
      groove_midi_config_apply(&c); settings.midi = c;
@@ -507,7 +540,7 @@ index a3431d3..b0e2319 100644
      settings_mark(0);
  }
  static int session_settings_valid(const struct session_settings *c)
-@@ -815,7 +818,9 @@ static int session_settings_load(unsigned before_project)
+@@ -815,7 +823,9 @@ static int session_settings_load(unsigned before_project)
          struct panel_settings p;
          r=fm1_flash_read(address+offsetof(struct tuning_sector,panel),&p,sizeof p);
          if(r)return r;
@@ -518,7 +551,7 @@ index a3431d3..b0e2319 100644
             p.data[2]<=4 && p.data[3]<=4 &&
             p.crc==~groove_crc32(~0U,&p,offsetof(struct panel_settings,crc)))
              smk37_panel_preferences_apply(p.data);
-@@ -899,14 +904,15 @@ void groove_project_poll(void)
+@@ -899,14 +909,15 @@ void groove_project_poll(void)
          if (!r) {
              settings = record.settings;
              /* Retire hidden Local/Thru controls without rewriting Flash at boot.
@@ -536,7 +569,7 @@ index a3431d3..b0e2319 100644
          restore_pending = 1;
      }
      if (session_pending == 2) {
-@@ -914,7 +920,9 @@ void groove_project_poll(void)
+@@ -914,7 +925,9 @@ void groove_project_poll(void)
          if (r == FM1_FLASH_BUSY) return;
          session_pending = 1; if (r) settings_result = r;
      }
@@ -548,7 +581,7 @@ index a3431d3..b0e2319 100644
          groove_project_clean();
      }
 diff --git a/app/smk37_controls.c b/app/smk37_controls.c
-index e44470f..7d4913f 100644
+index e44470f..f09caf0 100644
 --- a/app/smk37_controls.c
 +++ b/app/smk37_controls.c
 @@ -1,18 +1,34 @@
@@ -730,7 +763,7 @@ index e44470f..7d4913f 100644
      unsigned track=4*bank+id;
      struct groove_view view;groove_get_view(track,0,&view);
      unsigned target=view.volume, previous=faders[id];
-@@ -184,6 +232,41 @@ static void fader(unsigned id,unsigned value)
+@@ -184,6 +232,42 @@ static void fader(unsigned id,unsigned value)
      }
  }
  
@@ -765,6 +798,7 @@ index e44470f..7d4913f 100644
 +    else if (id==15) { step_pads=0; panel.buttons|=1U<<15; }
 +    else if (id==13) { step_pads=0; panel.buttons|=1U<<16; }
 +    else if (id==6) panel.buttons|=1U<<17;
++    else if (id==17) { step_pads=0; panel.buttons|=1U<<21; }
 +    else return;
 +    single_button=0;
 +}
@@ -772,7 +806,7 @@ index e44470f..7d4913f 100644
  void smk37_control_event(unsigned kind,unsigned id,int value)
  {
  #ifdef SMK37_WHEEL_DEVICE
-@@ -192,6 +275,7 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -192,6 +276,7 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
       * Track a moved fader without applying it, then require pickup again. */
      if(smk37_cal_step) {
          if(kind==SMK37_FADER && id<4) {
@@ -780,7 +814,7 @@ index e44470f..7d4913f 100644
              faders[id]=(uint8_t)value;
              fader_valid|=1U<<id;
              pickup|=1U<<id;
-@@ -200,10 +284,36 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -200,10 +285,36 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
          if(kind==SMK37_ENCODER)return;
          if(value && kind!=SMK37_FADER) {
              if(kind!=SMK37_BUTTON)return;
@@ -818,7 +852,7 @@ index e44470f..7d4913f 100644
      if(kind==SMK37_KEY && id<37) {
          if(!value)release(&held_notes[id]);
          else {
-@@ -214,26 +324,38 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -214,26 +325,38 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
                   * Keep the engine's MIDI map for external input and recording. */
                  static const uint8_t slots[13]={0,255,1,255,2,3,255,4,255,5,255,6,7};
                  note=id<13?groove_pad_note(track,slots[id]):128;
@@ -863,7 +897,7 @@ index e44470f..7d4913f 100644
                  play(&held_notes[37+id],note,(unsigned)value,track,0);
              }
          }
-@@ -244,12 +366,30 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -244,12 +367,30 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
      } else if(kind==SMK37_PRESSURE && id<16) {
          pressure(id,(unsigned)value);
      } else if(kind==SMK37_ENCODER && id<8) {
@@ -896,7 +930,7 @@ index e44470f..7d4913f 100644
          }
      } else if(kind==SMK37_FADER && id<4) fader(id,(unsigned)value);
      else if(kind==SMK37_FADER && id<6) {
-@@ -290,33 +430,67 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -290,33 +431,67 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
              pedal_channels=0;
          }
      } else if(kind==SMK37_BUTTON && id<18) {
@@ -940,7 +974,7 @@ index e44470f..7d4913f 100644
 +            } else if (id==10) { step_pads=0; panel.buttons|=1U<<7; }
 +            else if (id==16) panel.buttons|=1U<<12;
 +            else if (mapped<14) {
-+                if (id==15 || id==13) step_pads=0;
++                if (id==15 || id==13 || id==17) step_pads=0;
 +                panel.buttons|=1U<<mapped;
              }
 -            else if(id==11)smk37_screen_page(SMK37_PAGE_BLUETOOTH);
@@ -969,7 +1003,7 @@ index e44470f..7d4913f 100644
 +            return;
 +        }
 +        live_guide=0;
-+        if (id==1 || id==6 || id==7 || id==10 || id==13 || id==15 || id==16) {
++        if (id==1 || id==6 || id==7 || id==10 || id==13 || id==15 || id==16 || (id==17 && !groove_edit_recording())) {
 +            single_button=(uint8_t)(id+1);
 +            hold_since=fm1_millis();
 +        } else if (id==11) {
@@ -989,7 +1023,7 @@ index e44470f..7d4913f 100644
          }
      }
  }
-@@ -324,7 +498,13 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
+@@ -324,7 +499,13 @@ void smk37_control_event(unsigned kind,unsigned id,int value)
  void smk37_controls_snapshot(struct fm1_controls *out)
  {
      groove_midi_poll();
@@ -1004,7 +1038,7 @@ index e44470f..7d4913f 100644
  }
  unsigned smk37_fader_bank(void) {return bank;}
  unsigned smk37_pad_steps(void) {return step_pads;}
-@@ -333,13 +513,22 @@ unsigned smk37_pad_aftertouch(void)
+@@ -333,13 +514,22 @@ unsigned smk37_pad_aftertouch(void)
  { return channel_pressure[groove_midi_input_channel(smk37_performance_track(1))]; }
  uint32_t smk37_pad_color(unsigned pad,unsigned lit)
  {
@@ -1028,7 +1062,7 @@ index e44470f..7d4913f 100644
  }
  unsigned smk37_pickup_mask(void) {return pickup;}
  uint32_t smk37_fader_feedback(void) {return fader_feedback;}
-@@ -348,6 +537,10 @@ void smk37_master_set(unsigned level)
+@@ -348,6 +538,10 @@ void smk37_master_set(unsigned level)
  {panel.knob=level;master=(level*127U+511U)/1023U;}
  void smk37_controls_release(void)
  {

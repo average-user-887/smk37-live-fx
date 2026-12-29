@@ -13,6 +13,9 @@ static void leds(const struct groove_view *v, unsigned visible)
             bits ^= 1U << white_keys[v->play_step & 15U];
     } else if (visible == PRESET_BROWSER) {
         bits = 1U << white_keys[slot_ui.preset_slot];
+    } else if (visible == SCENES) {
+        for (unsigned i=0;i<8;++i)
+            if (live_slots[i] && (live_next!=i+1 || blink)) bits|=1U<<white_keys[i];
     } else if (visible == MIX) {
         for (unsigned t = 0; t < 8; ++t) {
             if (frame_views[t].muted)
@@ -53,7 +56,7 @@ static void leds(const struct groove_view *v, unsigned visible)
         | ((visible == FM_EDIT && (fm_group == 4 || fm_group == 5)) << SCL)
         | ((visible == STEPS || visible == ACTIONS || visible == STEP_EDIT || visible == RHYTHM) << SEQ)
         | ((writing != 0) << REC)
-        | ((v->playing != 0) << PLAY) | ((visible == MIX || visible == SOURCE || visible == PRESET_BROWSER || visible == PROJECT) << GLO)
+        | ((v->playing != 0) << PLAY) | ((visible == MIX || visible == SCENES || visible == SOURCE || visible == PRESET_BROWSER || visible == PROJECT) << GLO)
         | ((visible == FM_EDIT || visible == TONE_EDIT || visible == FM_QUICK || visible == STEP_EDIT) << EDIT)
         | ((visible == FM_ENV) << ENV) | ((visible == FM_LFO) << LFO)
         ;
@@ -210,6 +213,7 @@ static void draw(const struct fm1_ble_status *ble)
         case OVERVIEW: case FM_QUICK: instrument(v); break;
         case STEPS: sequencer(v); break;
         case MIX: mixer(); break;
+        case SCENES: scenes_draw(); break;
         case PROJECT: case PRESET_BROWSER: projects(page==PROJECT); break;
         case EFFECTS: effects(v); break;
         case ARP_EDIT: arp(); break;

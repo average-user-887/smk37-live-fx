@@ -1,4 +1,4 @@
-# SMK-37 Pro · Live FX RC6D
+# SMK-37 Pro · Live FX RC6E
 
 **Switch on and tap SEQ REC.** Count four beats, play on 01 and tap REC again. The loop continues. Tap NOTE REPEAT for the drum kit. Tap REC to layer a beat.
 
@@ -6,7 +6,17 @@
 
 ![The two rows mirror the pads. Small corner numbers leave the middle for pitches, stacked drums or samples.](docs/images/rc6-layers.png)
 
-**Pro candidate `c3204b03` is ready for a controlled hardware trial.** Two clean builds and the offline checks passed. The [most recent physical trial](docs/rc6c-hardware.md) used RC6C. RC6D has no public installer. If your keyboard runs [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5), follow the [RC5 controls](docs/preflight.md#first-play-check).
+**Pro candidate `d92ccecf` is ready for a controlled hardware trial.** Two clean builds and the offline checks passed. The [most recent physical trial](docs/rc6c-hardware.md) used RC6C. RC6E has no public installer. If your keyboard runs [RC5](https://github.com/average-user-887/smk37-live-fx/releases/tag/v0.1.0-rc.5), follow the [RC5 controls](docs/preflight.md#first-play-check).
+
+## Make a second version
+
+- **Hold REC** for one pass of the current track. On a running loop, watch ARM change to REC on step 01.
+- **Hold NOTE REPEAT** from SEQ PLAY on T8 or T5 for the matrix. K3 picks a lane. The pads edit time.
+- **Hold SEQ**, release, then turn K1 right one click for DUP BAR. K2 picks the bar. Stop and confirm twice with GLOBE.
+- **From MIX tap →** for SAVE. While stopped turn K3 right for a free destination, then tap GLOBE to save a copy.
+- **From MIX tap ← twice** for [eight live scenes](docs/play.md#perform-with-live-scenes). K1 picks a slot, GLOBE stores mutes and solos, pads 01–08 recall them. Scenes last until project load or restart.
+
+![One pass, duplicate bar and Save As on the 240 × 240 display](docs/images/rc6-create.png)
 
 ## Where your hands go
 
@@ -21,7 +31,7 @@
 | Toggle steps with pads | Hold **NOTE REPEAT** for GRID. The two rows match the physical pads. Hold again to play sounds. |
 | Move pitch or volume | K5 shifts semitones on PATCH. K8 stays master. Power-on volume is 016/127. |
 | Mix live | F1 cutoff, F2 drive, F3 reverb, F4 delay. **FX** opens effects and assignments. **FADER BANK** switches FX and USB CC20–23. |
-| Find a shortcut | Tap **KNOB BANK**. Browse nine help pages with the arrows. Tap KNOB BANK again to return. |
+| Find a shortcut | Tap **KNOB BANK**. Browse eleven help pages with the arrows. Tap KNOB BANK again to return. |
 
 ![A new project, a chord as played and a sound edit](docs/images/rc6-ready.png)
 

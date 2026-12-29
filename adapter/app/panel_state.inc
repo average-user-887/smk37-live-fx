@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * SMK-37 Pro panel, Live FX RC6D. Rewritten 2026-12-28.
+ * SMK-37 Pro panel, Live FX RC6E. Rewritten 2026-12-28.
  * Includes OPEN's engine adapters, font and FM operator routing diagrams.
  * The numbered screen IDs are retained for the host ABI only. */
 #include "instrument.h"
@@ -89,10 +89,34 @@ static const uint8_t font[69][5] = {
     {0x00, 0x41, 0x36, 0x08, 0x00}, /* U+007D */
     {0x08, 0x04, 0x08, 0x10, 0x08}, /* U+007E */
 };
-enum { OVERVIEW, STEPS, FM_EDIT, FM_ENV, FM_LFO, TONE_EDIT, MIX, BLE, PROJECT, NAME, EFFECTS, SOURCE, ACTIONS, STEP_EDIT, RHYTHM, FM_QUICK, PRESET_BROWSER, ARP_EDIT, STARTUP };
+enum { OVERVIEW, STEPS, FM_EDIT, FM_ENV, FM_LFO, TONE_EDIT, MIX, BLE, PROJECT, NAME, EFFECTS, SOURCE, ACTIONS, STEP_EDIT, RHYTHM, FM_QUICK, PRESET_BROWSER, ARP_EDIT, STARTUP, SCENES };
+/* Keep the shipped DSP intact. Both builds use the public control API.
+ * pass 1 waits for step 01, 2 owns the downbeat, 3 awaits the wrap. */
+static unsigned live_pass, last_position, scene_slot, live_next, scene_step, scene_epoch;
+extern unsigned live_project_epoch;
+static unsigned live_slots[8];
+static __attribute__((noinline)) unsigned live_mix(void)
+{
+    unsigned mix=65536U;
+    for (unsigned i=0;i<8;++i) {
+        struct groove_view v;
+        groove_get_view(i,0,&v);
+        mix|=(v.muted | (v.solo<<8))<<i;
+    }
+    return mix;
+}
+static void live_launch(void)
+{
+    unsigned target=live_slots[live_next-1], change=live_mix()^target;
+    live_next=0;
+    for (unsigned i=0;i<8;++i, change>>=1, target>>=1) {
+        /* Setting one flag implicitly clears its opposite. */
+        if (change&257U) groove_mix_toggle(i,(target&256U) || (!(target&1U) && (change&256U)));
+    }
+}
 enum { OCT_DOWN, OCT_UP, FX, SCL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC };
 #define BUTTON(b) (1U << (b))
-enum { PANIC=14, TOOLS, DEEP, ARP_SETUP, DAW, TRANSPOSE, HELP };
+enum { PANIC=14, TOOLS, DEEP, ARP_SETUP, DAW, TRANSPOSE, HELP, ONE_PASS };
 static const uint8_t white_keys[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 /* FM1 EDIT key IDs 15,17,19,22,24,27,29,31,34,36 minus 14. */
 static const uint8_t edit_keys[10] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22};
@@ -125,7 +149,7 @@ static const uint8_t fm_fields[11][4] = {
 static const char *const source_names[] = {"DX7 FM", "BASS 303", "DRUM 808", "PSG", "PLUCK", "SAMPLER"};
 static const char *const actions[] = {"STEP INFO", "RHYTHM/REC", "COPY STEP", "COPY PAGE", "COPY TRK",
     "PASTE STEP", "PASTE PAGE", "PASTE TRK", "CLEAR STEP", "CLEAR PAGE", "CLEAR TRK",
-    "REPEAT TO 32", "REPEAT TO 48", "REPEAT TO 64", "UNDO/REDO", "COPY TIMBRE", "PASTE TIMBRE",
+    "REPEAT TO 32", "REPEAT TO 48", "REPEAT TO 64", "UNDO/REDO", "DUP BAR", "COPY TIMBRE", "PASTE TIMBRE",
     "DX7 NAME", "BLUETOOTH", "STOP ALL/REW", "WHEEL CAL"};
 enum { ACTION_COUNT = sizeof actions / sizeof actions[0] };
 static unsigned source_preview, action, action_confirm, tone_clip_ready;
@@ -286,7 +310,7 @@ static void move_step(const struct groove_view *view, int delta, int pages)
 }
 static unsigned navigation_mode(void)
 {
-    return page == BLE || page == PROJECT || page == PRESET_BROWSER || page == MIX || page == NAME ||
+    return page == BLE || page == PROJECT || page == PRESET_BROWSER || page == MIX || page == SCENES || page == NAME ||
         (page >= SOURCE && page <= RHYTHM) || (page == STEPS && !writing);
 }
 static unsigned encoder_active(const int16_t values[7])
@@ -417,6 +441,7 @@ static __attribute__((noinline)) void loop_value(char *value, const struct groov
 static void sequence_length_adjust(int delta)
 {
     if (!delta) return;
+    if (live_pass) { result("REC TO FINISH"); return; }
     struct groove_view v; current_view(&v);
     unsigned length = (unsigned)clamp((int)(v.next_length / 16) + delta, 1, 4) * 16U;
     if (groove_track_role(track)) { result("SET ROLE TO PROJECT FOR LENGTH"); return; }

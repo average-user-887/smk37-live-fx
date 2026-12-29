@@ -106,7 +106,7 @@ footer .wrap{justify-content:space-between;flex-wrap:wrap;gap:1rem}
 <header><div class="wrap">
 <div class="brand">
 <svg viewBox="0 0 42 32" width="36" height="28" aria-hidden="true"><path d="M1 22h6V10H1zm8 7h6V3H9zm8-5h6V8h-6zm8 7h6V1h-6zm8-9h6V10h-6z" fill="currentColor"/></svg>
-Live FX <span>SMK-37 PRO</span><small>RC6D · c3204b03</small></div>
+Live FX <span>SMK-37 PRO</span><small>RC6E · d92ccecf</small></div>
 <div class="intro">
 <div><div class="eyebrow">Player’s guide</div>
 <h1>From keys to a loop</h1>
@@ -119,12 +119,14 @@ Live FX <span>SMK-37 PRO</span><small>RC6D · c3204b03</small></div>
 <main class="wrap">
 <nav aria-label="Guide sections"><b>In this guide</b>
 <a href="#record-your-first-loop">First loop</a>
+<a href="#build-a-variation">One pass &amp; duplicate</a>
 <a href="#read-the-grid">Read the grid</a>
 <a href="#choose-a-way-to-record">Recording modes</a>
 <a href="#read-the-controls">Panel controls</a>
 <a href="#length-meter-and-count">Length &amp; count</a>
 <a href="#program-the-drum-grid">Program drums</a>
 <a href="#mix-save-and-reopen">Mix, save &amp; open</a>
+<a href="#perform-with-live-scenes">Live scenes</a>
 <a href="#if-length-or-recording-is-stuck">Recording stuck?</a>
 <a href="#play-and-load-samples">Samples &amp; WAV files</a>
 <a href="#shape-the-sound">Sound &amp; effects</a>

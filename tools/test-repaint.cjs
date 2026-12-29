@@ -75,9 +75,9 @@ for (const track of [1,5,8]) {
   tap(2);turn(1,1);compare('factory');turn(1,-1);compare('user');tap(10);compare('recall');
 }
 reboot();tap(0);
-for(let i=0;i<9;++i){compare('guide '+i);tap(3);}
+for(let i=0;i<11;++i){compare('guide '+i);tap(3);}
 tap(0);compare('back to PATCH');
-for(const [id,count,isHold] of [[14,7],[13,6,1],[9,3],[6,2,1],[11,2],[10,4]]){
+for(const [id,count,isHold] of [[14,7],[13,6,1],[9,3],[6,2,1],[11,2],[10,5]]){
   tap(12);if(isHold)hold(id);else tap(id);
   for(let n=0;n<count;++n){compare('button '+id+' page '+n);tap(3)}
 }

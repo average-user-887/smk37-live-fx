@@ -28,7 +28,7 @@ static void status_line(const struct groove_view *v)
         decimal(s+6,frame_count,1);
         flag=ACCENT;
     } else if (writing || v->playing) {
-        strcpy(s,writing ? v->playing ? "REC " : "STEP " : "PLAY ");
+        strcpy(s,live_pass==1 ? "ARM " : writing ? v->playing ? "REC " : "STEP " : "PLAY ");
         decimal(s+strlen(s),1 + (v->playing ? v->play_step : cursor),2);
         strcat(s,"/");
         decimal(s+strlen(s),v->sequence_length,2);
@@ -41,8 +41,11 @@ static __attribute__((noinline)) void heading(const char *title, unsigned index,
 {
     text(7,28,title,2,TEXT,BACK);
     if (total > 1) {
-        char s[] = "< 1/2 >";
-        s[2] += index; s[4] = (char)('0'+total);
+        char s[12]="< ";
+        decimal(s+2,index+1,1);
+        strcat(s,"/");
+        decimal(s+strlen(s),total,1);
+        strcat(s," >");
         right(233,31,s,1,ACCENT);
     }
     paint_fill(7,50,226,1,RULE);
@@ -58,6 +61,7 @@ static void message_line(void)
         else if (button==7) hold=writing?"END REC BEFORE GRID":smk37_pad_steps()?"HOLD TO LEAVE GRID":"HOLD FOR GRID";
         else if (button==13) hold="HOLD FOR SOUND EDIT";
         else if (button==15) hold="HOLD FOR SEQ TOOLS";
+        else if (button==17) hold="HOLD FOR ONE LOOP";
         else if (button==16) hold="HOLD FOR ALL OFF AND REWIND";
     }
     if (hold) {
@@ -103,7 +107,7 @@ static void help_draw(void)
 {
     static const char *const titles[] = {
         "HELP  PLAY", "HELP  REC", "HELP  PADS", "HELP  FX", "HELP  SAVE", "HELP  MIDI",
-        "HELP  GRID", "HELP  TONE", "HELP  MIX"
+        "HELP  GRID", "HELP  TONE", "HELP  MIX", "HELP  CREATE", "HELP  SCENES"
     };
     static const char *const tips[] = {
         "PATCH", "BANKS", "RIGHT", "SOUND", "K5 ON PATCH", "SEMI",
@@ -123,7 +127,11 @@ static void help_draw(void)
         "PARA", "QUICK", "HOLD PARA", "EDITOR", "CHORD", "ENV LFO",
         "SCALE", "SCALING", "HOLD ARP", "PATTERN",
         "GLOBE", "LEVELS", "FADER BANK", "GROUP", "K7", "PAD LIGHTS",
-        "RIGHT TWICE", "SOURCE", "SOURCE K2", "ROLE"
+        "RIGHT TWICE", "SOURCE", "SOURCE K2", "ROLE",
+        "HOLD REC", "ONE LOOP", "HOLD REPEAT", "MATRIX", "K3", "LANE",
+        "HOLD SEQ K1+", "DUP BAR", "SAVE K3+", "SAVE AS",
+        "MIX LEFT X2", "SCENES", "K1", "SLOT", "GLOBE", "STORE",
+        "PADS 1-8", "RECALL", "SAME PAD", "CANCEL"
     };
     unsigned view=live_guide-1;
     heading(titles[view],view,LIVE_HELP_PAGES);

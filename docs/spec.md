@@ -1,6 +1,6 @@
 # Live FX Pro firmware specification
 
-Revision 12 · RC6D c3204b03 · SMK-37 Pro · 28 December 2026
+Revision 13 · RC6E d92ccecf · SMK-37 Pro · 28 December 2026
 
 A player can switch on, record the current part with one button, layer drums and samples, adjust effects and save a named arrangement. The [design](groovebox.md) sets the screen geometry, interaction priorities and memory budget. [Playing instructions](play.md) cover each gesture. [Qualification](verification.md) separates simulator results from physical acceptance.
 
@@ -24,7 +24,7 @@ Use the [printed names](https://www.m-vave.com/images/productInfo/smk-37-pro-1.w
 | FX | Live effects | Tap tempo on DELAY |
 | SEQ | Open PLAY | Hold for tools, starting on Undo |
 | SEQ PLAY | Pause or resume | Hold for all off, stop and rewind |
-| SEQ REC | Take, punch in, punch out or cancel count | Stopped on STEP, toggle step entry |
+| SEQ REC | Take, punch in, punch out or cancel count | Hold for one pass. A tap at rest on STEP opens step entry |
 
 A 600 ms hold consumes the matching tap. Scrolling and browsing never imply a save, an engine change, a load or radio discovery. Arrow keys have no alternate command on a performance page. K8 stays available in HELP.
 
@@ -41,13 +41,13 @@ Tap **GLOBE** from PATCH. Turn **K7** on the mixer until the LCD shows the desir
 
 One breath lasts 4.8 s. The eight colors repeat every 38.4 s. The hue changes at black, with the other row lit in Split Rows. The logical 0–255 envelope is scaled to a maximum idle RGB component of 15. A hard hit can reach 48. A single glow holds its peak for 48 ms and settles to a held level by 240 ms. The struck hue stays fixed across a row color change. Release fades to the moving idle color over 288 ms. Pressure does not retrigger. The clock uses unsigned deltas across timer wrap.
 
-The light follows the physical pad, even on a silent drum slot. KNOB BANK, step lights and navigation indicators take precedence over performance lights. RC6D keeps the [longer SPI1 reset](rgb-driver.md), LED order and routing from RC4. The integer idle curve has 695 ms of black per row each 4.8 s, with no simultaneous blackout in Split Rows.
+The light follows the physical pad, even on a silent drum slot. KNOB BANK, step lights and navigation indicators take precedence over performance lights. RC6E keeps the [longer SPI1 reset](rgb-driver.md), LED order and routing from RC4. The integer idle curve has 695 ms of black per row each 4.8 s, with no simultaneous blackout in Split Rows.
 
 **Performance controls.** All 16 physical positions must trigger the default 808 kit. The last five are alternate triggers for existing lanes, with distinct live MIDI numbers when supported by the kit. The LCD retains the last hit independently of the held key line. The [player’s guide](play.md#play-all-16-pads) lists the exact map. Remove the D1 and RC4 light tests, timer and temporary USB control. Reject old light messages without changing a profile.
 
 **Transpose and guide.** Only K5 on PATCH changes the −12 to +12 session offset. Apply it to new physical melodic keys even on other screens. Preserve each pending release pitch, octave behavior, drum and sample triggers. K5 and HELP never commit a preference, send a program change or start transport. Hold PLAY for panic.
 
-**Saving.** RC6D retains bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 or later layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
+**Saving.** RC6E retains bits 3 and 4 of the first track byte in the existing CRC-protected panel record. No sector size or address changes. The existing delayed save runs after edits. Allow a few idle seconds, and remember that storage protection on an overlapping legacy sample bank can prevent saves. A D1 record opens as Split Rows. D1 ignores the panel preference record if a non-default RC3 or later layout set those bits. Select Split Rows and let it save before a downgrade if you want the old reader to accept that record. A firmware transfer can still replace content. Keep independent backups.
 
 
 ## The first screen
@@ -58,7 +58,7 @@ The light follows the physical pad, even on a silent drum slot. KNOB BANK, step 
 
 **P3 · Legibility.** Use warm white, charcoal and amber, with red for recording and warnings. Label state with words and shapes. Keep track, focus, BPM, sync, volume and transport visible during performance. PATCH shows held pitches and a recognized chord. A separate line alternates between channel information and the last physical hit. Keep local USB and BLE eligibility distinct from end-to-end reception.
 
-## RC6D recording and level
+## RC6E recording and level
 
 **Volume.** Start each power cycle at 16/127. Preserve the 10-bit panel conversion and gain smoothing. K8 remains master in FX, DAW, MIX and help. Volume never selects a page or a project.
 
@@ -75,6 +75,14 @@ The light follows the physical pad, even on a silent drum slot. KNOB BANK, step 
 **Projects.** MIX is one GLOBE tap away. Left opens the library and right opens SAVE. K4 chooses a slot in both. K1/K2 edit the save name. On OPEN use K1 to choose USER or FACTORY. Preview the tempo and track activity without loading. Revalidate the destination and current revision before accepting replacement or discarding edits. Require a second GLOBE tap for either. Block access to the project writer while recording. Leave the user partition and commit protocol intact.
 
 **Sources.** REC on LIVE or OFF directs the player to SOURCE. K2 changes role immediately after stopping. Switching to PROJECT can recall the project sound. K1 only previews a replacement engine until confirmed twice. Record sample triggers and velocity. Keep actual audio in the separate shared sample bank.
+
+## Creating variations
+
+- REC tap begins on release. The 600 ms hold arms a single track pass. The control task samples the SDK record position every poll. Positions 254 and 255 are outside active capture. On playback a falling position opens the take. The next wrap closes recording and preserves playback. Position follows the nearest-step quantizer. Count-in, clock loss and a manual stop use the existing transport guards.
+- In PLAY with GRID and a kit or sampler, six visible lanes use one text primitive each. K3 scrolls vertically. A pad edits only the highlighted lane. The full stack remains available on STEP.
+- DUP BAR checks the track role, destination and lock budget before length change. K2 selects a 16-step source. A second confirmation appends the copy and replaces dormant cells there. One length checkpoint covers the copy.
+- K3 right on SAVE searches while stopped, skips the active slot and accepts only a positive EMPTY result. Confirm rechecks the target. Manual K4 selection and K3 left explicitly leave Save As.
+- SCENES is between SOURCE and OPEN. Eight RAM slots remember the mute and solo flags. GLOBE stores and a second confirmation replaces. During playback the pending slot applies when the SDK record position rolls into the next 16-step group. This anticipates the downbeat by up to half a step. The panel calls the standard mix toggles in sequence, so timing and audible transitions require a physical check. Stop cancels pending recall. Successful project loads and imports clear the scene bank.
 
 ## Effects and DAW
 

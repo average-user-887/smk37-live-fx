@@ -149,7 +149,7 @@ test("PATCH releases help before controls, page changes, remapping and clear", {
   sim.shift(true);
   assert.equal(sim.setPage("quick").shiftHeld, false);
   if (start.panelAvailable) {
-    assert.equal(sim.shift(true).screen,start.guidePages===9?"TRACK COLORS":"SHORTCUTS");
+    assert.equal(sim.shift(true).screen,start.guidePages>=9?"TRACK COLORS":"SHORTCUTS");
     assert.equal(sim.shift(false).screen, "DX7 QUICK EDIT");
   } else assert.throws(() => sim.shift(true), /PATCH/);
   sim.destroy();
@@ -164,7 +164,7 @@ test("onboard guide, track LEDs and semitone gestures use firmware readback", {
   assert.equal(start.keyShift, 0);
   assert.equal(start.lastPad, null);
   const help = sim.shift(true);
-  assert.equal(help.screen,start.guidePages===9?"TRACK COLORS":"SHORTCUTS");
+  assert.equal(help.screen,start.guidePages>=9?"TRACK COLORS":"SHORTCUTS");
   assert.equal(help.padColors.length, 16);
   assert.notDeepEqual(help.padColors, start.padColors);
   assert.equal(sim.shift(false).screen, "PATCH");
@@ -205,7 +205,7 @@ test("808 pads keep their own MIDI pitches, velocity and release ownership", {
   await sim.load(moduleBytes, presets[0], "patch");
   sim.transpose(1);
   const guide=sim.guide("pin");
-  if(guide.guidePages===9) {
+  if(guide.guidePages>=9) {
     // All pads are silent in the new HELP overlay. The note gesture gets
     // both press and release suppression before the underlying mode resumes.
     assert.equal(sim.pad(0,99).lastPad,null);sim.pad(0,0);
@@ -216,7 +216,7 @@ test("808 pads keep their own MIDI pitches, velocity and release ownership", {
     const velocity = 127 - index;
     const pressed = sim.pad(index, velocity);
     assert.deepEqual(pressed.lastPad, { id: index + 1, note, velocity });
-    assert.equal(pressed.guidePage,guide.guidePages===9?0:1);
+    assert.equal(pressed.guidePage,guide.guidePages>=9?0:1);
     assert.deepEqual(pressed.heldPads, [index + 1]);
     const released = sim.pad(index, 0);
     assert.deepEqual(released.heldPads, []);
@@ -279,7 +279,7 @@ withBuild("canvas receives genuine OPEN pixels, page switches and held keys", as
   sim.key(60, 100); sim.key(64, 87); sim.key(67, 55);
   // Newer layouts dedicate a row in the main panel to the played notes.
   // Earlier builds use the bottom status strip.
-  const arrowPanel=start.guidePages===9;
+  const arrowPanel=start.guidePages>=9;
   const row=arrowPanel ? 86 : hasPatch ? 153 : 228;
   const notePixels=frame=>frame.slice(row*240*4,(row+(arrowPanel?28:12))*240*4);
   const chord = notePixels(lcd);
@@ -290,7 +290,7 @@ withBuild("canvas receives genuine OPEN pixels, page switches and held keys", as
   assert.notDeepEqual(lcd, home);
   if (hasPatch) {
     // Check native held-note state via actual LCD pixels, independently of
-    // RC6D reserves the center for the FX meters. The played pitches
+    // RC6E reserves the center for the FX meters. The played pitches
     // are still visible when returning to PATCH and PARA.
     if (!arrowPanel) assert.deepEqual(notePixels(lcd),chord);
     else assert.notDeepEqual(notePixels(lcd),chord);

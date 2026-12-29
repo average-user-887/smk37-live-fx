@@ -59,12 +59,12 @@ for(let band=0;band<4;band++){
   }
 }
 console.log('PASS 64 tiny corner addresses, empty centers, natural and sharp pitches, velocity strips');
-boot();tap(0);assert.equal(e.sim_live_guide_pages(),9);
-const guides=['PLAY','REC','PADS','FX','SAVE','MIDI','GRID','TONE','MIX'];
-for(let i=0;i<9;++i){
-  has('HELP  '+guides[i],'< '+(i+1)+'/9 >');
+boot();tap(0);assert.equal(e.sim_live_guide_pages(),11);
+const guides=['PLAY','REC','PADS','FX','SAVE','MIDI','GRID','TONE','MIX','CREATE','SCENES'];
+for(let i=0;i<11;++i){
+  has('HELP  '+guides[i],'< '+(i+1)+'/11 >');
   assert.equal(guide(),i+1);turn(5,127);assert.equal(guide(),i+1);tap(3);
 }
-assert.equal(guide(),1);tap(2);assert.equal(guide(),9);tap(0);
+assert.equal(guide(),1);tap(2);assert.equal(guide(),11);tap(0);
 assert.ok(patch());hold(0);assert.equal(guide(),0);
 console.log('PASS arrow-only HELP wrap and return, KNOB BANK hold leaves help closed');

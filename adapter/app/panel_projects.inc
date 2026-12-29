@@ -3,9 +3,9 @@
  * These are the only paths from a GLOBE tap to a project writer. */
 static void library_page(int direction)
 {
-    static const uint8_t order[]={PRESET_BROWSER,MIX,PROJECT,SOURCE};
-    int at=page==PRESET_BROWSER?0:page==MIX?1:page==PROJECT?2:3;
-    unsigned next=order[(at+direction+4)%4];
+    static const uint8_t order[]={PRESET_BROWSER,MIX,PROJECT,SOURCE,SCENES};
+    int at=page==PRESET_BROWSER?0:page==MIX?1:page==PROJECT?2:page==SOURCE?3:4;
+    unsigned next=order[(at+direction+5)%5];
     if (writing && next!=MIX) { result("END REC BEFORE PROJECTS"); return; }
     if (next==page) return;
     page=next;
@@ -23,11 +23,27 @@ static void library_page(int direction)
 }
 static void library_edit(const int16_t *k)
 {
-    if (!k[0] && !k[1] && !k[3]) return;
+    if (!k[0] && !k[1] && !k[2] && !k[3]) return;
     cancel_question();
     project_result=0;
     if (page==PROJECT) {
-        if (k[3]) {
+        if (k[2]) {
+            unsigned home=groove_project_slot();
+            slot_ui.project_slot=home;
+            slot_ui.project_operation=k[2]>0?2:0;
+            if (k[2]>0 && !transport_seen) {
+                for (unsigned i=1;i<GROOVE_PROJECT_SLOTS;++i) {
+                    unsigned n=(home+i)%GROOVE_PROJECT_SLOTS;
+                    if (groove_project_info(n,project_stored)==GROOVE_PROJECT_EMPTY) {
+                        slot_ui.project_slot=n;
+                        slot_ui.project_operation=1;
+                        break;
+                    }
+                }
+            }
+            project_refresh();
+        } else if (k[3]) {
+            slot_ui.project_operation=0;
             slot_ui.project_slot=clamp((int)slot_ui.project_slot+k[3],0,GROOVE_PROJECT_SLOTS-1);
             project_refresh();
         }
@@ -105,6 +121,11 @@ static void library_confirm(uint32_t now)
     }
     if (page!=PROJECT) return;
     project_result=0;
+    if (slot_ui.project_operation && (slot_ui.project_operation!=1 ||
+        project_stored_result!=GROOVE_PROJECT_EMPTY || slot_ui.project_slot==groove_project_slot())) {
+        result("NO FREE SLOT    K3 RETRY");
+        return;
+    }
     if (!project_stored_result && !confirmed) { slot_ui.project_reload=1; return; }
     project_result=groove_project_save_slot(slot_ui.project_slot);
     project_refresh();
@@ -144,11 +165,41 @@ static void bluetooth(const int16_t *k, unsigned apply, const struct fm1_ble_sta
         radio_ui.action=0;
     } else if (apply) result("RIGHT FOR HOST DEVICES");
 }
+/* A project shares its chord table across steps. Copy each cell verbatim,
+ * including its chord index. Plan locks locally before making any change. */
+static int live_duplicate(unsigned t,unsigned step)
+{
+    unsigned end=groove_sequence_length(t), first=step&~15U;
+    if (groove_track_role(t) || step>=end || end>48) return -1;
+    struct groove_step cells[16];
+    struct groove_sequence_options o;
+    groove_sequence_read(t,first,cells,16);
+    groove_sequence_options_copy(&o);
+    for (unsigned i=0;i<GROOVE_LOCKS;++i)
+        if (o.lock[i].track==t && (o.lock[i].step&~15U)==end) o.lock[i].track=255;
+    for (unsigned i=0;i<GROOVE_LOCKS;++i) {
+        if (o.lock[i].track!=t || (o.lock[i].step&~15U)!=first) continue;
+        unsigned j=0;
+        while (j<GROOVE_LOCKS && o.lock[j].track!=255) ++j;
+        if (j==GROOVE_LOCKS) return -2;
+        o.lock[j]=o.lock[i];
+        o.lock[j].step+=end-first;
+    }
+    /* Length owns the undo checkpoint, before either write. */
+    groove_sequence_length_set(t,end+16);
+    groove_sequence_replace(t,end,cells,16);
+    groove_sequence_options_set(&o);
+    return 0;
+}
 static int tools_apply(void)
 {
     if (writing) { result("END REC BEFORE TOOLS"); return 1; }
     unsigned operation=action;
-    if (((action>=5 && action<=13)||action==16) && !action_confirm) {
+    if (action==15 && (transport_seen || groove_sequence_length(track)>=64)) {
+        result(transport_seen?"STOP PLAY FIRST":"64 STEPS FULL");
+        return 1;
+    }
+    if (((action>=5 && action<=13)||action==15||action==17) && !action_confirm) {
         action_confirm=1;
         return 1;
     }
@@ -166,13 +217,14 @@ static int tools_apply(void)
     else if (action <= 10) r = groove_edit_clear(track, cursor, action - 8);
     else if (action <= 13) r = groove_edit_repeat(track, (action - 9) * 16);
     else if (action == 14) r = groove_edit_undo();
-    else if (action == 15) { r = groove_timbre_export(track, (uint8_t *)&tone_clip, sizeof tone_clip); tone_clip_ready = !r; }
-    else if (action == 16) r = tone_clip_ready ? groove_timbre_import(track, (uint8_t *)&tone_clip, sizeof tone_clip) : -1;
-    else if (action == 17) {
+    else if (action == 15) r = live_duplicate(track,cursor);
+    else if (action == 16) { r = groove_timbre_export(track, (uint8_t *)&tone_clip, sizeof tone_clip); tone_clip_ready = !r; }
+    else if (action == 17) r = tone_clip_ready ? groove_timbre_import(track, (uint8_t *)&tone_clip, sizeof tone_clip) : -1;
+    else if (action == 18) {
         if (groove_source_type(track) == GROOVE_DX7) { page = NAME; slot_ui.name_cursor = 0; }
         else r = -1;
-    } else if (action == 18) { page = BLE; radio_ui.view = radio_ui.forget = radio_ui.action = 0; radio_ui.result = 0; }
-    else if (action==19) {
+    } else if (action == 19) { page = BLE; radio_ui.view = radio_ui.forget = radio_ui.action = 0; radio_ui.result = 0; }
+    else if (action==20) {
         if (!post(0xff,0,0,1)) return 0;
         clear_virtual_keys(); project_keys=0; writing=0; page=OVERVIEW;
     } else {

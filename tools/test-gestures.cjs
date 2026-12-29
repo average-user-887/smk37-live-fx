@@ -20,7 +20,7 @@ for(const c of [0,2,16]){
   if(guide())tap(0);
 }
 tap(0);press(2);press(3);release(2);release(3);
-assert.equal(guide(),9);tap(0);assert.ok(!guide() && patch());status(0,0);notes([]);
+assert.equal(guide(),11);tap(0);assert.ok(!guide() && patch());status(0,0);notes([]);
 console.log('PASS K5 semitone reset repaints, overlapping buttons never open SAVE, transpose or start transport');
 for(const [id,target] of [[15,1],[2,16],[7,0],[10,6],[14,10],[11,7]]){
   boot();turn(1,1);assert.equal(data()[9],1);

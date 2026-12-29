@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Print the one-page Pro RC6D quick reference. No device or network access."""
+"""Print the one-page Pro RC6E quick reference. No device or network access."""
 from argparse import ArgumentParser
 from pathlib import Path
 
@@ -28,9 +28,9 @@ def build(path):
     if path.exists():
         raise FileExistsError(path)
     c = Canvas(str(path), pagesize=A4, invariant=1, pageCompression=1)
-    c.setTitle('From keys to a loop | SMK-37 Pro Live FX RC6D')
+    c.setTitle('From keys to a loop | SMK-37 Pro Live FX RC6E')
     c.setAuthor('Live FX contributors')
-    c.setSubject('Sequencer, drum pads, projects, MIDI and sound controls for c3204b03')
+    c.setSubject('Sequencer, drum pads, projects, MIDI and sound controls for d92ccecf')
 
     def rect(x, y, w, h, color):
         c.setFillColor(HexColor(color))
@@ -111,38 +111,39 @@ def build(path):
     group(xr, 251, 'Transport & timing', (
         ('SEQ PLAY', 'Pause or resume the loop.'),
         ('Hold PLAY', 'Stop, silence notes and rewind.'),
-        ('REC or PLAY', 'During count-in, cancel the take.'),
+        ('REC or PLAY', 'Cancel during count-in.'),
         ('SEQ', 'Open PLAY. K1 level, K2 length.'),
         ('K3 / K4', 'Voice, part or slot / tempo on INT.'),
         ('RIGHT', 'RHYTHM. K1 swing, K2 click.'),
         ('K3 / K4', 'Count OFF or 1BAR / length.'),
-        ('4/4', '16, 32, 48 or 64 steps per track.'),
+        ('Hold REC', 'One loop. On play, wait for step 01.'),
     ))
     group(M, 431, 'Edit a pattern', (
         ('Hold REPEAT', 'GRID on or off. End REC first.'),
-        ('GRID in PLAY', 'K3 picks a drum. Pads toggle hits.'),
+        ('Matrix', 'T8 or T5. K3 lane, pads toggle hits.'),
         ('SEQ then LEFT', 'STEP. GRID pads select a step.'),
         ('REC on STEP', 'Stopped only. Play, release, advance.'),
         ('K7 / OCTAVE', 'Move one step / move 16 steps.'),
-        ('Hold SEQ', 'Tools. K1 selects, K2 moves.'),
-        ('GLOBE', 'Apply Undo or the selected tool.'),
+        ('Hold SEQ', 'Undo. K1 right once for DUP BAR.'),
+        ('DUP BAR', 'Stop. K2 bar. Tap GLOBE twice.'),
     ))
     group(xr, 431, 'Mix & perform', (
         ('FX', 'Live. RIGHT for Shared, then Delay.'),
         ('F1 / F2', 'Cutoff / drive. Cross value to pick up.'),
         ('F3 / F4', 'Reverb / delay sends.'),
-        ('FX pages 4-7', 'K1 to K4 assign the four targets.'),
         ('FADER BANK', 'FX or DAW. In MIX, group of four.'),
         ('GLOBE', 'MIX. K1 to K4 levels. K7 pad lights.'),
         ('MIX pads', '01-08 mute. 09-16 solo.'),
+        ('MIX LEFT twice', 'Scenes. K1 slot, GLOBE stores.'),
+        ('Pads 01-08', 'Recall next bar. RAM only.'),
     ))
     group(M, 593, 'Keep a project', (
-        ('MIX then RIGHT', 'SAVE. Use K4 for a free slot.'),
+        ('MIX then RIGHT', 'SAVE. K3 right finds a free slot.'),
         ('K1 / K2', 'Move the cursor / edit a letter.'),
         ('GLOBE', 'Save. Check SAVED and slot number.'),
         ('MIX then LEFT', 'OPEN. K1 bank, K4 slot. Stop first.'),
         ('GLOBE', 'Load. Confirm again to discard edits.'),
-        ('PATCH', 'Cancel the prompt and go home.'),
+        ('SAVE AS', 'Stop first. K4 selects manually.'),
     ))
     group(xr, 593, 'MIDI & sync', (
         ('Stop first', 'Release notes and pedal. Hold GLOBE.'),
@@ -159,7 +160,7 @@ def build(path):
     label(M+92, 758, 'Stop. Hold GLOBE and tap SYNC for INT. Power-on always selects the internal clock.', 9.6)
     label(M+10, 775, 'SAMPLES', 9.2, COPPER, True)
     label(M+92, 775, 'T5 PADS uses 01-08. REC stores hits. Back up the shared audio bank separately.', 9.6)
-    label(M, 808, 'RC6D    /    c3204b03', 9, INK, True)
+    label(M, 808, 'RC6E    /    d92ccecf', 9, INK, True)
     label(M+118, 808, 'A hold takes 0.6 seconds. Start low on AUDIO OUT. MIDI OUT carries data.', 9.4, GREY)
     c.showPage()
     c.save()
@@ -167,7 +168,7 @@ def build(path):
     if len(doc.pages) != 1:
         raise ValueError('Expected one page')
     words = doc.pages[0].extract_text()
-    for word in ('c3204b03', 'SEQ PLAY', 'SEQ REC', 'PROJECT', 'WAIT MIDI', '016 / 127',
+    for word in ('d92ccecf', 'SEQ PLAY', 'SEQ REC', 'PROJECT', 'WAIT MIDI', '016 / 127',
                  'NOTE REPEAT', 'T5 samples', 'SYNC', 'STEP', 'GLOBE', 'KNOB BANK'):
         if word not in words:
             raise ValueError(word)

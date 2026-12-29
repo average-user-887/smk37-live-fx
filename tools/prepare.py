@@ -34,12 +34,14 @@ PATCHED = {
     "app/board/panel.c": "55ba9d786a63f7bc2743370cbe04f656a153ccaf0ba0037c34a7ddaff7721673",
     "app/board/wheel.inc": "c49758a56d1b20b55d75658fef7159fcbe91760c0d646aa24bbd5e4a21aee8ea",
     "app/midi_router.c": "214f83e2fd88c556dd1fb0ef73646bd494fdbf851a9ee3f818c56f0a82a91e86",
-    "app/project.c": "3924e8b351c23b1d745c0d233815366456cc8e529e71b50581bc96f82bdfee2a",
-    "app/screen.c": "f402d896c746b129aed0e1db24258424a0327114d6108489cd34aeb324d38718",
-    "app/smk37_controls.c": "663834bdb19b892b18439cf40c0e2c2f60313acde7d0ca9b784c7800fef18592",
+    "app/project.c": "9fef70e8c1ae7adf04210d5b465c9a3519f80e09c5bbc9d214ed316f0585fcfd",
+    "app/screen.c": "f77e337e5289ca28b275519298ffc5906eae3382da3fc821aaa0c254d1db1f04",
+    "app/smk37_controls.c": "5a9be64f456535d6189fe9937ea22799783c818902d5b72fb55067e7017f512b",
     "app/transfer.c": "989d1cc54141110857496777bc851951a69420665777e1a1649aeed5772aea4f",
+    "web/engine/edit.c": "806046f11c5bacb4e55a4e76fbe3cdd5be7da82bbb1ad45c1fa1bd488466a691",
     "web/engine/sequencer.c": "2791e4081e1e0d481224e5cf3208dc1ce729c165f5c3951c450bd2eda5c26c01",
-    "web/engine/Simulator.c": "d3e26069733a59e54b42fa7f9d2f012a9a583ca9223ac1562d71319bc46e2e0b"
+    "web/engine/Simulator.c": "d3e26069733a59e54b42fa7f9d2f012a9a583ca9223ac1562d71319bc46e2e0b",
+    "web/engine/sound.c": "132ac127628906db5d2dfea9124a2f32f07bcaaff823b6338025878495c5f545"
 }
 
 

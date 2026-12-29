@@ -224,7 +224,7 @@ test("Live FX single-file editor", {
           assert.equal((await state()).guidePage, 2);
           await click("#guide-right");
           assert.equal((await state()).guidePage, 3);
-          if ((await state()).guidePages===9) {
+          if ((await state()).guidePages>=9) {
             await page.keyboard.press("ArrowLeft");
             assert.equal((await state()).guidePage,2);
           }

@@ -176,6 +176,12 @@ unsigned groove_panel_stat(unsigned key)
     if (key==9) return drum;
     if (key==10) return selected_note;
     if (key==11) return action_confirm;
+    if (key==12) return live_pass;
+    if (key==13) return live_next;
+    if (key==14) return live_mix();
+    if (key==15) return slot_ui.project_operation;
+    if (key==16) { struct groove_view v; current_view(&v); return (unsigned)(groove_drum_steps(track,drum)>>step_first(&v)); }
+    if (key>=17 && key<25) return live_slots[key-17];
     return 0;
 }
 const char *groove_panel_text(void) { return scene->pool; }

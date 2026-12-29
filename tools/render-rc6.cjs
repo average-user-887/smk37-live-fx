@@ -95,7 +95,12 @@ arrows(1);snap('mapF');arrows(1);snap('mapK');arrows(2);snap('mapFx');
 tap(12);hold(13);hit(2);snap('operator');tap(9);snap('envelope');arrows(1);snap('lfo');
 boot();tap(7);source();turn(2,1);tap(15);tap(17);snap('role');
 turn(2,-1);snap('fixed');tap(15);setup();wait(2350);tap(17);snap('wait');
-boot();tap(0);for(let n=1;n<=9;++n){assert.equal(stats(7),n);snap('guide'+n);tap(3);}
+boot();tap(7);hold(17);wait(2020);hit(1);snap('pass',400);wait(2300);tap(16);
+hold(15);turn(1);snap('dup',1500);
+tap(12);save();turn(3);snap('copy',1600);
+tap(12);tap(10);arrows(-2);tap(10);arrows(2);hit(1);arrows(-2);turn(1);tap(10);
+tap(16);wait(350);hit(1);snap('scenes',80);
+boot();tap(0);for(let n=1;n<=11;++n){assert.equal(stats(7),n);snap('guide'+n);tap(3);}
 for(const [file,ids] of Object.entries({
   ready:'home chord sound',
   'count-in':'count4 count1 recording',
@@ -115,5 +120,7 @@ for(const [file,ids] of Object.entries({
   tone:'operator envelope lfo',
   guide1:'guide1 guide2 guide3',
   guide2:'guide4 guide5 guide6',
-  guide3:'guide7 guide8 guide9'
+  guide3:'guide7 guide8 guide9',
+  create:'pass dup copy',
+  scenes:'scenes guide10 guide11'
 })) png(file,ids.split(' ').map(k=>screens[k]));

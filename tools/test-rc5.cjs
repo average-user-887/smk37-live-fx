@@ -78,7 +78,7 @@ console.log("PASS all 120 drum pairs, two release orders, three outputs, channel
 boot();
 const oct=octave(), revision=e.sim_flash_revision();
 open();
-for(let i=1;i<=9;i++){assert.equal(guide(),i);tap(3)}
+for(let i=1;i<=11;i++){assert.equal(guide(),i);tap(3)}
 assert.equal(guide(),1);assert.equal(state()[1],0);assert.deepEqual(events,[]);
 pad(15,107);tap(0);assert.equal(guide(),0);assert.ok(patch());pad(15,0);
 assert.deepEqual(notes(),[]);key(12,61);pad(15,107);pad(15,0);key(12,0);
@@ -100,7 +100,7 @@ fine(12);assert.equal(offset(),0);assert.equal(octave(),oct);
 tick(470);
 assert.equal(e.sim_flash_revision(),revision);
 console.log("PASS guide pages, held notes, transpose limits and return, no saves");
-open();b(2,1);assert.equal(guide(),9);b(16,1);b(16,0);b(2,0);tap(0);
+open();b(2,1);assert.equal(guide(),11);b(16,1);b(16,0);b(2,0);tap(0);
 tick(42);assert.equal(state()[14],0);assert.equal(state()[12],0);
 assert.equal(state()[1],0);
 console.log("PASS overlapping arrow and SEQ PLAY in help stay stopped");

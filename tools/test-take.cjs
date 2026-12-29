@@ -35,10 +35,10 @@ for(const bpm of [90,120,150]){
   input(0,17,1);let n=0;
   do{
     e.sim_render();n++;
-    if(n===10)input(0,17,0);
+    if(n===10){assert.equal(count(),0);input(0,17,0)}
     assert.ok(n<5000);
   }while(n<12||count());
-  const elapsed=n*frames/44.1;
+  const elapsed=(n-10)*frames/44.1; // REC taps commit on release.
   assert.ok(Math.abs(elapsed-240000/bpm)<12,'bar at '+bpm+' BPM lasted '+elapsed);
   status(1,1);assert.equal(data()[15],0);
   play(12);assert.equal(steps(1),1n);tap(17);status(1,0);

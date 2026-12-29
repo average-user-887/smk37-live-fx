@@ -33,7 +33,7 @@ const char *live_target_label(unsigned index);
 const char *live_keys(void);
 extern unsigned live_chord_size;
 unsigned live_hold(unsigned *elapsed);
-enum { LIVE_HELP_PAGES = 9 };
+enum { LIVE_HELP_PAGES = 11 };
 extern unsigned live_latched, live_daw, live_sound, live_single;
 /* 1..4 select a group of four binding slots in FX. Zero means play. */
 extern unsigned live_map;

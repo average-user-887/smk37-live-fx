@@ -1,6 +1,6 @@
 # A playable panel for the SMK-37 Pro
 
-**RC6D · c3204b03 · 28 December 2026.** The [panel contract](spec.md) defines behavior. The [playing guide](play.md) explains it at the keyboard. The [test record](verification.md) separates offline results from the remaining physical trial.
+**RC6E · d92ccecf · 28 December 2026.** The [panel contract](spec.md) defines behavior. The [playing guide](play.md) explains it at the keyboard. The [test record](verification.md) separates offline results from the remaining physical trial.
 
 ## Begin at the instrument
 
@@ -46,9 +46,9 @@ Use warm white for current data, graphite for empty positions, amber for selecti
 | --- | --- |
 | PATCH | Banks · Sound |
 | SEQ | Play · Rhythm · Sync · MIDI Trk · MIDI Out · Locks · Step |
-| GLOBE | Mix · Save · Source · Open |
+| GLOBE | Mix · Save · Source · Scenes · Open |
 | FX | Live · Shared · Delay · Patch faders · Sound knobs · Para faders · FX knobs |
-| KNOB BANK | Play · Rec · Pads · FX · Save · MIDI · Grid · Tone · Mix |
+| KNOB BANK | Play · Rec · Pads · FX · Save · MIDI · Grid · Tone · Mix · Create · Scenes |
 | CHORD on FM | Envelope · LFO · LFO 2 |
 | BT | Bluetooth · Host |
 
@@ -75,20 +75,20 @@ These are comparisons of published designs. The measurements below come from the
 
 ## Native memory budget
 
-| Measurement | RC6C | RC6D |
+| Measurement | RC6C | RC6E |
 | --- | ---: | ---: |
-| App image | 453,604 B | 449,828 B |
-| Distance to the 453,921 B application ceiling | 317 B | 4,093 B |
-| Reported runtime heap | 244,236 B | 242,508 B |
+| App image | 453,604 B | 453,156 B |
+| Distance to the 453,921 B application ceiling | 317 B | 765 B |
+| Reported runtime heap | 244,236 B | 241,868 B |
 | VM / Bluetooth reservation | 32,768 / 4,096 B | unchanged |
 | User storage | 536,576 B | unchanged |
 | FM programs | 128 | 128 |
 
-The linked image shrank by **3,776 bytes**. The heap decreased by **1,728 bytes**. The current native allocation is 449,880 bytes. Package boundaries advance in aligned units. **4,093 bytes is a distance to the ceiling**, subject to alignment and the complete package check after any change. An image below 449,826 bytes can also change the reference storage boundary. Keep the whole flash map under review in both directions.
+RC6E uses 3,328 more app bytes and 640 more heap bytes than RC6D. The current native allocation is 453,208 bytes. The SDK still reports the original partition map.
 
 A full RGB565 framebuffer would use 115,200 bytes. Two bounded display lists instead hold up to 128 drawing commands and 512 copied text bytes each. Compare the two frozen scenes. Mark the old and new extents of every change and rasterize those spans through the existing 16-row DMA path. A separate build redraws everything as a test oracle. No per-frame heap allocation is needed.
 
-[Static caption compression](../tools/pack_labels.py) expands 7,298 bytes of text and 332 menu pointers once at startup. The decoded text is 894 bytes below its 8,192-byte limit. [Voice packing](../tools/pack_voices.py) keeps all 128 programs. Preserve the existing loader, project and sample formats. Keep sound synthesis, MIDI routing and LCD work on their existing scheduling paths.
+[Static caption compression](../tools/pack_labels.py) expands 7,785 bytes of text and 355 menu pointers once at startup. The decoded text is 407 bytes below its 8,192-byte limit. [Voice packing](../tools/pack_voices.py) keeps all 128 programs. Preserve the existing loader, project and sample formats. Keep sound synthesis, MIDI routing and LCD work on their existing scheduling paths.
 
 ## Acceptance
 

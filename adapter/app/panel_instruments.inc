@@ -82,7 +82,8 @@ void groove_screen_init(void)
     live_labels_init();
     smk37_controls_reset();
     track = cursor = drum = writing = page = fm_group = op = 0;
-    music_page=effects_page=live_map=0;
+    memset(live_slots,0,sizeof live_slots);
+    live_pass=live_next=scene_slot=music_page=effects_page=live_map=0;
     invalid_list=0;
     scene=lists;
     scene->count=scene->used=0;
@@ -279,7 +280,7 @@ unsigned smk37_live_page(void)
     if (page == FM_QUICK) return LIVE_QUICK;
     if (page == EFFECTS && !effects_page) return LIVE_SENDS;
     if (page == NAME || page == PROJECT || page == PRESET_BROWSER ||
-        page == SOURCE || page == BLE || page == ACTIONS) return LIVE_MENU;
+        page == SOURCE || page == SCENES || page == BLE || page == ACTIONS) return LIVE_MENU;
     return LIVE_AUX;
 }
 unsigned smk37_screen_track(void) { return track; }
@@ -330,7 +331,7 @@ void smk37_panel_preferences_apply(const uint8_t data[4])
 static int finish_before_switch(void)
 {
     if (!writing) return 1;
-    writing=live_single=0;
+    live_pass=writing=live_single=0;
     groove_edit_record(0,track,cursor);
     return !groove_sequence_count_in() || post(0xfc,0,0,1);
 }

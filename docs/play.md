@@ -1,6 +1,6 @@
-# Live FX RC6D · Playing the SMK-37 Pro
+# Live FX RC6E · Playing the SMK-37 Pro
 
-**Pro candidate `c3204b03`** · This guide matches the redesigned panel. All 57 views below come from the compiled simulator. Physical qualification is pending. See [verification](verification.md) for what has run.
+**Pro candidate `d92ccecf`** · This guide matches the redesigned panel. All 57 views below come from the compiled simulator. Physical qualification is pending. See [verification](verification.md) for what has run.
 
 ## Record your first loop
 
@@ -16,6 +16,16 @@
 ![A four-beat count, the last beat and the start of recording at step 01](images/rc6-count-in.png)
 
 **Try it in Loop Studio.** The offline panel is silent. Press **1–8** for eight white keys, **Q W E R T Y U I** for the upper pads, **A S D F G H J K** for the lower pads, **0** for REC and **Space** for PLAY. Click the physical controls or drag a knob up and down. Its minus and plus buttons give single clicks. Press **B** for HELP. The LCD runs the firmware simulation.
+
+## Build a variation
+
+**Hold SEQ REC** for one pass. From rest, follow the count if enabled. While playing, wait for **ARM** to change to **REC** at step 01. Recording ends at the next wrap of this track and the loop keeps playing. Tap REC again to finish early. A short tap starts ordinary continuous recording when you release it. End the take before changing length.
+
+**Duplicate a bar.** Stop, hold SEQ and release. Turn K1 one click right from UNDO/REDO to **DUP BAR**. K2 selects the source bar. Read **APPEND BAR** and the destination, then tap GLOBE twice. The current track grows by 16 steps, to a maximum of 64. Chords, layers and parameter locks travel with the bar. This replaces any old hidden steps in the destination. Turn K1 one click left and tap GLOBE to undo immediately.
+
+**Save As.** Stop and tap GLOBE from PATCH. Tap → for SAVE. Turn K3 right to find an empty slot other than the original. Check **FREE** and the slot number. Adjust the name with K1 and K2, then tap GLOBE. K3 left returns to the current slot. K4 switches to manual selection, which can replace an occupied slot after confirmation. A blocked search cannot write. Sample audio is still shared.
+
+![One loop on T8, duplicating bar 1 into bar 2 and a free Save As destination](images/rc6-create.png)
 
 ## Read the grid
 
@@ -36,6 +46,7 @@ The two rows mirror the sixteen pads. Start beside the LCD on each row. Steps **
 | What you want | Starting point | Action |
 | --- | --- | --- |
 | Start on the first beat | Stopped on PATCH or SEQ PLAY | Tap REC. Count-in follows the project setting. |
+| Record one pass | Stopped or playing | Hold REC. It ends automatically after this track loops. |
 | Join an existing loop | Playing | Tap REC. The current part starts recording in place. |
 | Finish without stopping | Recording | Tap REC again. |
 | Finish and pause | Recording live | Tap PLAY. |
@@ -103,13 +114,15 @@ Use **←** once from PLAY to go straight to STEP. Another **←** opens LOCKS. 
 
 A T8 step can hold **11 different drums**. Each pad is a sound in PADS and a time position in GRID. Decide which job you want the pads to do before you start. One velocity belongs to the whole step. The latest hit on that step sets it.
 
-1. With REC off, tap NOTE REPEAT until T8 PADS is selected. If needed, use K6 for T8. Tap **SEQ** and **hold NOTE REPEAT** until you see GRID.
-2. Turn **K3** to KICK. Tap pads 01, 05, 09 and 13 to place four beats. Tap a lit step again to take that kick out.
-3. Select SNARE on K3. Tap 05 and 13. Kick and snare now share those cells. Changing one part leaves the other in place. Tap PLAY to listen.
+1. With REC off, tap NOTE REPEAT until T8 PADS is selected. If needed, use K6 for T8. Tap **SEQ** and **hold NOTE REPEAT** until **SEQ MATRIX** appears.
+2. Turn **K3** to BD for kick. Tap pads 01, 05, 09 and 13 to place four beats. Tap a lit step again to take that kick out.
+3. Select SD on K3 for snare. Tap 05 and 13. Kick and snare now share those cells. Changing one part leaves the other in place. Tap PLAY to listen.
 4. Tap **←** from PLAY to inspect STEP. A GRID pad here selects a step without toggling it. The heading lists every part. Turn K1 for velocity or K3 for probability. LOCKS also uses pads for selection.
 5. Hold NOTE REPEAT again to return to playing sounds. Tap SEQ for PLAY.
 
-![GRID on T8, the complete stack at step 13 and a major chord on a keyboard step](images/rc6-grid.png)
+**Reading the matrix.** Six rows are visible. K3 scrolls through 11 kit sounds or eight sample slots. The amber row follows K3. Each O is a hit. Dashes mark the first step of each beat when empty. Read the tiny step numbers across the top. OCTAVE moves by 16 steps. Outside GRID the two rows show stacked hits again.
+
+![Matrix on T8, the complete stack at step 13 and a major chord on a keyboard step](images/rc6-grid.png)
 
 ### Enter steps without a clock
 
@@ -124,6 +137,16 @@ Finish recording. Hold **SEQ** for tools. The first selection is Undo. Turn K1 t
 Tap **GLOBE** from a performance page. MIX shows eight levels together. **K1–K4** and the faders adjust the underlined tracks. Use **FADER BANK** for the other four. Pads **01–08** mute T1–8 and **09–16** solo them. Tap the same pad to clear it. A muted part still has steps.
 
 ![The mixer, a successful save, then the same pattern after reopening slot 02](images/rc6-memories.png)
+
+### Perform with live scenes
+
+From MIX tap **← twice** to open **SCENES**. K1 picks a slot. Tap GLOBE to store the current mutes and solos. Tap it twice to replace a stored scene. An amber number matches the current mix. The line under a number marks the selected slot.
+
+1. Store the full mix in scene 1. Tap → twice to return to MIX. Mute the drums there. Go back to SCENES and store scene 2.
+2. Tap pad 01 or 02. While stopped it recalls immediately. During playback the red line and NEXT BAR show a queued change. Tap the same pad to cancel, another saved pad to replace it, or stop to clear the queue.
+3. Save the project to keep the applied project-track mix. The eight scene memories clear when you load a project or restart. They contain only mute and solo flags. Levels, FX and patterns stay in place.
+
+![Scene 1 queued, followed by Help pages 10 and 11 for creating and performing](images/rc6-scenes.png)
 
 ### Save and reopen a project
 
@@ -232,7 +255,7 @@ In MIX turn **K7** for SPLIT, TOGETHER, RAINBOW or SHIMMER. In SPLIT the rows ta
 
 ## Keep help on the screen
 
-Tap **KNOB BANK** once. Use **← →** to browse the nine pages. Tap KNOB BANK once more to return to the same screen. K8 still works. Hold KNOB BANK instead of tapping if you only want the temporary track colors.
+Tap **KNOB BANK** once. Use **← →** to browse the eleven pages. Tap KNOB BANK once more to return to the same screen. K8 still works. Hold KNOB BANK instead of tapping if you only want the temporary track colors.
 
 ![Help pages 1–3 cover play, recording and pads](images/rc6-guide1.png)
 

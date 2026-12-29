@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
  * Transport is global. One tap begins a take. The stopped STEP page is
  * the one explicit exception, so a tap on PLAY never edits a single cell. */
-static int record_command(void)
+static int record_command(unsigned once)
 {
     if (writing) {
-        writing=live_single=0;
+        live_pass=writing=live_single=0;
         groove_edit_record(0,track,cursor);
         if (groove_sequence_count_in()) {
             result("COUNT CANCELLED");
@@ -13,7 +13,7 @@ static int record_command(void)
         result(transport_seen?"REC OFF   LOOP PLAYING":"STEP ENTRY OFF");
         return 1;
     }
-    unsigned step=!transport_seen && page==STEPS && seq_page==1;
+    unsigned step=!once && !transport_seen && page==STEPS && seq_page==1;
     if (groove_track_role(track)) {
         smk37_screen_page(SMK37_PAGE_SOURCE);
         result(transport_seen?"STOP PLAY    K2 LEFT TO PROJECT":"K2 LEFT TO PROJECT    THEN REC");
@@ -31,15 +31,22 @@ static int record_command(void)
     live_single=1; /* Both panel entry modes own one instrument. */
     if (!step && !transport_seen) cursor=0;
     writing=1;
-    groove_edit_record(1,track,cursor);
-    if (!step && !transport_seen) return post(0xfa,0,0,1);
-    result(step?"STEP ENTRY ON":"OVERDUB ON");
+    live_pass=once?(transport_seen?1:2):0;
+    if (live_pass==1) last_position=groove_sequence_record_position(track);
+    else groove_edit_record(1,track,cursor);
+    if (!step && !transport_seen && !post(0xfa,0,0,1)) {
+        live_pass=writing=live_single=0;
+        groove_edit_record(0,track,0);
+        return 0;
+    }
+    if (!step && !transport_seen) return 1;
+    result(once?"ONE LOOP AT STEP 01":step?"STEP ENTRY ON":"OVERDUB ON");
     return 1;
 }
 static int play_command(void)
 {
     if (transport_seen || writing) {
-        writing=live_single=0;
+        live_pass=writing=live_single=0;
         groove_edit_record(0,track,cursor);
     }
     if (!transport_seen && waiting_for_clock) { result("WAIT MIDI    GLOBE AND SYNC FOR INT"); return 1; }
@@ -83,7 +90,7 @@ static int apply_controls(const struct fm1_controls *controls,uint32_t now,const
     if (page==OVERVIEW || page==STEPS) music_page=page;
     if (page==NAME && groove_source_type(track)!=GROOVE_DX7) page=OVERVIEW;
     if (pressed&BUTTON(PANIC)) {
-        writing=live_single=cursor=0;
+        live_pass=writing=live_single=cursor=0;
         groove_edit_record(0,track,0);
         if (!post(0xff,0,0,1)) return 0;
         clear_virtual_keys(); project_keys=0;
@@ -93,8 +100,8 @@ static int apply_controls(const struct fm1_controls *controls,uint32_t now,const
         refresh=1;
     } else if (live_guide) {
         /* K8 and note releases are still sampled with the guide open. */
-    } else if (pressed&BUTTON(REC)) {
-        if (!record_command()) return 0;
+    } else if (pressed&(BUTTON(REC)|BUTTON(ONE_PASS))) {
+        if (!record_command(!!(pressed&BUTTON(ONE_PASS)))) return 0;
     } else if (pressed&BUTTON(PLAY)) {
         if (!play_command()) return 0;
     } else if (pressed&BUTTON(DAW)) result(live_daw?"DAW ON   CC 20-23":"FADERS FX");
@@ -132,7 +139,15 @@ static int apply_controls(const struct fm1_controls *controls,uint32_t now,const
         if (groove_pad_count(track)) drum_parts[track]=drum;
     } else if (arrow) page_arrow(arrow>0?1:-1);
     else if (pressed&BUTTON(GLO)) {
-        if (page==PROJECT || page==PRESET_BROWSER || page==SOURCE) library_confirm(now);
+        if (page==SCENES) {
+            if (live_next) result("CANCEL QUEUE FIRST");
+            else if (live_slots[scene_slot] && !action_confirm) action_confirm=1;
+            else {
+                live_slots[scene_slot]=live_mix();
+                action_confirm=0;
+                say_value("STORED SCENE ",scene_slot+1,1);
+            }
+        } else if (page==PROJECT || page==PRESET_BROWSER || page==SOURCE) library_confirm(now);
         else if (page==ACTIONS) { if (!tools_apply()) return 0; }
         else if (page==BLE) bluetooth(controls->encoders+2,1,ble);
         else {
@@ -152,7 +167,7 @@ static int apply_controls(const struct fm1_controls *controls,uint32_t now,const
     sync_surface();
     if (page!=FM_EDIT) operator_held=operator_long=0;
     if (!writing) live_single=0;
-    groove_edit_record(writing,track,cursor);
+    groove_edit_record(writing && live_pass!=1,track,cursor);
     unsigned mode=navigation_mode();
     if (mode != old_mode || page != old_page) {
         /* Browsing an unsaved arrangement is not a note-off. Keep only the
@@ -228,7 +243,7 @@ void groove_screen_control(void)
     unsigned modes = smk37_fader_bank() | (smk37_pad_steps() << 1);
     if (modes != panel_modes_seen) {
         announce((modes ^ panel_modes_seen) & 2U
-            ? modes & 2U ? "GRID ON" : "GRID OFF"
+            ? modes & 2U ? !seq_page && groove_pad_count(track)?"MATRIX":"GRID ON" : "GRID OFF"
             : modes&1U ? "LEVELS 5-8" : "LEVELS 1-4", now+1100U);
         panel_modes_seen=modes;
     }
@@ -307,8 +322,32 @@ void groove_screen_control(void)
         radio_ui.input_seen = serial;
     }
     unsigned was_writing = writing;
-    writing = groove_edit_recording();
-    if (!writing) live_single = 0;
+    if (scene_epoch!=live_project_epoch) {
+        memset(live_slots,0,sizeof live_slots);
+        scene_epoch=live_project_epoch;
+        live_next=0;
+    }
+    /* Sample the same nearest-step cursor that timestamps incoming notes,
+     * every control poll, independently of LCD refresh or selected view. */
+    if (live_pass || live_next) {
+        unsigned pos=groove_sequence_record_position(track);
+        if (pos<64) {
+            if (live_next && (pos&15U)<scene_step) live_launch();
+            scene_step=pos&15U;
+            if (live_pass==1 && pos<last_position) {
+                live_pass=2;
+                groove_edit_record(1,track,0);
+            }
+            if (live_pass==3 && pos<last_position) groove_edit_record(0,track,cursor);
+            if (live_pass==2 && pos) live_pass=3;
+            last_position=pos;
+        }
+    }
+    writing = live_pass==1 || groove_edit_recording();
+    if (!writing) {
+        live_pass = live_single = 0;
+        if (was_writing && transport_seen) result("REC OFF   LOOP PLAYING");
+    }
     if (writing) cursor = groove_edit_cursor();
     unsigned error = groove_edit_error();
     if (error && !notice) { announce(error == 1 ? "REC STOPPED: MIDI QUEUE FULL" : "CHORD MAX: LAST NOTES KEPT", now + 2000U); }
@@ -320,8 +359,9 @@ void groove_screen_control(void)
      * latch can remain armed. Never turn a running take into step entry.
      * A deliberate REC tap at rest has no falling play edge and stays armed. */
     if (!transport.playing && transport_seen) {
+        live_pass=live_next=0;
         if (was_writing || writing) {
-            live_single = writing = 0;
+            live_pass = live_single = writing = 0;
             groove_edit_record(0, track, cursor);
             announce("STOPPED   REC OFF", now + 2400U);
         }
@@ -350,6 +390,7 @@ void groove_screen_mmc(unsigned command)
     unsigned transport = command == 1 || command == 9 ? 0xfc :
                          command == 2 || command == 3 || command == 6 ? 0xfb : 0;
     if (!transport && command != 7) return;
+    live_pass=0;
     writing = command == 6;
     groove_edit_record(writing, track, cursor);
     if (transport) (void)post((uint8_t)transport, 0, 0, 1);

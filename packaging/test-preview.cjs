@@ -42,7 +42,7 @@ async function run(){
         await Promise.all(imgs.map(el=>{el.loading='eager';return el.decode()}));
         return imgs.filter(e=>e.naturalWidth&&e.naturalHeight).length;
       });
-      assert.equal(n,19);
+      assert.equal(n,21);
       const body=await p.locator('article').innerText();
       for(const token of ['PRE 1','K8','WAIT MIDI','T5 PADS','01–08','09–16','K2','T8 PADS','FX','0.6 seconds','GRID'])
         assert.ok(body.includes(token),token);
@@ -65,7 +65,7 @@ async function run(){
       };
       const home=()=>p.evaluate(()=>window.scrollTo(0,0));
       await where('PATCH');
-      await check('build','c3204b03');
+      await check('build','d92ccecf');
       assert.equal(await p.locator('#piano>button').count(),37);
       assert.equal(await p.locator('#pads>button').count(),16);
       await turn(5);
@@ -85,6 +85,13 @@ async function run(){
       await click('seqView');await click('noteRepeat');
       await check('instrumentLine','T8 PADS');
       await layout('drums-'+w);
+      const longPress=async id=>{
+        const el=p.locator('#'+id);await el.scrollIntoViewIfNeeded();
+        await el.hover();await p.mouse.down();await p.waitForTimeout(760);await p.mouse.up();
+      };
+      await longPress('noteRepeat');await where('SEQ · MATRIX');
+      await p.keyboard.press('q');await turn(3);await layout('matrix-'+w);
+      await longPress('noteRepeat');
       for(let j=0;j<3;j++)await turn(6,false);
       await check('instrumentLine','T5 PADS');await check('rowName','SAMPLES');
       await p.keyboard.press('q');await check('lastPad','PAD 01');
@@ -95,15 +102,18 @@ async function run(){
         await where('FX · '+name);
       }
       await click('guide');
-      for(const [idx,name] of ['Play','Rec','Pads','FX','Save','MIDI','Grid','Tone','Mix'].entries()){
+      for(const [idx,name] of ['Play','Rec','Pads','FX','Save','MIDI','Grid','Tone','Mix','Create','Scenes'].entries()){
         if(idx)await click('rightArrow');
         await where('HELP · '+name);
-        assert.equal(await read('guidePage'),(idx+1)+'/9');
+        assert.equal(await read('guidePage'),(idx+1)+'/11');
       }
       await layout('help-'+w);
       await click('guide');await where('FX · FX K');
       await click('patchView');await click('globe');await where('MIX');
-      await click('rightArrow');await where('SAVE');await turn(4);
+      await click('leftArrow');await click('leftArrow');await where('SCENES');
+      await click('globe');await layout('scene-'+w);
+      await click('rightArrow');await click('rightArrow');
+      await click('rightArrow');await where('SAVE');await turn(3);await where('SAVE AS');
       await check('guidePage','User 02');await layout('save-'+w);
       await click('globe');await where('PATCH');
       await click('restart');await where('PATCH');
@@ -119,7 +129,7 @@ async function run(){
       if(w===1366||w===390){await home();await shot('recall-'+w)}
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS all 19 strips, arrow rings, K5 pitch, drum and sample focus, all FX and help pages, save, restart, cancel and recall at six widths');
+    console.log('PASS all 21 strips, arrow rings, K5 pitch, drum and sample focus, all FX and help pages, save, restart, cancel and recall at six widths');
   } finally {await browser.close()}
 }
 run().catch(e=>{console.error(e.message.slice(0,430));process.exitCode=1;});

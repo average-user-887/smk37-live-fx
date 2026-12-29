@@ -11,7 +11,7 @@
     $("build").textContent = "Simulator unavailable";
   }
   if (!module) {
-    unavailable("Open the bundled RC6D panel or build it with tools/bundle-rc6.py.");
+    unavailable("Open the bundled RC6E panel or build it with tools/bundle-rc6.py.");
     return;
   }
   let vm, binary;
@@ -23,7 +23,7 @@
     if (typeof vm.sim_panel_stat !== "function") throw Error();
     vm._initialize();
   } catch {
-    unavailable("The RC6D simulator could not start. Check the bundle and WebAssembly support.");
+    unavailable("The RC6E simulator could not start. Check the bundle and WebAssembly support.");
     return;
   }
 
@@ -31,10 +31,10 @@
   const drums=["Kick","Snare","Low","Mid","High","Rim","Clap","Bell","Cym","Open","Hat","Kick′","Snare′","Low′","Cym′","Hat′"];
   const voices=["FM","303","808","PSG","Pluck","Samples"];
   const roles=["PROJECT","LIVE","OFF"];
-  const pages=["PATCH","SEQ","FM EDIT","ENVELOPE","LFO","SOUND","MIX","BT","SAVE","NAME","FX","SOURCE","TOOLS","STEP","RHYTHM","PARA","OPEN","ARP"];
+  const pages=["PATCH","SEQ","FM EDIT","ENVELOPE","LFO","SOUND","MIX","BT","SAVE","NAME","FX","SOURCE","TOOLS","STEP","RHYTHM","PARA","OPEN","ARP","STARTUP","SCENES"];
   const seq=["PLAY","STEP","RHYTHM","LOCKS","SYNC","MIDI TRK","MIDI OUT"];
   const effects=["LIVE","SHARED","DELAY","PATCH F","SOUND K","PARA F","FX K"];
-  const help=["","Play","Rec","Pads","FX","Save","MIDI","Grid","Tone","Mix"];
+  const help=["","Play","Rec","Pads","FX","Save","MIDI","Grid","Tone","Mix","Create","Scenes"];
   const digits=[12,14,16,17,19,21,23,24];
   const ctx=$("lcd").getContext("2d",{alpha:false});
   const screen=ctx.createImageData(240,240);
@@ -271,17 +271,21 @@
     if(held(controls[0]))return "The upper row marks the current track. The lower row shows track mute states. A short tap opens Help.";
     if(v.guide)return "Browse Help with ← and →. Tap KNOB BANK again to return to the same controls.";
     if(v.count)return "Wait for the count to finish. Start playing on 01. Tap REC or PLAY to cancel the count.";
+    if(v.pass===1)return "Armed for T"+v.track+". Start on the next step 01. Tap REC to cancel.";
+    if(v.pass)return "One loop on T"+v.track+". REC ends at the loop boundary and playback continues.";
     if(v.rec)return v.running ? "Recording T"+v.track+". Tap SEQ REC to keep the loop running, or SEQ PLAY to pause." :
       "Step entry on T"+v.track+". Play a note or hit a pad. K7 skips a step. Tap SEQ REC to finish.";
     if(v.page===8 || v.page===16){
       if(v.confirm)return v.page===8 ? "Replace this saved slot? Tap GLOBE again to replace it, or PATCH to cancel." :
         "Discard unsaved edits? GLOBE confirms. PATCH cancels.";
-      if(v.page===8)return "K1 moves the cursor. K2 changes a letter. K4 chooses a slot. Tap GLOBE to save.";
+      if(v.page===8)return "K1 moves the cursor. K2 changes a letter. K3 right finds free space while stopped, left returns home. K4 picks manually. GLOBE saves.";
       return "K1 switches User and Factory. K4 selects a slot. Stop playback and tap GLOBE to open. PATCH cancels.";
     }
     if(v.page===11)return stat(11) ? "GLOBE confirms the sound replacement. PATCH cancels." :
       "K1 previews the engine. K2 selects PROJECT, LIVE or OFF. Set PROJECT to record. Tap GLOBE to apply.";
     if(v.page===6)return "Pads 01–08 mute and 09–16 solo. FADER BANK switches track groups. K7 sets the lights. ← Open · → Save.";
+    if(v.page===19)return "K1 picks a slot. GLOBE stores mutes and solos in RAM. Pads 01–08 recall on the next bar during play. Repeat to cancel.";
+    if(v.page===12&&stat(5)===15)return "Stop. K2 selects the source bar. Tap GLOBE twice to append 16 steps. Four bars maximum.";
     if(v.page===12)return "K1 chooses a tool. K2 sets the destination. GLOBE applies the command. Read the LCD before confirming.";
     if(v.page===7)return "Bluetooth screens are simulated. No scan or connection reaches a physical device.";
     if(v.page===10)return v.fx>2 ? "Turn K1–K4 to assign this row. The real Pro can accept a profile while FADER BANK is held here." :
@@ -290,6 +294,7 @@
     if(v.page===2)return "Pads 01–06 pick an operator. Hold one to toggle it. Use ← and → to browse the operator’s settings.";
     if([3,4,5,15,17].includes(v.page))return "Turn K1–K4 to change the labeled controls. Arrows browse related pages. PATCH returns to the keyboard.";
     if(v.page===1){
+      if(v.matrix)return "K3 moves the highlighted lane. Pads 01–16 toggle its steps. O marks a hit. Hold NOTE REPEAT to return to sounds.";
       if(v.grid)return v.select ? "Tap a pad to select its step. Turn K1–K4 to edit. Hold NOTE REPEAT to return the pads to playing." :
         "Tap pads to add or remove hits. K3 chooses the note or part. Hold NOTE REPEAT to leave GRID.";
       if(v.seq===4 || v.seq===5)return "Stop and release the notes. Hold Z or GLOBE and tap a printed channel key, a pad for pad channel, or SYNC above PRE 1.";
@@ -305,13 +310,13 @@
     if(v.running)return "Tap NOTE REPEAT for pads, then SEQ REC to overdub. Hold SEQ PLAY to rewind.";
     if(v.page===1)return "K2 sets length. K3 selects the voice or drum. K4 sets BPM. ← Step · → Rhythm. Tap SEQ REC to start.";
     if(v.sound)return "Change the sound with K1–K4. The faders stay on effects. Tap ← to choose a bank.";
-    return "Play the keys or pads. Tap SEQ REC to start a loop. NOTE REPEAT selects the pads. Tap KNOB BANK for Help.";
+    return "Play the keys or pads. Hold SEQ REC for one loop. NOTE REPEAT selects the pads. Tap KNOB BANK for Help.";
   }
   function view(){
     const a=state(), t=a[0], row=8+t*20, routes=vm.sim_smk37_instruments(), panel=vm.sim_live_panel();
     const page=a[1], seq=stat(3), fx=stat(4), mode=vm.sim_smk37_state(), padTrack=routes>>3&7;
     const library=vm.sim_live_library();
-    return {a,track:t+1,page,seq,fx,t,row,guide:stat(7),panel,mode,routes,pads:!!(routes&1<<20),
+    return {a,track:t+1,page,seq,pass:stat(12),matrix:page===1&&seq===0&&!!(mode&2)&&[2,5].includes(a[row]),fx,t,row,guide:stat(7),panel,mode,routes,pads:!!(routes&1<<20),
       role:vm.sim_smk37_session(t)&255, bank:!!(mode&8),sound:!!(panel&1<<27),padTrack,
       kit:a[8+20*padTrack]===2,sample:a[8+20*padTrack]===5,grid:page===1 && !!(mode&2),
       first:page===1?vm.sim_step_first():0,select:seq===1||seq===3,rec:!!a[4],running:!!a[row+6],
@@ -331,11 +336,11 @@
     const semis=(v.panel>>2&31)-12;
     const shift=(semis>0?"+":"")+semis;
     const level=Math.round((mode>>>16)*127/1023);
-    const title=guide ? "HELP · "+help[guide] : page===1 ? "SEQ · "+seq[sub] :
+    const title=guide ? "HELP · "+help[guide] : v.matrix?"SEQ · MATRIX":page===8&&stat(15)?"SAVE AS":page===1 ? "SEQ · "+seq[sub] :
       page===10 ? "FX · "+effects[fx] : page===0&&v.sound?"PATCH · SOUND":pages[page];
     const library=[8,16].includes(page);
-    const rank=library?(v.factory?"Factory ":"User ")+number(v.slot):guide?guide+"/9":
-      v.count?"COUNT "+Math.ceil(v.count/4):v.rec?v.running?"RECORD":"STEP IN":v.running?"PLAY":"STOPPED";
+    const rank=library?(v.factory?"Factory ":"User ")+number(v.slot):guide?guide+"/"+vm.sim_live_guide_pages():
+      v.count?"COUNT "+Math.ceil(v.count/4):v.pass===1?"ARMED":v.pass?"ONE LOOP":v.rec?v.running?"RECORD":"STEP IN":v.running?"PLAY":"STOPPED";
     text($("position"),title);
     text($("guidePage"),rank);
     text($("coach"),explain(v));
@@ -349,11 +354,11 @@
     const flag=vm.sim_live_effects();
     text($("faderMode"),page===6?(mode&1?"LEVELS 5–8":"LEVELS 1–4"):flag&1<<25?"DAW CC":page===15?"PARA":"LIVE FX");
     const label=setup?"PAD CHANNEL":bank?"TRACK COLORS":guide?"HELP":grid?(v.select?"STEP SELECT":"GRID"):
-      page===6?"MUTE / SOLO":library?"PROJECTS":page===2?"FM EDIT":sample?"SAMPLES · T"+(v.padTrack+1):
+      page===19?"LIVE SCENES":page===6?"MUTE / SOLO":library?"PROJECTS":page===2?"FM EDIT":sample?"SAMPLES · T"+(v.padTrack+1):
       kit?"808 KIT · T"+(v.padTrack+1):"PADS · T"+(v.padTrack+1);
     text($("rowName"),label);
     text($("padHelp"),setup?"Tap pad 01–16":grid?"Steps "+number(first+1)+"–"+number(first+16):"Q – I / A – K");
-    const panelKeys={2:13,3:9,4:9,5:13,6:10,7:11,8:10,9:13,10:14,11:10,12:15,15:13,16:10,17:6};
+    const panelKeys={2:13,3:9,4:9,5:13,6:10,7:11,8:10,9:13,10:14,11:10,12:15,15:13,16:10,17:6,19:10};
     const lit=new Set(guide ? [0] : [page===1?15:page===0?12:panelKeys[page]]);
     if(v.running)lit.add(16);
     if(v.rec)lit.add(17);
@@ -364,7 +369,7 @@
     const data=new Uint8Array(vm.memory.buffer,vm.sim_knobs(),128);
     const k7=guide?"—":page===1?"Step "+number(a[2]+1):page===6?["Split","Unison","Rainbow","Shimmer"][vm.sim_live_pad_mode()]:
       page===0&&a[row]===0?"Voice":page===15?"Voice":"—";
-    const globals=[(flag&1<<16)?"Semi "+shift:"—",[2,4,5,7,8,9,11,12,16].includes(page)?"—":"Track "+track,k7,"Vol "+level];
+    const globals=[(flag&1<<16)?"Semi "+shift:"—",[2,4,5,7,8,9,11,12,16,19].includes(page)?"—":"Track "+track,k7,"Vol "+level];
     knobs.forEach(({dial,label},i)=>{
       const name=i<4?statName(data,i*32):globals[i-4];
       const value=i<4?statName(data,i*32+16):"";
@@ -376,10 +381,11 @@
     pads.forEach((c,i)=>{
       const {node}=c, at=first+i;
       illuminate(node,vm.sim_live_pad_rgb(i));
-      const heldCell=!!(a[row+12+(at>>3)] & 1<<(at&7));
+      const heldCell=v.matrix?!!(stat(16)&1<<i):!!(a[row+12+(at>>3)] & 1<<(at&7));
       const blocked=library||[7,9,11,12].includes(page);
       const index=grid?number(at+1):number(i+1);
       const name=setup?"CH"+(i+1):bank?(i<8?"T":"M")+(i%8+1):guide?"—":
+        page===19?(i>=8?"—":stat(13)===i+1?"NEXT":stat(17+i)?"S"+(i+1):"—"):
         grid?(heldCell?"●":""):page===6?(i<8?"M":"S")+(i%8+1):page===2&&i<10?
         (i<6?"Op "+(i+1):["Main","Pitch","Mono","Poly"][i-6]):blocked?"—":
         sample?(i<8?"S"+(i+1):"—"):kit?drums[i]:"Pad";
@@ -512,7 +518,7 @@
     requestAnimationFrame(animate);
   }
   restart(true);
-  text($("build"),"LIVE FX  /  RC6D  ·  "+module.dataset.build.slice(0,8));
+  text($("build"),"LIVE FX  /  RC6E  ·  "+module.dataset.build.slice(0,8));
   for (const id of ["panel","openFile","download","restart"])$(id).disabled=false;
   requestAnimationFrame(animate);
 })();

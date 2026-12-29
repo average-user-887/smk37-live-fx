@@ -115,14 +115,14 @@ function fixture(bundle) {
   return {$,window,document,key,up,tap,tick,pixelHash,engine,pads,keys,buttons,colors,guide,shift,edges,pressed,timers,turn,hit,hold,mask,values,channel};
 }
 
-test("RC6D unbundled source fails closed without an embedded module",()=>{
+test("RC6E unbundled source fails closed without an embedded module",()=>{
   const {$}=fixture();
   assert.ok($("panel").disabled);
   assert.equal($("warning").hidden,false);
   assert.match($("warning").textContent,/bundle-rc6/);
   assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|WebSocket|mediaDevices|AudioContext|requestMIDIAccess|sim_midi|localStorage|sessionStorage/);
 });
-built("RC6D isolated bundle renders the real LCD, two rows and 37 keys",()=>{
+built("RC6E isolated bundle renders the real LCD, two rows and 37 keys",()=>{
   assert.doesNotMatch(html,/<script src=|<link |https?:\/\/|<!-- RC6-MODULE -->/);
   assert.match(html,/default-src 'none'; script-src 'wasm-unsafe-eval' 'unsafe-inline'/);
   assert.ok(html.includes(read("pad-rc6.css")));
@@ -140,7 +140,7 @@ built("RC6D isolated bundle renders the real LCD, two rows and 37 keys",()=>{
   raw.forEach((v,i)=>data.set([(v>>11)*255/31,((v>>5)&63)*255/63,(v&31)*255/31,255],i*4));
   assert.equal(pixelHash(),hash(data));
 });
-built("RC6D reads all 16 positions, alternate 808 pitches and velocities back from firmware",()=>{
+built("RC6E reads all 16 positions, alternate 808 pitches and velocities back from firmware",()=>{
   const {$,key,up,pads,pressed,engine,colors}=fixture(html);
   const peak=p=>Math.max(...p.match(/../g).map(x=>parseInt(x,16)));
   const notes=[36,38,41,45,48,37,39,56,49,46,42,35,40,43,51,44];
@@ -166,7 +166,7 @@ built("RC6D reads all 16 positions, alternate 808 pitches and velocities back fr
     assert.ok(powers[0]<powers[1] && powers[1]<powers[2]);
   }
 });
-built("RC6D releases shared owners, lost captures, keyboard holds, hidden pages and delayed activations",()=>{
+built("RC6E releases shared owners, lost captures, keyboard holds, hidden pages and delayed activations",()=>{
   const {$,key,up,tap,window,document,pads,keys,edges,pressed,timers}=fixture(html);
   const down=(node,n)=>node.emit("pointerdown",{button:0,pointerId:n});
   assert.deepEqual(edges.splice(0),[0,1,2,3].map(i=>[7,i,0])); // fader pickup
@@ -195,18 +195,18 @@ built("RC6D releases shared owners, lost captures, keyboard holds, hidden pages 
   }
 });
 
-built("arrow-only page rings, K5 semitones, nine help pages and a separate track hold",()=>{
+built("arrow-only page rings, K5 semitones, eleven help pages and a separate track hold",()=>{
   const {$,guide,turn,hit,shift,hold,values,tap,engine}=fixture(html);
   turn(5,-16);assert.equal(shift(),-12);
   turn(5,32);assert.equal(shift(),12);
   hit(3);assert.ok(engine.sim_live_panel()&1<<27);hit(12);
   assert.equal(engine.sim_live_panel()&(1<<27),0);
   hold(0);assert.equal(guide(),0);
-  hit(0);for(let n=1;n<=9;n++){
+  hit(0);for(let n=1;n<=11;n++){
     assert.equal(guide(),n);turn(5);assert.equal(shift(),12);
     tap("ArrowRight");
   }
-  assert.equal(guide(),1);hit(2);assert.equal(guide(),9);hit(0);
+  assert.equal(guide(),1);hit(2);assert.equal(guide(),11);hit(0);
   hit(15);
   for(const name of ["PLAY","RHYTHM","SYNC","MIDI TRK","MIDI OUT","LOCKS","STEP"]){
     turn(5);assert.equal($("position").textContent,"SEQ · "+name);

@@ -182,7 +182,7 @@
       const { latched, guidePage, keyShift, lastPad, shiftHeld, padColors, heldPads } = telemetry;
       const patchButton = byId("panel-patch");
       patchButton.setAttribute("aria-pressed", String(latched));
-      const modern=telemetry.guidePages===9;
+      const modern=telemetry.guidePages>=9;
       patchButton.textContent = latched ? "PATCH" : "Go to PATCH";
       byId("panel-hint").textContent = shiftHeld ?
         "Track colors show T1–T8 above their mute states. Release KNOB BANK to return." : latched ?
@@ -193,7 +193,7 @@
       left.textContent = guidePage ? "Close" : "Help";
       left.title = modern ? "Tap KNOB BANK" : "Toggle the virtual guide";
       byId("guide-right").disabled = !guidePage;
-      const names=modern ? ["Play","Rec","Pads","FX","Save","MIDI","Grid","Tone","Mix"] :
+      const names=modern ? ["Play","Rec","Pads","FX","Save","MIDI","Grid","Tone","Mix","Create","Scenes"] :
         ["Play","FX","Pads","SEQ","Save","MIDI"];
       byId("guide-page").textContent = guidePage ?
         guidePage + "/" + telemetry.guidePages + " " + names[guidePage-1] : "Guide off";
@@ -243,7 +243,7 @@
         if (!["ArrowLeft", "ArrowRight"].includes(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
         if (event.repeat) return;
-        if (event.code==="ArrowLeft" && telemetry.guidePages===9) {
+        if (event.code==="ArrowLeft" && telemetry.guidePages>=9) {
           if (telemetry.guidePage) sendVirtual(sim=>sim.guide("prev"));
         } else byId(event.code==="ArrowLeft"?"guide-left":"guide-right").click();
       });

@@ -107,7 +107,7 @@ static void mixer(void)
     static const char *const engines[]={"FM","303","808","PSG","PLK","SMP"};
     static uint8_t peaks[GROOVE_TRACKS];
     static uint32_t last[GROOVE_TRACKS];
-    heading("MIX",1,4);
+    heading("MIX",1,5);
     unsigned group=4*smk37_fader_bank();
     for (unsigned i=0;i<8;++i) {
         const struct groove_view *v=frame_views+i;
@@ -134,6 +134,22 @@ static void mixer(void)
     paint_fill(6+29*group,153,112,3,ACCENT);
     hint="< OPEN   PADS MUTE / SOLO   SAVE >";
 }
+static void scenes_draw(void)
+{
+    heading("SCENES",4,5);
+    unsigned mix=live_mix(), next=live_next;
+    for (unsigned i=0;i<8;++i) {
+        unsigned x=6+29*i, m=live_slots[i];
+        number(x+6,63,i+1,1,2,m?m==mix?ACCENT:TEXT:RULE,BACK);
+        if (scene_slot==i) paint_fill(x,82,24,2,ACCENT);
+        if (next==i+1) paint_fill(x,87,24,3,ALERT);
+    }
+    text(7,104,action_confirm?"REPLACE SCENE?":next?"NEXT BAR":"MUTE / SOLO",2,action_confirm?ALERT:TEXT,BACK);
+    if (next) number(187,104,next,1,2,ALERT,BACK);
+    dim_text(7,140,"RAM ONLY    PAD 1-8 RECALL");
+    dial(0,"STORE",scene_slot+1,1);
+    hint=action_confirm?"GLOBE YES    PATCH CANCEL":"GLOBE STORE    SAME PAD CANCEL";
+}
 static void projects(unsigned saving)
 {
     if (project_drawn_revision != groove_project_revision()) {
@@ -142,7 +158,7 @@ static void projects(unsigned saving)
     }
     unsigned slot=(saving ? slot_ui.project_slot : slot_ui.preset_slot)+1;
     unsigned warn=slot_ui.project_reload;
-    heading(saving?"SAVE":"OPEN",saving?2:0,4);
+    heading(saving?slot_ui.project_operation?"SAVE AS":"SAVE":"OPEN",saving?2:0,5);
     number(7,63,slot,2,3,ACCENT,BACK);
     text(59,67,project_stored_result<0 ? "READ ERROR" :
          project_stored_result==GROOVE_PROJECT_EMPTY?"EMPTY":project_stored,2,TEXT,BACK);
@@ -156,7 +172,8 @@ static void projects(unsigned saving)
         letter[0]=name[cursor_pos];
         dial(0,"CURSOR",cursor_pos+1,2);
         knob(1,"LETTER",letter[0]==' ' ? "SPACE" : letter,0);
-        hint="GLOBE SAVE      PATCH EXIT";
+        knob(2,"SAVE AS",slot_ui.project_operation==2?"BLOCK":slot_ui.project_operation?"FREE":"FIND",0);
+        hint=slot_ui.project_operation==2?transport_seen?"STOP PLAY FIRST":"NO FREE SLOT    K3 RETRY":"GLOBE SAVE      PATCH EXIT";
     } else {
         knob(0,"BANK",slot_ui.preset_bank?"FACTORY":"USER",0);
         if (preview.tempo) {
@@ -189,7 +206,7 @@ static void projects(unsigned saving)
 }
 static void source_draw(void)
 {
-    heading("SOURCE",3,4);
+    heading("SOURCE",3,5);
     unsigned role=groove_track_role(track), change=source_preview!=groove_source_type(track);
     text(7,64,source_names[source_preview],3,ACCENT,BACK);
     text(7,104,track_modes[role],2,TEXT,BACK);
@@ -208,7 +225,15 @@ static void tools_draw(void)
     if (action+1<ACTION_COUNT) dim_text(7,120,actions[action+1]);
     dim_text(7,144,action_confirm?"CONFIRM CHANGE?":"OCTAVE -/+ MOVES 16 STEPS");
     dial(0,"ACTION",action+1,2);
-    dial(1,"STEP",cursor+1,2);
+    if (action==15) {
+        dial(1,"BAR",cursor/16+1,1);
+        unsigned bars=groove_sequence_length(track)/16;
+        if (bars<4) {
+            char dest[]="APPEND BAR 1";
+            dest[11]+=bars;
+            right(233,92,dest,1,ACCENT);
+        } else right(233,92,"FULL",1,ALERT);
+    } else dial(1,"STEP",cursor+1,2);
     hint=action_confirm?"GLOBE YES    PATCH CANCEL":"GLOBE APPLY    PATCH EXIT";
 }
 static void patch_name(void)

@@ -14,7 +14,7 @@ static void page_arrow(int dir)
         effects_page=(effects_page+7+dir)%7;
     } else if (page==ARP_EDIT) {
         arp_page^=1;
-    } else if (page==MIX || page==PROJECT || page==PRESET_BROWSER || page==SOURCE) {
+    } else if (page==SCENES || page==MIX || page==PROJECT || page==PRESET_BROWSER || page==SOURCE) {
         library_page(dir);
     } else if (page==BLE) {
         radio_ui.view^=1;
@@ -124,10 +124,24 @@ static void edit_values(const struct fm1_controls *c, uint32_t down, int oct_del
         library_edit(k);
         return;
     }
+    if (page==SCENES) {
+        if (k[0]) scene_slot=clamp((int)scene_slot+k[0],0,7);
+        for (unsigned i=0;i<8;++i) if (down&(1U<<white_keys[i])) {
+            scene_slot=i;
+            action_confirm=0;
+            if (!live_slots[i]) result("EMPTY");
+            else {
+                live_next=live_next==i+1?0:i+1;
+                scene_step=groove_sequence_record_position(track)&15U;
+                if (live_next && !transport_seen) live_launch();
+            }
+        }
+        return;
+    }
     if (page==ACTIONS) {
         if (k[0]) action=clamp((int)action+k[0],0,ACTION_COUNT-1);
         if (k[1] || oct_delta)
-            cursor=clamp((int)cursor+k[1]+16*oct_delta,0,(int)groove_sequence_length(track)-1);
+            cursor=clamp((int)cursor+k[1]*(action==15?16:1)+16*oct_delta,0,(int)groove_sequence_length(track)-1);
         for (unsigned i=0;i<16;++i) if (down&(1U<<white_keys[i])) {
             cursor=(cursor&~15U)+i;
             action_confirm=0;

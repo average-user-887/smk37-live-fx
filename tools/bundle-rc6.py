@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Build a self-contained, silent SMK-37 Pro RC6D performance panel."""
+"""Build a self-contained, silent SMK-37 Pro RC6E performance panel."""
 import argparse
 import base64
 import hashlib
@@ -9,8 +9,8 @@ from pathlib import Path
 PC = Path(__file__).resolve().parents[1] / "pc"
 # Keep the simulator and matching Pro image identity together at this one pin.
 WASM_SHA256, PRO_BUILD_ID = (
-    "b998b32b106a0358b2b5b2ae79819b25fd1021ffba7301523c9aff72298cf50d",
-    "c3204b03829ec3f9bc835c554b5934e1b6d726ed9e63810aecfd08473c6a7be0",
+    "29b281167c62d69990c5e31db3a27e928962b2625457108e2009bdfdfe827c10",
+    "d92ccecfc77d6de03c092c1b046b837ee14332a92e280c8433251b8ba869d84e",
 )
 
 
@@ -21,12 +21,12 @@ def main():
     args = parser.parse_args()
     wasm = args.wasm.read_bytes()
     if hashlib.sha256(wasm).hexdigest() != WASM_SHA256:
-        parser.error("Expected the verified RC6D simulator")
+        parser.error("Expected the verified RC6E simulator")
     identity = args.wasm.parent.parent / "pro" / "build-identity.json"
     if identity.is_file():
         record = json.loads(identity.read_bytes())
         if record.get("profile") != "pro" or record.get("build_id") != PRO_BUILD_ID:
-            parser.error("Adjacent Pro build does not match the RC6D reference")
+            parser.error("Adjacent Pro build does not match the RC6E reference")
     html = (PC / "pad-rc6.html").read_text(encoding="utf-8")
     css = (PC / "pad-rc6.css").read_text(encoding="utf-8")
     code = (PC / "pad-rc6.js").read_text(encoding="utf-8")
@@ -43,11 +43,11 @@ def main():
         ('<script src="pad-rc6.js"></script>', "<script>\n" + code + "</script>"),
     ):
         if html.count(tag) != 1:
-            parser.error("RC6D panel template mismatch")
+            parser.error("RC6E panel template mismatch")
         html = html.replace(tag, replacement)
     with args.output.open("xb") as handle:
         handle.write(html.encode("utf-8"))
-    print("Bundled virtual RC6D panel", PRO_BUILD_ID[:8], "with simulator", WASM_SHA256)
+    print("Bundled virtual RC6E panel", PRO_BUILD_ID[:8], "with simulator", WASM_SHA256)
 
 
 if __name__ == "__main__":
